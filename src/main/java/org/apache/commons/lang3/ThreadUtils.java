@@ -79,8 +79,8 @@ public class ThreadUtils {
         /**
          * Constructs an instance.
          *
-         * @param name thread or thread group name
-         * @throws NullPointerException if the name is {@code null}
+         * @param name thread or thread group name.
+         * @throws NullPointerException Thrown if the name is {@code null}.
          */
         public NamePredicate(final String name) {
             Objects.requireNonNull(name, "name");
@@ -110,7 +110,8 @@ public class ThreadUtils {
 
         /**
          * Evaluates this predicate on the given thread group.
-         * @param threadGroup the thread group
+         *
+         * @param threadGroup The thread group
          * @return {@code true} if the threadGroup matches the predicate, otherwise {@code false}
          */
         boolean test(ThreadGroup threadGroup);
@@ -129,8 +130,8 @@ public class ThreadUtils {
         /**
          * Predicate constructor
          *
-         * @param threadId the threadId to match
-         * @throws IllegalArgumentException if the threadId is zero or negative
+         * @param threadId The threadId to match.
+         * @throws IllegalArgumentException Thrown if the threadId is zero or negative.
          */
         public ThreadIdPredicate(final long threadId) {
             if (threadId <= 0) {
@@ -157,7 +158,8 @@ public class ThreadUtils {
 
         /**
          * Evaluates this predicate on the given thread.
-         * @param thread the thread
+         *
+         * @param thread The thread
          * @return {@code true} if the thread matches the predicate, otherwise {@code false}
          */
         boolean test(Thread thread);
@@ -174,13 +176,11 @@ public class ThreadUtils {
     /**
      * Finds the active thread with the specified id.
      *
-     * @param threadId The thread id
-     * @return The thread with the specified id or {@code null} if no such thread exists
-     * @throws IllegalArgumentException if the specified id is zero or negative
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadId The thread id.
+     * @return The thread with the specified id or {@code null} if no such thread exists.
+     * @throws IllegalArgumentException Thrown if the specified id is zero or negative.
+     * @throws SecurityException        Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException        Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Thread findThreadById(final long threadId) {
         if (threadId <= 0) {
@@ -193,17 +193,14 @@ public class ThreadUtils {
     /**
      * Finds the active thread with the specified id if it belongs to a thread group with the specified group name.
      *
-     * @param threadId The thread id
-     * @param threadGroupName The thread group name
-     * @return The threads which belongs to a thread group with the specified group name and the thread's id match the specified id.
-     * {@code null} is returned if no such thread exists
-     * @throws NullPointerException if the group name is null
-     * @throws IllegalArgumentException if the specified id is zero or negative
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadId        The thread id.
+     * @param threadGroupName The thread group name.
+     * @return The threads which belongs to a thread group with the specified group name and the thread's id match the specified id. {@code null} is returned if
+     *         no such thread exists.
+     * @throws NullPointerException     Thrown if the group name is null.
+     * @throws IllegalArgumentException Thrown if the specified id is zero or negative.
+     * @throws SecurityException        Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException        Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Thread findThreadById(final long threadId, final String threadGroupName) {
         Objects.requireNonNull(threadGroupName, "threadGroupName");
@@ -217,17 +214,14 @@ public class ThreadUtils {
     /**
      * Finds the active thread with the specified id if it belongs to the specified thread group.
      *
-     * @param threadId The thread id
-     * @param threadGroup The thread group
-     * @return The thread which belongs to a specified thread group and the thread's id match the specified id.
-     * {@code null} is returned if no such thread exists
-     * @throws NullPointerException if {@code threadGroup == null}
-     * @throws IllegalArgumentException if the specified id is zero or negative
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadId    The thread id.
+     * @param threadGroup The thread group.
+     * @return The thread which belongs to a specified thread group and the thread's id match the specified id. {@code null} is returned if no such thread
+     *         exists.
+     * @throws NullPointerException     Thrown if {@code threadGroup == null}.
+     * @throws IllegalArgumentException Thrown if the specified id is zero or negative.
+     * @throws SecurityException        Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException        Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Thread findThreadById(final long threadId, final ThreadGroup threadGroup) {
         Objects.requireNonNull(threadGroup, "threadGroup");
@@ -241,13 +235,11 @@ public class ThreadUtils {
     /**
      * Finds all active thread groups which match the given predicate.
      *
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active thread groups matching the given predicate
-     * @throws NullPointerException if the predicate is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param predicate The predicate.
+     * @return An unmodifiable {@link Collection} of active thread groups matching the given predicate.
+     * @throws NullPointerException Thrown if the predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @since 3.13.0
      */
     public static Collection<ThreadGroup> findThreadGroups(final Predicate<ThreadGroup> predicate) {
@@ -257,13 +249,12 @@ public class ThreadUtils {
     /**
      * Finds all active thread groups which match the given predicate and which is a subgroup of the given thread group (or one of its subgroups).
      *
-     * @param threadGroup the thread group
-     * @param recurse if {@code true} then evaluate the predicate recursively on all thread groups in all subgroups of the given group
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active thread groups which match the given predicate and which is a subgroup of the given thread group
-     * @throws NullPointerException if the given group or predicate is null
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadGroup The thread group.
+     * @param recurse     if {@code true} then evaluate the predicate recursively on all thread groups in all subgroups of the given group.
+     * @param predicate   The predicate.
+     * @return An unmodifiable {@link Collection} of active thread groups which match the given predicate and which is a subgroup of the given thread group.
+     * @throws NullPointerException Thrown if the given group or predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @since 3.13.0
      */
     public static Collection<ThreadGroup> findThreadGroups(final ThreadGroup threadGroup, final boolean recurse, final Predicate<ThreadGroup> predicate) {
@@ -282,13 +273,12 @@ public class ThreadUtils {
     /**
      * Finds all active thread groups which match the given predicate and which is a subgroup of the given thread group (or one of its subgroups).
      *
-     * @param threadGroup the thread group
-     * @param recurse if {@code true} then evaluate the predicate recursively on all thread groups in all subgroups of the given group
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active thread groups which match the given predicate and which is a subgroup of the given thread group
-     * @throws NullPointerException if the given group or predicate is null
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadGroup The thread group.
+     * @param recurse     if {@code true} then evaluate the predicate recursively on all thread groups in all subgroups of the given group.
+     * @param predicate   The predicate.
+     * @return An unmodifiable {@link Collection} of active thread groups which match the given predicate and which is a subgroup of the given thread group.
+     * @throws NullPointerException Thrown if the given group or predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @deprecated Use {@link #findThreadGroups(ThreadGroup, boolean, Predicate)}.
      */
     @Deprecated
@@ -299,13 +289,11 @@ public class ThreadUtils {
     /**
      * Finds all active thread groups which match the given predicate.
      *
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active thread groups matching the given predicate
-     * @throws NullPointerException if the predicate is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param predicate The predicate.
+     * @return An unmodifiable {@link Collection} of active thread groups matching the given predicate.
+     * @throws NullPointerException Thrown if the predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @deprecated Use {@link #findThreadGroups(Predicate)}.
      */
     @Deprecated
@@ -316,14 +304,12 @@ public class ThreadUtils {
     /**
      * Finds active thread groups with the specified group name.
      *
-     * @param threadGroupName The thread group name
-     * @return the thread groups with the specified group name or an empty collection if no such thread group exists. The collection returned is always unmodifiable.
-     * @throws NullPointerException if group name is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadGroupName The thread group name.
+     * @return The thread groups with the specified group name or an empty collection if no such thread group exists. The collection returned is always
+     *         unmodifiable.
+     * @throws NullPointerException Thrown if group name is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<ThreadGroup> findThreadGroupsByName(final String threadGroupName) {
         return findThreadGroups(predicateThreadGroup(threadGroupName));
@@ -332,13 +318,11 @@ public class ThreadUtils {
     /**
      * Finds all active threads which match the given predicate.
      *
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active threads matching the given predicate
-     * @throws NullPointerException if the predicate is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param predicate The predicate.
+     * @return An unmodifiable {@link Collection} of active threads matching the given predicate.
+     * @throws NullPointerException Thrown if the predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @since 3.13.0
      */
     public static Collection<Thread> findThreads(final Predicate<Thread> predicate) {
@@ -348,13 +332,12 @@ public class ThreadUtils {
     /**
      * Finds all active threads which match the given predicate and which belongs to the given thread group (or one of its subgroups).
      *
-     * @param threadGroup the thread group
-     * @param recurse if {@code true} then evaluate the predicate recursively on all threads in all subgroups of the given group
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active threads which match the given predicate and which belongs to the given thread group
-     * @throws NullPointerException if the given group or predicate is null
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadGroup The thread group.
+     * @param recurse     if {@code true} then evaluate the predicate recursively on all threads in all subgroups of the given group.
+     * @param predicate   The predicate.
+     * @return An unmodifiable {@link Collection} of active threads which match the given predicate and which belongs to the given thread group.
+     * @throws NullPointerException Thrown if the given group or predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @since 3.13.0
      */
     public static Collection<Thread> findThreads(final ThreadGroup threadGroup, final boolean recurse, final Predicate<Thread> predicate) {
@@ -373,13 +356,12 @@ public class ThreadUtils {
     /**
      * Finds all active threads which match the given predicate and which belongs to the given thread group (or one of its subgroups).
      *
-     * @param threadGroup the thread group
-     * @param recurse if {@code true} then evaluate the predicate recursively on all threads in all subgroups of the given group
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active threads which match the given predicate and which belongs to the given thread group
-     * @throws NullPointerException if the given group or predicate is null
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadGroup The thread group.
+     * @param recurse     if {@code true} then evaluate the predicate recursively on all threads in all subgroups of the given group.
+     * @param predicate   The predicate.
+     * @return An unmodifiable {@link Collection} of active threads which match the given predicate and which belongs to the given thread group.
+     * @throws NullPointerException Thrown if the given group or predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @deprecated Use {@link #findThreads(ThreadGroup, boolean, Predicate)}.
      */
     @Deprecated
@@ -390,13 +372,11 @@ public class ThreadUtils {
     /**
      * Finds all active threads which match the given predicate.
      *
-     * @param predicate the predicate
-     * @return An unmodifiable {@link Collection} of active threads matching the given predicate
-     * @throws NullPointerException if the predicate is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param predicate The predicate.
+     * @return An unmodifiable {@link Collection} of active threads matching the given predicate.
+     * @throws NullPointerException Thrown if the predicate is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      * @deprecated Use {@link #findThreads(Predicate)}.
      */
     @Deprecated
@@ -407,14 +387,11 @@ public class ThreadUtils {
     /**
      * Finds active threads with the specified name.
      *
-     * @param threadName The thread name
+     * @param threadName The thread name.
      * @return The threads with the specified name or an empty collection if no such thread exists. The collection returned is always unmodifiable.
-     * @throws NullPointerException if the specified name is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @throws NullPointerException Thrown if the specified name is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<Thread> findThreadsByName(final String threadName) {
         return findThreads(predicateThread(threadName));
@@ -423,16 +400,13 @@ public class ThreadUtils {
     /**
      * Finds active threads with the specified name if they belong to a thread group with the specified group name.
      *
-     * @param threadName The thread name
-     * @param threadGroupName The thread group name
-     * @return The threads which belongs to a thread group with the specified group name and the thread's name match the specified name,
-     * An empty collection is returned if no such thread exists. The collection returned is always unmodifiable.
-     * @throws NullPointerException if the specified thread name or group name is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadName      The thread name.
+     * @param threadGroupName The thread group name.
+     * @return The threads which belongs to a thread group with the specified group name and the thread's name match the specified name, An empty collection is
+     *         returned if no such thread exists. The collection returned is always unmodifiable.
+     * @throws NullPointerException Thrown if the specified thread name or group name is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<Thread> findThreadsByName(final String threadName, final String threadGroupName) {
         Objects.requireNonNull(threadName, "threadName");
@@ -444,16 +418,13 @@ public class ThreadUtils {
     /**
      * Finds active threads with the specified name if they belong to a specified thread group.
      *
-     * @param threadName The thread name
-     * @param threadGroup The thread group
-     * @return The threads which belongs to a thread group and the thread's name match the specified name,
-     * An empty collection is returned if no such thread exists. The collection returned is always unmodifiable.
-     * @throws NullPointerException if the specified thread name or group is null
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @param threadName  The thread name.
+     * @param threadGroup The thread group.
+     * @return The threads which belongs to a thread group and the thread's name match the specified name, An empty collection is returned if no such thread
+     *         exists. The collection returned is always unmodifiable.
+     * @throws NullPointerException Thrown if the specified thread name or group is null.
+     * @throws SecurityException    Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException    Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<Thread> findThreadsByName(final String threadName, final ThreadGroup threadGroup) {
         return findThreads(threadGroup, false, predicateThread(threadName));
@@ -463,11 +434,8 @@ public class ThreadUtils {
      * Gets all active thread groups excluding the system thread group (A thread group is active if it has been not destroyed).
      *
      * @return all thread groups excluding the system thread group. The collection returned is always unmodifiable.
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @throws SecurityException Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<ThreadGroup> getAllThreadGroups() {
         return findThreadGroups(Predicates.truePredicate());
@@ -477,11 +445,8 @@ public class ThreadUtils {
      * Gets all active threads (A thread is active if it has been started and has not yet died).
      *
      * @return all active threads. The collection returned is always unmodifiable.
-     * @throws  SecurityException
-     *          if the current thread cannot access the system thread group
-     *
-     * @throws  SecurityException  if the current thread cannot modify
-     *          thread groups from this thread's thread group up to the system thread group
+     * @throws SecurityException Thrown if the current thread cannot access the system thread group.
+     * @throws SecurityException Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static Collection<Thread> getAllThreads() {
         return findThreads(Predicates.truePredicate());
@@ -493,9 +458,8 @@ public class ThreadUtils {
      * This method returns null if this thread has died (been stopped).
      * </p>
      *
-     * @return the system thread group
-     * @throws SecurityException if the current thread cannot modify thread groups from this thread's thread group up to the
-     *         system thread group
+     * @return The system thread group.
+     * @throws SecurityException Thrown if the current thread cannot modify thread groups from this thread's thread group up to the system thread group.
      */
     public static ThreadGroup getSystemThreadGroup() {
         ThreadGroup threadGroup = Thread.currentThread().getThreadGroup();
@@ -507,10 +471,13 @@ public class ThreadUtils {
 
     /**
      * Waits for the given thread to die for the given duration. Implemented using {@link Thread#join(long, int)}.
+     * <p>
+     * Calling this method with {@link Duration#ZERO} is equivalent to calling {@link Thread#join(long, int) Thread.join(0, 0)}, which waits forever.
+     * </p>
      *
-     * @param thread The thread to join.
+     * @param thread   The thread to join.
      * @param duration How long to wait.
-     * @throws InterruptedException if any thread has interrupted the current thread.
+     * @throws InterruptedException Thrown if any thread has interrupted the current thread.
      * @see Thread#join(long, int)
      * @since 3.12.0
      */
@@ -519,7 +486,7 @@ public class ThreadUtils {
     }
 
     private static <T> Predicate<T> namePredicate(final String name, final Function<T, String> nameGetter) {
-        return (Predicate<T>) t -> t != null && Objects.equals(nameGetter.apply(t), Objects.requireNonNull(name));
+        return (Predicate<T>) t -> t != null && Objects.equals(nameGetter.apply(t), Objects.requireNonNull(name, "name"));
     }
 
     private static Predicate<Thread> predicateThread(final String threadName) {
@@ -534,7 +501,7 @@ public class ThreadUtils {
      * Sleeps the current thread for the given duration. Implemented using {@link Thread#sleep(long, int)}.
      *
      * @param duration How long to sleep.
-     * @throws InterruptedException if any thread has interrupted the current thread.
+     * @throws InterruptedException Thrown if any thread has interrupted the current thread.
      * @see Thread#sleep(long, int)
      * @since 3.12.0
      */
@@ -543,19 +510,21 @@ public class ThreadUtils {
     }
 
     /**
-     * Sleeps for the given duration while ignoring {@link InterruptedException}.
+     * Sleeps for the given duration without throwing {@link InterruptedException}.
      * <p>
-     * The sleep duration may be shorter than duration if we catch a {@link InterruptedException}.
+     * The sleep duration may be shorter than the given duration if we catch a {@link InterruptedException}.
      * </p>
      *
-     * @param duration the length of time to sleep.
+     * @param duration The length of time to sleep.
+     * @see #sleep(Duration)
+     * @see Thread#interrupted()
      * @since 3.13.0
      */
     public static void sleepQuietly(final Duration duration) {
         try {
             sleep(duration);
         } catch (final InterruptedException ignore) {
-            // Ignore & be quiet.
+            Thread.currentThread().interrupt();
         }
     }
 

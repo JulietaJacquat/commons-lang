@@ -23,21 +23,20 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Base class for circuit breakers.
  *
- * @param <T> the type of the value monitored by this circuit breaker
+ * @param <T> The type of the value monitored by this circuit breaker
  * @since 3.5
  */
 public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
 
     /**
-     * An internal enumeration representing the different states of a circuit
-     * breaker. This class also contains some logic for performing state
-     * transitions. This is done to avoid complex if-conditions in the code of
-     * {@link CircuitBreaker}.
+     * Enumerates the different states of a circuit breaker. This class also contains some logic for performing state transitions. This is done to avoid complex
+     * if-conditions in the code of {@link CircuitBreaker}.
      */
     protected enum State {
 
         /** The closed state. */
         CLOSED {
+
             /**
              * {@inheritDoc}
              */
@@ -49,6 +48,7 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
 
         /** The open state. */
         OPEN {
+
             /**
              * {@inheritDoc}
              */
@@ -62,7 +62,7 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
          * Returns the opposite state to the represented state. This is useful
          * for flipping the current state.
          *
-         * @return the opposite state
+         * @return The opposite state
          */
         public abstract State oppositeState();
     }
@@ -74,10 +74,10 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
     public static final String PROPERTY_NAME = "open";
 
     /**
-     * Converts the given state value to a boolean <em>open</em> property.
+     * Tests whether the given state represents an open circuit breaker.
      *
-     * @param state the state to be converted
-     * @return the boolean open flag
+     * @param state The state to be converted
+     * @return The boolean open flag
      */
     protected static boolean isOpen(final State state) {
         return state == State.OPEN;
@@ -99,9 +99,9 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
     /**
      * Adds a change listener to this circuit breaker. This listener is notified whenever
      * the state of this circuit breaker changes. If the listener is
-     * <strong>null</strong>, it is silently ignored.
+     * {@code null}, it is silently ignored.
      *
-     * @param listener the listener to be added
+     * @param listener The listener to be added
      */
     public void addChangeListener(final PropertyChangeListener listener) {
         changeSupport.addPropertyChangeListener(listener);
@@ -111,7 +111,7 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
      * Changes the internal state of this circuit breaker. If there is actually a change
      * of the state value, all registered change listeners are notified.
      *
-     * @param newState the new state to be set
+     * @param newState The new state to be set
      */
     protected void changeState(final State newState) {
         if (state.compareAndSet(newState.oppositeState(), newState)) {
@@ -166,7 +166,7 @@ public abstract class AbstractCircuitBreaker<T> implements CircuitBreaker<T> {
     /**
      * Removes the specified change listener from this circuit breaker.
      *
-     * @param listener the listener to be removed
+     * @param listener The listener to be removed
      */
     public void removeChangeListener(final PropertyChangeListener listener) {
         changeSupport.removePropertyChangeListener(listener);

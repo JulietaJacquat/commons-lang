@@ -18,7 +18,10 @@ package org.apache.commons.lang3.concurrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.lang3.AbstractLangTest;
 import org.junit.jupiter.api.Test;
@@ -57,6 +60,49 @@ class ThresholdCircuitBreakerTest extends AbstractLangTest {
     }
 
     /**
+     * Tests that a negative increment is rejected: the counter must only move toward the threshold.
+     */
+    @Test
+    void testNegativeIncrementRejected() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(threshold);
+        assertTrue(circuit.incrementAndCheckState(threshold));
+        assertThrows(IllegalArgumentException.class, () -> circuit.incrementAndCheckState(-1L), "Negative increments must be rejected");
+        assertTrue(circuit.isClosed());
+        assertFalse(circuit.incrementAndCheckState(1L), "A rejected increment must not decrease the counter");
+    }
+
+    @Test
+    void testOverflowFromBelowMaximum() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(Long.MAX_VALUE);
+        assertTrue(circuit.incrementAndCheckState(Long.MAX_VALUE - 1));
+        assertFalse(circuit.incrementAndCheckState(2L));
+        circuit.close();
+        assertTrue(circuit.isClosed());
+        assertTrue(circuit.incrementAndCheckState(Long.MAX_VALUE), "Closing after overflow must reset the counter");
+    }
+
+    /**
+     * Tests that overflowing the internal counter saturates and opens the circuit breaker instead of wrapping negative and silently disabling the trip
+     * condition.
+     */
+    @Test
+    void testOverflowSaturatesAndOpens() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(Long.MAX_VALUE);
+        assertTrue(circuit.incrementAndCheckState(Long.MAX_VALUE), "Circuit must stay closed at exact threshold");
+        assertTrue(circuit.incrementAndCheckState(0L), "Zero increment at exact threshold must not overflow");
+        assertFalse(circuit.incrementAndCheckState(1L), "Overflow must open the circuit, not wrap the counter");
+        assertFalse(circuit.checkState(), "Circuit must stay open after overflow");
+    }
+
+    @Test
+    void testReachMaximumInMultipleIncrements() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(Long.MAX_VALUE);
+        assertTrue(circuit.incrementAndCheckState(Long.MAX_VALUE - 1));
+        assertTrue(circuit.incrementAndCheckState(1L));
+        assertFalse(circuit.incrementAndCheckState(1L));
+    }
+
+    /**
      * Tests that the threshold is working as expected when incremented and no exception is thrown.
      */
     @Test
@@ -67,22 +113,44 @@ class ThresholdCircuitBreakerTest extends AbstractLangTest {
     }
 
     /**
-     * Tests that exceeding the threshold raises an exception.
+     * Tests that a zero increment opens a circuit breaker with a zero threshold.
      */
     @Test
-    void testThresholdCircuitBreakingException() {
+    void testThresholdEqualsZero() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(zeroThreshold);
+        assertFalse(circuit.incrementAndCheckState(0L), "A zero increment must open a zero-threshold circuit breaker");
+    }
+
+    /**
+     * Tests that exceeding the threshold opens the circuit breaker.
+     */
+    @Test
+    void testThresholdExceeded() {
         final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(threshold);
         circuit.incrementAndCheckState(9L);
         assertFalse(circuit.incrementAndCheckState(2L), "The circuit was supposed to be open after increment above the threshold");
     }
 
-    /**
-     * Test that when threshold is zero, the circuit breaker is always open.
-     */
     @Test
-    void testThresholdEqualsZero() {
+    void testZeroThresholdNegativeIncrementDoesNotMutateState() {
         final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(zeroThreshold);
-        assertFalse(circuit.incrementAndCheckState(0L), "When the threshold is zero, the circuit is supposed to be always open");
+        final AtomicInteger changes = new AtomicInteger();
+        circuit.addChangeListener(event -> changes.incrementAndGet());
+        assertTrue(circuit.isClosed());
+        assertThrows(IllegalArgumentException.class, () -> circuit.incrementAndCheckState(-1L));
+        assertTrue(circuit.isClosed(), "Rejected negative increment must not mutate circuit state");
+        assertEquals(0, changes.get());
+    }
+
+    @Test
+    void testZeroThresholdNullIncrementDoesNotMutateState() {
+        final ThresholdCircuitBreaker circuit = new ThresholdCircuitBreaker(zeroThreshold);
+        final AtomicInteger changes = new AtomicInteger();
+        circuit.addChangeListener(event -> changes.incrementAndGet());
+        assertTrue(circuit.isClosed());
+        assertThrows(NullPointerException.class, () -> circuit.incrementAndCheckState(null));
+        assertTrue(circuit.isClosed(), "Rejected null increment must not mutate circuit state");
+        assertEquals(0, changes.get());
     }
 
 }

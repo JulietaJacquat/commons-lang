@@ -40,12 +40,12 @@ public final class IntegerRange extends NumberRange<Integer> {
      * </p>
      *
      * <p>
-     * The arguments may be passed in the order (min,max) or (max,min). The getMinimum and getMaximum methods will return the correct values.
+     * The arguments may be passed in the order (min, max) or (max,min). The getMinimum and getMaximum methods will return the correct values.
      * </p>
      *
-     * @param fromInclusive the first value that defines the edge of the range, inclusive.
-     * @param toInclusive the second value that defines the edge of the range, inclusive.
-     * @return the range object, not null.
+     * @param fromInclusive The first value that defines the edge of the range, inclusive.
+     * @param toInclusive The second value that defines the edge of the range, inclusive.
+     * @return The range object, not null.
      */
     public static IntegerRange of(final int fromInclusive, final int toInclusive) {
         return of(Integer.valueOf(fromInclusive), Integer.valueOf(toInclusive));
@@ -59,13 +59,13 @@ public final class IntegerRange extends NumberRange<Integer> {
      * </p>
      *
      * <p>
-     * The arguments may be passed in the order (min,max) or (max,min). The getMinimum and getMaximum methods will return the correct values.
+     * The arguments may be passed in the order (min, max) or (max,min). The getMinimum and getMaximum methods will return the correct values.
      * </p>
      *
-     * @param fromInclusive the first value that defines the edge of the range, inclusive.
-     * @param toInclusive the second value that defines the edge of the range, inclusive.
-     * @return the range object, not null.
-     * @throws IllegalArgumentException if either element is null.
+     * @param fromInclusive The first value that defines the edge of the range, inclusive.
+     * @param toInclusive The second value that defines the edge of the range, inclusive.
+     * @return The range object, not null.
+     * @throws NullPointerException Thrown if either element is null.
      */
     public static IntegerRange of(final Integer fromInclusive, final Integer toInclusive) {
         return new IntegerRange(fromInclusive, toInclusive);
@@ -74,20 +74,45 @@ public final class IntegerRange extends NumberRange<Integer> {
     /**
      * Creates a new instance.
      *
-     * @param number1 the first element, not null
-     * @param number2 the second element, not null
-     * @throws NullPointerException when element1 is null.
-     * @throws NullPointerException when element2 is null.
+     * @param number1 The first element, not null.
+     * @param number2 The second element, not null.
+     * @throws NullPointerException Thrown when element1 is null.
+     * @throws NullPointerException Thrown when element2 is null.
      */
     private IntegerRange(final Integer number1, final Integer number2) {
         super(number1, number2, null);
     }
 
     /**
+     * Fits the given value into this range by returning the given value or, if out of bounds, the range minimum if
+     * below, or the range maximum if above.
+     *
+     * <pre>{@code
+     * IntegerRange range = IntegerRange.of(16, 64);
+     * range.fit(-9) -->  16
+     * range.fit(0)  -->  16
+     * range.fit(15) -->  16
+     * range.fit(16) -->  16
+     * range.fit(17) -->  17
+     * ...
+     * range.fit(63) -->  63
+     * range.fit(64) -->  64
+     * range.fit(99) -->  64
+     * }</pre>
+     *
+     * @param element The element to test.
+     * @return The minimum, the element, or the maximum depending on the element's location relative to the range.
+     * @since 3.19.0
+     */
+    public int fit(final int element) {
+        return super.fit(element).intValue();
+    }
+
+    /**
      * Returns a sequential ordered {@code IntStream} from {@link #getMinimum()} (inclusive) to {@link #getMaximum()} (inclusive) by an incremental step of
      * {@code 1}.
      *
-     * @return a sequential {@code IntStream} for the range of {@code int} elements
+     * @return A sequential {@code IntStream} for the range of {@code int} elements.
      * @since 3.18.0
      */
     public IntStream toIntStream() {

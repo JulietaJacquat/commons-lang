@@ -31,7 +31,7 @@ import org.apache.commons.lang3.StringUtils;
  * </p>
  *
  * @since 2.2
- * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes-report.html#a3.6">3.6</a>, use Apache Commons Text
+ * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes.html#a3.6">3.6</a>, use Apache Commons Text
  * <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/matcher/StringMatcherFactory.html">
  * StringMatcherFactory</a>.
  */
@@ -42,13 +42,14 @@ public abstract class StrMatcher {
      * Class used to define a character for matching purposes.
      */
     static final class CharMatcher extends StrMatcher {
+
         /** The character to match. */
         private final char ch;
 
         /**
          * Constructor that creates a matcher that matches a single character.
          *
-         * @param ch  the character to match
+         * @param ch  The character to match.
          */
         CharMatcher(final char ch) {
             this.ch = ch;
@@ -57,47 +58,50 @@ public abstract class StrMatcher {
         /**
          * Tests whether or not the given character matches.
          *
-         * @param buffer  the text content to match against, do not change
-         * @param pos  the starting position for the match, valid for buffer
-         * @param bufferStart  the first active index in the buffer, valid for buffer
-         * @param bufferEnd  the end index of the active buffer, valid for buffer
-         * @return the number of matching characters, zero for no match
+         * @param buffer  The text content to match against, do not change.
+         * @param pos  The starting position for the match, valid for buffer.
+         * @param bufferStart  The first active index in the buffer, valid for buffer.
+         * @param bufferEnd  The end index of the active buffer, valid for buffer.
+         * @return The number of matching characters, zero for no match.
          */
         @Override
         public int isMatch(final char[] buffer, final int pos, final int bufferStart, final int bufferEnd) {
             return ch == buffer[pos] ? 1 : 0;
         }
     }
+
     /**
      * Class used to define a set of characters for matching purposes.
      */
     static final class CharSetMatcher extends StrMatcher {
+
         /** The set of characters to match. */
         private final char[] chars;
 
         /**
          * Constructor that creates a matcher from a character array.
          *
-         * @param chars  the characters to match, must not be null
+         * @param chars  The characters to match, must not be null.
          */
         CharSetMatcher(final char[] chars) {
             this.chars = ArraySorter.sort(chars.clone());
         }
 
         /**
-         * Returns whether or not the given character matches.
+         * Tests whether or not the given character matches.
          *
-         * @param buffer  the text content to match against, do not change
-         * @param pos  the starting position for the match, valid for buffer
-         * @param bufferStart  the first active index in the buffer, valid for buffer
-         * @param bufferEnd  the end index of the active buffer, valid for buffer
-         * @return the number of matching characters, zero for no match
+         * @param buffer  The text content to match against, do not change.
+         * @param pos  The starting position for the match, valid for buffer.
+         * @param bufferStart  The first active index in the buffer, valid for buffer.
+         * @param bufferEnd  The end index of the active buffer, valid for buffer.
+         * @return The number of matching characters, zero for no match.
          */
         @Override
         public int isMatch(final char[] buffer, final int pos, final int bufferStart, final int bufferEnd) {
             return Arrays.binarySearch(chars, buffer[pos]) >= 0 ? 1 : 0;
         }
     }
+
     /**
      * Class used to match no characters.
      */
@@ -110,30 +114,32 @@ public abstract class StrMatcher {
         }
 
         /**
-         * Always returns {@code false}.
+         * Tests whether the characters match. Always returns zero because this matcher never matches.
          *
-         * @param buffer  the text content to match against, do not change
-         * @param pos  the starting position for the match, valid for buffer
-         * @param bufferStart  the first active index in the buffer, valid for buffer
-         * @param bufferEnd  the end index of the active buffer, valid for buffer
-         * @return the number of matching characters, zero for no match
+         * @param buffer  The text content to match against, do not change.
+         * @param pos  The starting position for the match, valid for buffer.
+         * @param bufferStart  The first active index in the buffer, valid for buffer.
+         * @param bufferEnd  The end index of the active buffer, valid for buffer.
+         * @return The number of matching characters, zero for no match.
          */
         @Override
         public int isMatch(final char[] buffer, final int pos, final int bufferStart, final int bufferEnd) {
             return 0;
         }
     }
+
     /**
      * Class used to define a set of characters for matching purposes.
      */
     static final class StringMatcher extends StrMatcher {
+
         /** The string to match, as a character array. */
         private final char[] chars;
 
         /**
          * Constructor that creates a matcher from a String.
          *
-         * @param str  the string to match, must not be null
+         * @param str  The string to match, must not be null
          */
         StringMatcher(final String str) {
             chars = str.toCharArray();
@@ -142,11 +148,11 @@ public abstract class StrMatcher {
         /**
          * Tests whether or not the given text matches the stored string.
          *
-         * @param buffer  the text content to match against, do not change
-         * @param pos  the starting position for the match, valid for buffer
-         * @param bufferStart  the first active index in the buffer, valid for buffer
-         * @param bufferEnd  the end index of the active buffer, valid for buffer
-         * @return the number of matching characters, zero for no match
+         * @param buffer  The text content to match against, do not change.
+         * @param pos  The starting position for the match, valid for buffer.
+         * @param bufferStart  The first active index in the buffer, valid for buffer.
+         * @param bufferEnd  The end index of the active buffer, valid for buffer.
+         * @return The number of matching characters, zero for no match.
          */
         @Override
         public int isMatch(final char[] buffer, int pos, final int bufferStart, final int bufferEnd) {
@@ -168,6 +174,7 @@ public abstract class StrMatcher {
         }
 
     }
+
     /**
      * Class used to match whitespace as per trim().
      */
@@ -182,29 +189,33 @@ public abstract class StrMatcher {
         /**
          * Tests whether or not the given character matches.
          *
-         * @param buffer  the text content to match against, do not change
-         * @param pos  the starting position for the match, valid for buffer
-         * @param bufferStart  the first active index in the buffer, valid for buffer
-         * @param bufferEnd  the end index of the active buffer, valid for buffer
-         * @return the number of matching characters, zero for no match
+         * @param buffer  The text content to match against, do not change.
+         * @param pos  The starting position for the match, valid for buffer.
+         * @param bufferStart  The first active index in the buffer, valid for buffer.
+         * @param bufferEnd  The end index of the active buffer, valid for buffer.
+         * @return The number of matching characters, zero for no match.
          */
         @Override
         public int isMatch(final char[] buffer, final int pos, final int bufferStart, final int bufferEnd) {
             return buffer[pos] <= 32 ? 1 : 0;
         }
     }
+
     /**
      * Matches the comma character.
      */
     private static final StrMatcher COMMA_MATCHER = new CharMatcher(',');
+
     /**
      * Matches the tab character.
      */
     private static final StrMatcher TAB_MATCHER = new CharMatcher('\t');
+
     /**
      * Matches the space character.
      */
     private static final StrMatcher SPACE_MATCHER = new CharMatcher(' ');
+
     /**
      * Matches the same characters as StringTokenizer,
      * namely space, tab, newline, formfeed.
@@ -239,8 +250,8 @@ public abstract class StrMatcher {
     /**
      * Creates a matcher from a character.
      *
-     * @param ch  the character to match, must not be null
-     * @return a new Matcher for the given char
+     * @param ch  The character to match, must not be null.
+     * @return A new Matcher for the given char.
      */
     public static StrMatcher charMatcher(final char ch) {
         return new CharMatcher(ch);
@@ -249,8 +260,8 @@ public abstract class StrMatcher {
     /**
      * Creates a matcher from a set of characters.
      *
-     * @param chars  the characters to match, null or empty matches nothing
-     * @return a new matcher for the given char[]
+     * @param chars  The characters to match, null or empty matches nothing.
+     * @return A new matcher for the given char[].
      */
     public static StrMatcher charSetMatcher(final char... chars) {
         if (ArrayUtils.isEmpty(chars)) {
@@ -265,8 +276,8 @@ public abstract class StrMatcher {
     /**
      * Creates a matcher from a string representing a set of characters.
      *
-     * @param chars  the characters to match, null or empty matches nothing
-     * @return a new Matcher for the given characters
+     * @param chars  The characters to match, null or empty matches nothing.
+     * @return A new Matcher for the given characters.
      */
     public static StrMatcher charSetMatcher(final String chars) {
         if (StringUtils.isEmpty(chars)) {
@@ -281,7 +292,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the comma character.
      *
-     * @return the matcher for a comma
+     * @return The matcher for a comma.
      */
     public static StrMatcher commaMatcher() {
         return COMMA_MATCHER;
@@ -290,7 +301,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the double quote character.
      *
-     * @return the matcher for a double quote
+     * @return The matcher for a double quote.
      */
     public static StrMatcher doubleQuoteMatcher() {
         return DOUBLE_QUOTE_MATCHER;
@@ -299,7 +310,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for no characters.
      *
-     * @return the matcher that matches nothing
+     * @return The matcher that matches nothing.
      */
     public static StrMatcher noneMatcher() {
         return NONE_MATCHER;
@@ -308,7 +319,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the single or double quote character.
      *
-     * @return the matcher for a single or double quote
+     * @return The matcher for a single or double quote.
      */
     public static StrMatcher quoteMatcher() {
         return QUOTE_MATCHER;
@@ -317,7 +328,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the single quote character.
      *
-     * @return the matcher for a single quote
+     * @return The matcher for a single quote.
      */
     public static StrMatcher singleQuoteMatcher() {
         return SINGLE_QUOTE_MATCHER;
@@ -326,7 +337,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the space character.
      *
-     * @return the matcher for a space
+     * @return The matcher for a space.
      */
     public static StrMatcher spaceMatcher() {
         return SPACE_MATCHER;
@@ -336,7 +347,7 @@ public abstract class StrMatcher {
      * Gets the matcher for the same characters as StringTokenizer,
      * namely space, tab, newline and form-feed.
      *
-     * @return the split matcher
+     * @return The split matcher.
      */
     public static StrMatcher splitMatcher() {
         return SPLIT_MATCHER;
@@ -345,8 +356,8 @@ public abstract class StrMatcher {
     /**
      * Creates a matcher for a string.
      *
-     * @param str  the string to match, null or empty matches nothing
-     * @return a new Matcher for the given String
+     * @param str  The string to match, null or empty matches nothing.
+     * @return A new Matcher for the given String.
      */
     public static StrMatcher stringMatcher(final String str) {
         if (StringUtils.isEmpty(str)) {
@@ -358,7 +369,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher for the tab character.
      *
-     * @return the matcher for a tab
+     * @return The matcher for a tab.
      */
     public static StrMatcher tabMatcher() {
         return TAB_MATCHER;
@@ -367,7 +378,7 @@ public abstract class StrMatcher {
     /**
      * Gets the matcher to String trim() whitespace characters.
      *
-     * @return the trim matcher
+     * @return The trim matcher.
      */
     public static StrMatcher trimMatcher() {
         return TRIM_MATCHER;
@@ -397,9 +408,9 @@ public abstract class StrMatcher {
      * The number indicates the number of characters that matched.
      * </p>
      *
-     * @param buffer  the text content to match against, do not change
-     * @param pos  the starting position for the match, valid for buffer
-     * @return the number of matching characters, zero for no match
+     * @param buffer  The text content to match against, do not change.
+     * @param pos  The starting position for the match, valid for buffer.
+     * @return The number of matching characters, zero for no match.
      * @since 2.4
      */
     public int isMatch(final char[] buffer, final int pos) {
@@ -429,11 +440,11 @@ public abstract class StrMatcher {
      * The number indicates the number of characters that matched.
      * </p>
      *
-     * @param buffer  the text content to match against, do not change
-     * @param pos  the starting position for the match, valid for buffer
-     * @param bufferStart  the first active index in the buffer, valid for buffer
-     * @param bufferEnd  the end index (exclusive) of the active buffer, valid for buffer
-     * @return the number of matching characters, zero for no match
+     * @param buffer  The text content to match against, do not change.
+     * @param pos  The starting position for the match, valid for buffer.
+     * @param bufferStart  The first active index in the buffer, valid for buffer.
+     * @param bufferEnd  The end index (exclusive) of the active buffer, valid for buffer.
+     * @return The number of matching characters, zero for no match.
      */
     public abstract int isMatch(char[] buffer, int pos, int bufferStart, int bufferEnd);
 

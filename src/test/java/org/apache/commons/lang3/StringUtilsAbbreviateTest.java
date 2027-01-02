@@ -19,24 +19,23 @@ package org.apache.commons.lang3;
 
 import static org.apache.commons.lang3.LangAssertions.assertIllegalArgumentException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link StringUtils#abbreviate(String, int)} and friends.
  */
-class StringUtilsAbbreviateTest {
+class StringUtilsAbbreviateTest extends AbstractLangTest {
 
     private void assertAbbreviateWithAbbrevMarkerAndOffset(final String expected, final String abbrevMarker, final int offset, final int maxWidth) {
         final String abcdefghijklmno = "abcdefghijklmno";
         final String message = "abbreviate(String,String,int,int) failed";
         final String actual = StringUtils.abbreviate(abcdefghijklmno, abbrevMarker, offset, maxWidth);
-        if (offset >= 0 && offset < abcdefghijklmno.length()) {
-            assertTrue(actual.indexOf((char) ('a' + offset)) != -1, message + " -- should contain offset character");
-        }
         assertTrue(actual.length() <= maxWidth, () -> message + " -- should not be greater than maxWidth");
         assertEquals(expected, actual, message);
     }
@@ -45,9 +44,6 @@ class StringUtilsAbbreviateTest {
         final String abcdefghijklmno = "abcdefghijklmno";
         final String message = "abbreviate(String,int,int) failed";
         final String actual = StringUtils.abbreviate(abcdefghijklmno, offset, maxWidth);
-        if (offset >= 0 && offset < abcdefghijklmno.length()) {
-            assertTrue(actual.indexOf((char) ('a' + offset)) != -1, message + " -- should contain offset character");
-        }
         assertTrue(actual.length() <= maxWidth, () -> message + " -- should not be greater than maxWidth");
         assertEquals(expected, actual, message);
     }
@@ -101,13 +97,17 @@ class StringUtilsAbbreviateTest {
         assertAbbreviateWithOffset("...ijklmno", 15, 10);
         assertAbbreviateWithOffset("...ijklmno", 16, 10);
         assertAbbreviateWithOffset("...ijklmno", Integer.MAX_VALUE, 10);
+        // A narrow result need not include the character at the requested offset.
+        assertEquals("a...", StringUtils.abbreviate("abcdef", 4, 4));
+        // abbreviating a shorter string allows maxWidth < 7
+        assertEquals("...efg", StringUtils.abbreviate("abcdefg", 5, 6));
     }
 
     @Test
     void testAbbreviate_StringStringInt() {
         assertNull(StringUtils.abbreviate(null, null, 10));
         assertNull(StringUtils.abbreviate(null, "...", 10));
-        assertEquals("paranaguacu", StringUtils.abbreviate("paranaguacu", null, 10));
+        assertEquals("paranaguac", StringUtils.abbreviate("paranaguacu", null, 10));
         assertEquals("", StringUtils.abbreviate("", "...", 2));
         assertEquals("wai**", StringUtils.abbreviate("waiheke", "**", 5));
         assertEquals("And af,,,,", StringUtils.abbreviate("And after a long time, he finally met his son.", ",,,,", 10));
@@ -130,9 +130,15 @@ class StringUtilsAbbreviateTest {
         assertNull(StringUtils.abbreviate(null, "...", 10, 12));
         assertEquals("", StringUtils.abbreviate("", null, 0, 10));
         assertEquals("", StringUtils.abbreviate("", "...", 2, 10));
+        assertEquals("abcdefg", StringUtils.abbreviate("abcdefg", null, 2, 10));
+        assertEquals("abcdefg", StringUtils.abbreviate("abcdefg", "", 2, 10));
+        assertEquals("abc", StringUtils.abbreviate("abcdefg", null, 0, 3));
+        assertEquals("cde", StringUtils.abbreviate("abcdefg", null, 2, 3));
+        assertEquals("abc", StringUtils.abbreviate("abcdefg", "", 0, 3));
+        assertEquals("cde", StringUtils.abbreviate("abcdefg", "", 2, 3));
         assertIllegalArgumentException(() -> StringUtils.abbreviate("abcdefghij", "::", 0, 2),
                 "StringUtils.abbreviate expecting IllegalArgumentException");
-        assertIllegalArgumentException(() -> StringUtils.abbreviate("abcdefghij", "!!!", 5, 6),
+        assertIllegalArgumentException(() -> StringUtils.abbreviate("abcdefghij", "!!.", 5, 6),
                 "StringUtils.abbreviate expecting IllegalArgumentException");
         final String raspberry = "raspberry peach";
         assertEquals("raspberry peach", StringUtils.abbreviate(raspberry, "--", 12, 15));
@@ -145,6 +151,7 @@ class StringUtilsAbbreviateTest {
         assertAbbreviateWithAbbrevMarkerAndOffset("abcdef____", "____", 5, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("==fghijk==", "==", 5, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("___ghij___", "___", 6, 10);
+        assertAbbreviateWithAbbrevMarkerAndOffset("…ghijklmno", "…", 6, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("/ghijklmno", "/", 7, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("/ghijklmno", "/", 8, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("/ghijklmno", "/", 9, 10);
@@ -157,6 +164,11 @@ class StringUtilsAbbreviateTest {
         assertAbbreviateWithAbbrevMarkerAndOffset("999ijklmno", "999", 15, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("_ghijklmno", "_", 16, 10);
         assertAbbreviateWithAbbrevMarkerAndOffset("+ghijklmno", "+", Integer.MAX_VALUE, 10);
+        // A narrow result need not include the character at the requested offset.
+        assertEquals("a.", StringUtils.abbreviate("abcdef", ".", 2, 2));
+        // abbreviating a shorter string allows maxWidth < abbrevMarker.length * 2 + 1
+        assertEquals("..de", StringUtils.abbreviate("abcde", "..", 4, 4));
+        assertEquals("....fg", StringUtils.abbreviate("abcdefg", "....", 5, 6));
     }
 
     // Fixed LANG-1463
@@ -195,51 +207,125 @@ class StringUtilsAbbreviateTest {
         assertEquals("ab.ef", StringUtils.abbreviateMiddle("abcdef", ".", 5));
     }
 
-    /**
-     * Tests <a href="LANG-1770">https://issues.apache.org/jira/projects/LANG/issues/LANG-1770</a>.
-     */
+    @Test
+    void testAbbreviateMiddleSurrogatePair() {
+        // U+1F600 GRINNING FACE is a single supplementary code point stored as a surrogate pair
+        final String grin = "😀";
+        // the head cut backs off the pair so the middle is never preceded by a lone high surrogate
+        assertEquals("a." + "b", StringUtils.abbreviateMiddle("a" + grin + grin + "b", ".", 4));
+        // the tail cut skips the orphaned low surrogate so the middle is never followed by one
+        assertEquals(grin + "..", StringUtils.abbreviateMiddle(grin + "abc" + grin, "..", 5));
+        // The first or both endpoint characters can be omitted.
+        assertEquals(".c", StringUtils.abbreviateMiddle(grin + "abc", ".", 3));
+        assertEquals(".", StringUtils.abbreviateMiddle(grin + "abc" + grin, ".", 3));
+        // a cut that lands between two whole code points is unchanged
+        assertEquals("ab.d", StringUtils.abbreviateMiddle("ab" + grin + "cd", ".", 4));
+        assertEquals("ab.f", StringUtils.abbreviateMiddle("abcdef", ".", 4));
+        // results stay within length and never contain an unpaired surrogate
+        final String source = "a" + grin + "b" + grin + "cd" + grin + "ef";
+        for (int len = 3; len < source.length(); len++) {
+            final String result = StringUtils.abbreviateMiddle(source, ".", len);
+            assertTrue(result.length() <= len, () -> "result longer than length: " + result);
+            for (int i = 0; i < result.length(); i++) {
+                final char ch = result.charAt(i);
+                if (Character.isHighSurrogate(ch)) {
+                    assertTrue(i + 1 < result.length() && Character.isLowSurrogate(result.charAt(i + 1)), "lone high surrogate in: " + result);
+                    i++; // skip the paired low surrogate
+                } else {
+                    assertFalse(Character.isLowSurrogate(ch), "lone low surrogate in: " + result);
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { Integer.MIN_VALUE, Integer.MIN_VALUE + 1, Integer.MIN_VALUE + 15, Integer.MIN_VALUE + 16, -1, 0 })
+    void testAbbreviateNonPositiveOffset(final int offset) {
+        assertAbbreviateWithOffset("abcdefg...", offset, 10);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { Integer.MIN_VALUE, Integer.MIN_VALUE + 1, Integer.MIN_VALUE + 15, Integer.MIN_VALUE + 16, -1, 0 })
+    void testAbbreviateNonPositiveOffsetWithMarker(final int offset) {
+        assertAbbreviateWithAbbrevMarkerAndOffset("abcdefgh++", "++", offset, 10);
+        assertAbbreviateWithAbbrevMarkerAndOffset("abcdefghij", "", offset, 10);
+        assertAbbreviateWithAbbrevMarkerAndOffset("abcdefghij", null, offset, 10);
+    }
+
+    @Test
+    void testAbbreviateSurrogatePair() {
+        // U+1F600 GRINNING FACE is a single supplementary code point stored as a surrogate pair
+        final String grin = "😀";
+        // the head cut backs off the pair so the marker is never preceded by a lone high surrogate
+        assertEquals("...", StringUtils.abbreviate(grin + "abcdef", 4));
+        assertEquals(grin + "...", StringUtils.abbreviate(grin + "abcdef", 5));
+        assertEquals(".", StringUtils.abbreviate(grin + "abc", ".", 2));
+        // A cut starting at an offset inside a surrogate pair skips the entire pair.
+        assertEquals("...e...", StringUtils.abbreviate("abcd" + grin + "efghijkl", 5, 7));
+        assertEquals(".e.", StringUtils.abbreviate("abcd" + grin + "efghijkl", ".", 5, 3));
+        // a trailing supplementary code point is kept whole rather than sliced into a lone low surrogate
+        assertEquals("..." + grin, StringUtils.abbreviate("abcdef" + grin, 6, 5));
+        // an input that is only the pair is kept whole or dropped, never split into a lone surrogate
+        assertEquals(grin, StringUtils.abbreviate(grin, 4));
+        assertEquals(grin, StringUtils.abbreviate(grin, 0, 5));
+        assertEquals(grin, StringUtils.abbreviate(grin, 1, 4));
+        assertEquals(grin, StringUtils.abbreviate(grin, "x", 0, 2));
+        assertEquals(grin, StringUtils.abbreviate(grin, "x", 1, 2));
+        assertEquals(grin, StringUtils.abbreviate(grin, "", 0, 2));
+        assertEquals("", StringUtils.abbreviate(grin, "", 0, 1));
+        // results stay within maxWidth and never contain an unpaired surrogate
+        for (int width = 4; width <= 8; width++) {
+            final String result = StringUtils.abbreviate("a" + grin + "b" + grin + "cd", width);
+            assertTrue(result.length() <= width, () -> "result longer than maxWidth: " + result);
+            for (int i = 0; i < result.length(); i++) {
+                final char ch = result.charAt(i);
+                if (Character.isHighSurrogate(ch)) {
+                    assertTrue(i + 1 < result.length() && Character.isLowSurrogate(result.charAt(i + 1)), "lone high surrogate in: " + result);
+                    i++; // skip the paired low surrogate
+                } else {
+                    assertFalse(Character.isLowSurrogate(ch), "lone low surrogate in: " + result);
+                }
+            }
+        }
+    }
+
+    @Test
+    void testAbbreviateWithOffsetBoundaries() {
+        final String text = "Now is the time for all good men";
+        assertEquals("...the time for...", StringUtils.abbreviate(text, 7, 18));
+        assertEquals("...the time for...", StringUtils.abbreviate(text, "...", 7, 18));
+        assertAbbreviateWithOffset("a...", 4, 4);
+        assertAbbreviateWithAbbrevMarkerAndOffset("a.", ".", 2, 2);
+        assertAbbreviateWithAbbrevMarkerAndOffset("..e..", "..", 4, 5);
+        assertIllegalArgumentException(() -> StringUtils.abbreviate("abcdefghij", "..", 4, 4), "Two markers require room for at least one code unit");
+    }
+
+    @Test
+    void testAbbreviateWithOffsetSurrogatePairs() {
+        // Moving past the low surrogate leaves exactly enough space for the rest of the text.
+        assertEquals("...efgh", StringUtils.abbreviate("abcd😀efgh", 5, 7));
+        assertEquals("...efg", StringUtils.abbreviate("abcd😀efg", 5, 6));
+        assertEquals("..xy", StringUtils.abbreviate("abc😀xy", "..", 4, 4));
+        // One more character still requires a trailing marker.
+        assertIllegalArgumentException(() -> StringUtils.abbreviate("abcd😀efgh", 5, 6));
+        assertIllegalArgumentException(() -> StringUtils.abbreviate("abc😀xyz", "..", 4, 4));
+        // The trailing cut must not retain half of a pair, even if no source characters remain.
+        assertEquals("...f...", StringUtils.abbreviate("abcdef😀ghij", 5, 8));
+        assertEquals("......", StringUtils.abbreviate("abcd😀😀efgh", 5, 7));
+        assertEquals("😀ef😀", StringUtils.abbreviate("abcdefghijk", "😀", 4, 6));
+        assertEquals("c", StringUtils.abbreviate("abc😀def", null, 2, 2));
+    }
+
     @Test
     void testEmoji() {
-        // @formatter:off
-        final String[] expectedResultsFox = {
-            "🦊...", // 4
-            "🦊🦊...",
-            "🦊🦊🦊...",
-            "🦊🦊🦊🦊...",
-            "🦊🦊🦊🦊🦊...",
-            "🦊🦊🦊🦊🦊🦊...",
-            "🦊🦊🦊🦊🦊🦊🦊...", // 10
-        };
-        final String[] expectedResultsFamilyWithCodepoints = {
-            "👩...",
-            "👩🏻...",
-            "👩🏻‍...", // zero width joiner
-            "👩🏻‍👨...",
-            "👩🏻‍👨🏻...",
-            "👩🏻‍👨🏻‍...",
-            "👩🏻‍👨🏻‍👦..."
-        };
-        final String[] expectedResultsFamilyWithGrapheme = {
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻...", // 4
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼...",
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽...",
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾...",
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿...",
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿👩🏻‍👨🏻‍👦🏻‍👦🏻...",
-            "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼..." // 10
-        };
-        // @formatter:on
-        for (int i = 4; i <= 10; i++) {
-            final String abbreviateResult = StringUtils.abbreviate("🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊", i);
-            assertNotNull(abbreviateResult);
-            // assertEquals(expectedResultsFox[i - 4], abbreviateResult);
-        }
-        for (int i = 4; i <= 10; i++) {
-            final String abbreviateResult = StringUtils.abbreviate(
-                    "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿",
-                    i);
-            assertNotNull(abbreviateResult);
-            // assertEquals(expectedResultsFamilyWithCodepoints[i - 4], abbreviateResult);
+        // LANG-1770. Width counts UTF-16 code units, including the three dots.
+        final String foxes = "🦊🦊🦊🦊🦊🦊";
+        final String family = "👩🏻‍👨🏻‍👦🏻‍👦🏻";
+        final String[] expectedFoxes = { "...", "🦊...", "🦊...", "🦊🦊...", "🦊🦊...", "🦊🦊🦊...", "🦊🦊🦊..." };
+        final String[] expectedFamily = { "...", "👩...", "👩...", "👩🏻...", "👩🏻‍...", "👩🏻‍...", "👩🏻‍👨..." };
+        for (int width = 4; width <= 10; width++) {
+            assertEquals(expectedFoxes[width - 4], StringUtils.abbreviate(foxes, width));
+            assertEquals(expectedFamily[width - 4], StringUtils.abbreviate(family, width));
         }
     }
 }

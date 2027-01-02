@@ -24,10 +24,10 @@ import java.text.ParseException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.ListIterator;
@@ -40,13 +40,15 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import org.apache.commons.lang3.ArraySorter;
 import org.apache.commons.lang3.CharUtils;
 import org.apache.commons.lang3.LocaleUtils;
+import org.apache.commons.lang3.SerializationUtils;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * FastDateParser is a fast and thread-safe version of {@link java.text.SimpleDateFormat}.
@@ -70,7 +72,18 @@ import org.apache.commons.lang3.LocaleUtils;
  * </p>
  *
  * <p>
- * Only parsing is supported by this class, but all patterns are compatible with SimpleDateFormat.
+ * Only parsing is supported by this class. Patterns are compatible with {@link SimpleDateFormat}, except for time zone extensions described below.
+ * </p>
+ *
+ * <p>
+ * When a pattern contains both calendar years ({@code y}) and week years ({@code Y}), the last unquoted year field takes precedence.
+ * Calendars that do not support week dates treat {@code Y} as a calendar year.
+ * </p>
+ *
+ * <p>
+ * The pattern {@code 'ZZ'} accepts {@code Z} for a zero offset or an ISO 8601 extended numeric offset such as {@code +08:00}. Three or more {@code 'Z'}
+ * letters accept colon-separated numeric offsets in addition to the RFC822 offsets, GMT offsets, and localized time zone names accepted by a single
+ * {@code 'Z'}. The patterns {@code 'z'} and a single {@code 'Z'} do not accept bare colon-separated numeric offsets.
  * </p>
  *
  * <p>
@@ -105,7 +118,6 @@ public class FastDateParser implements DateParser, Serializable {
         CaseInsensitiveTextStrategy(final int field, final Calendar definingCalendar, final Locale locale) {
             this.field = field;
             this.locale = LocaleUtils.toLocale(locale);
-
             final StringBuilder regex = new StringBuilder();
             regex.append("((?iu)");
             lKeyValues = appendDisplayNames(definingCalendar, locale, field, regex);
@@ -119,11 +131,27 @@ public class FastDateParser implements DateParser, Serializable {
          */
         @Override
         void setCalendar(final FastDateParser parser, final Calendar calendar, final String value) {
-            final String lowerCase = value.toLowerCase(locale);
+            String lowerCase = value.toLowerCase(locale);
             Integer iVal = lKeyValues.get(lowerCase);
             if (iVal == null) {
                 // match missing the optional trailing period
                 iVal = lKeyValues.get(lowerCase + '.');
+            }
+            if (iVal == null) {
+                // The regex matches case-insensitively via Unicode case folding ("(?iu)"), which is a
+                // wider equivalence than the toLowerCase(locale) fold used to build the key map; retry
+                // with the root-locale fold so that, for example, ASCII input under locales with
+                // special casing rules still resolves to the same key.
+                lowerCase = value.toLowerCase(Locale.ROOT);
+                iVal = lKeyValues.get(lowerCase);
+                if (iVal == null) {
+                    iVal = lKeyValues.get(lowerCase + '.');
+                }
+            }
+            if (iVal == null) {
+                // Converted to a parse failure by PatternStrategy.parse instead of surfacing as an
+                // undeclared NullPointerException.
+                throw new IllegalArgumentException("Invalid display name for field " + field + ": '" + value + "'");
             }
             // LANG-1669: Mimic fix done in OpenJDK 17 to resolve issue with parsing newly supported day periods added in OpenJDK 16
             if (Calendar.AM_PM != this.field || iVal <= 1) {
@@ -170,11 +198,7 @@ public class FastDateParser implements DateParser, Serializable {
         boolean parse(final FastDateParser parser, final Calendar calendar, final String source, final ParsePosition pos, final int maxWidth) {
             for (int idx = 0; idx < formatField.length(); ++idx) {
                 final int sIdx = idx + pos.getIndex();
-                if (sIdx == source.length()) {
-                    pos.setErrorIndex(sIdx);
-                    return false;
-                }
-                if (formatField.charAt(idx) != source.charAt(sIdx)) {
+                if (sIdx == source.length() || formatField.charAt(idx) != source.charAt(sIdx)) {
                     pos.setErrorIndex(sIdx);
                     return false;
                 }
@@ -197,16 +221,17 @@ public class FastDateParser implements DateParser, Serializable {
     private static final class ISO8601TimeZoneStrategy extends PatternStrategy {
         // Z, +hh, -hh, +hhmm, -hhmm, +hh:mm or -hh:mm
 
-        private static final Strategy ISO_8601_1_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-]\\d{2}))");
+        private static final Strategy ISO_8601_1_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-](?:2[0-3]|[01]\\d)))");
 
-        private static final Strategy ISO_8601_2_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-]\\d{2}\\d{2}))");
+        private static final Strategy ISO_8601_2_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-](?:2[0-3]|[01]\\d)[0-5]\\d))");
 
-        private static final Strategy ISO_8601_3_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-]\\d{2}(?::)\\d{2}))");
+        private static final Strategy ISO_8601_3_STRATEGY = new ISO8601TimeZoneStrategy("(Z|(?:[+-](?:2[0-3]|[01]\\d)(?::)[0-5]\\d))");
+
         /**
-         * Factory method for ISO8601TimeZoneStrategies.
+         * Gets the ISO 8601 time zone strategy.
          *
-         * @param tokenLen a token indicating the length of the TimeZone String to be formatted.
-         * @return a ISO8601TimeZoneStrategy that can format TimeZone String of length {@code tokenLen}. If no such strategy exists, an IllegalArgumentException
+         * @param tokenLen A token indicating the length of the TimeZone String to be formatted.
+         * @return A ISO8601TimeZoneStrategy that can format TimeZone String of length {@code tokenLen}. If no such strategy exists, an IllegalArgumentException
          *         will be thrown.
          */
         static Strategy getStrategy(final int tokenLen) {
@@ -218,9 +243,10 @@ public class FastDateParser implements DateParser, Serializable {
             case 3:
                 return ISO_8601_3_STRATEGY;
             default:
-                throw new IllegalArgumentException("invalid number of X");
+                throw new IllegalArgumentException("Invalid number of X");
             }
         }
+
         /**
          * Constructs a Strategy that parses a TimeZone
          *
@@ -278,7 +304,6 @@ public class FastDateParser implements DateParser, Serializable {
         boolean parse(final FastDateParser parser, final Calendar calendar, final String source, final ParsePosition pos, final int maxWidth) {
             int idx = pos.getIndex();
             int last = source.length();
-
             if (maxWidth == 0) {
                 // if no maxWidth, strip leading white space
                 for (; idx < last; ++idx) {
@@ -294,22 +319,26 @@ public class FastDateParser implements DateParser, Serializable {
                     last = end;
                 }
             }
-
             for (; idx < last; ++idx) {
                 final char c = source.charAt(idx);
                 if (!Character.isDigit(c)) {
                     break;
                 }
             }
-
             if (pos.getIndex() == idx) {
                 pos.setErrorIndex(idx);
                 return false;
             }
-
-            final int value = Integer.parseInt(source.substring(pos.getIndex(), idx));
+            final int value;
+            try {
+                value = Integer.parseInt(source.substring(pos.getIndex(), idx));
+            } catch (final NumberFormatException nfe) {
+                // A run of digits that overflows int cannot be represented by this field; signal a parse failure
+                // rather than letting NumberFormatException escape the ParsePosition-based parse methods.
+                pos.setErrorIndex(pos.getIndex());
+                return false;
+            }
             pos.setIndex(idx);
-
             calendar.set(field, modify(parser, value));
             return true;
         }
@@ -321,7 +350,7 @@ public class FastDateParser implements DateParser, Serializable {
          */
         @Override
         public String toString() {
-            return "NumberStrategy [field=" + field + "]";
+            return getClass().getSimpleName() + " [field=" + field + "]";
         }
     }
 
@@ -341,7 +370,7 @@ public class FastDateParser implements DateParser, Serializable {
         }
 
         /**
-         * Is this field a number? The default implementation returns false.
+         * Tests whether this field is numeric. The default implementation returns false.
          *
          * @return true, if field is a number
          */
@@ -357,8 +386,17 @@ public class FastDateParser implements DateParser, Serializable {
                 pos.setErrorIndex(pos.getIndex());
                 return false;
             }
+            try {
+                setCalendar(parser, calendar, matcher.group(1));
+            } catch (final IllegalArgumentException e) {
+                // A matched field whose value cannot be interpreted (for example an out-of-range GMT
+                // offset or a display name the key map cannot resolve) is a parse failure, reported
+                // through the ParsePosition error index, not an undeclared runtime exception:
+                // the public parse methods declare only ParseException.
+                pos.setErrorIndex(pos.getIndex());
+                return false;
+            }
             pos.setIndex(pos.getIndex() + matcher.end(1));
-            setCalendar(parser, calendar, matcher.group(1));
             return true;
         }
 
@@ -382,7 +420,7 @@ public class FastDateParser implements DateParser, Serializable {
     private abstract static class Strategy {
 
         /**
-         * Is this field a number? The default implementation returns false.
+         * Tests whether this field is numeric. The default implementation returns false.
          *
          * @return true, if field is a number
          */
@@ -422,7 +460,11 @@ public class FastDateParser implements DateParser, Serializable {
     }
 
     /**
-     * Parse format into Strategies
+     * Parses the format into strategies.
+     *
+     * <p>
+     * Instances are confined to a single {@link #init(Calendar)} invocation and never escape that invocation.
+     * </p>
      */
     private final class StrategyParser {
         private final Calendar definingCalendar;
@@ -456,7 +498,6 @@ public class FastDateParser implements DateParser, Serializable {
 
         private StrategyAndWidth literal() {
             boolean activeQuote = false;
-
             final StringBuilder sb = new StringBuilder();
             while (currentIdx < pattern.length()) {
                 final char c = pattern.charAt(currentIdx);
@@ -482,6 +523,7 @@ public class FastDateParser implements DateParser, Serializable {
      * A strategy that handles a time zone field in the parsing pattern
      */
     static class TimeZoneStrategy extends PatternStrategy {
+
         private static final class TzInfo {
             final TimeZone zone;
             final int dstOffset;
@@ -496,7 +538,20 @@ public class FastDateParser implements DateParser, Serializable {
                 return "TzInfo [zone=" + zone + ", dstOffset=" + dstOffset + "]";
             }
         }
-        private static final String RFC_822_TIME_ZONE = "[+-]\\d{4}";
+
+        // The RFC 822 numeric offset form "+hhmm"; SimpleDateFormat rejects "+hh:mm" here, and so must 'z'.
+        private static final String RFC_822_TIME_ZONE = "[+-](?:2[0-3]|[01]\\d)[0-5]\\d";
+
+        /**
+         * Same as {@link #RFC_822_TIME_ZONE} but also accepts the ISO 8601 extended form {@code "+hh:mm"}.
+         */
+        private static final String ISO_8601_EXTENDED_TIME_ZONE = "[+-](?:2[0-3]|[01]\\d):?[0-5]\\d";
+
+        /**
+         * Cache of {@link TimeZoneStrategy} instances that accept the ISO 8601 extended form, keyed by locale. Kept separate from the field caches because 'z'
+         * (and 'Z' with a single letter) must keep exact SimpleDateFormat parity and reject the extended form.
+         */
+        private static final ConcurrentMap<Locale, Strategy> ISO_EXTENDED_ZONE_CACHE = new ConcurrentHashMap<>(3);
 
         private static final String GMT_OPTION = TimeZones.GMT_ID + "[+-]\\d{1,2}:\\d{2}";
 
@@ -504,6 +559,49 @@ public class FastDateParser implements DateParser, Serializable {
          * Index of zone id from {@link DateFormatSymbols#getZoneStrings()}.
          */
         private static final int ID = 0;
+
+        /**
+         * Tries longer zone names first because the regex matches prefixes regardless of case. For equal lengths, try names with an optional final
+         * period last. The final comparison keeps distinct names of the same length in the set.
+         */
+        // @formatter:off
+        private static final Comparator<String> ZONE_NAME_ORDER = Comparator
+                .comparingInt(String::length)
+                .reversed()
+                .thenComparing(name -> name.endsWith("."))
+                .thenComparing(Comparator.reverseOrder());
+        // @formatter:on
+
+        static void clearIsoExtendedCache() {
+            ISO_EXTENDED_ZONE_CACHE.clear();
+        }
+
+        /**
+         * Gets a {@link TimeZoneStrategy} that also parses the ISO 8601 extended offset form {@code "+hh:mm"}.
+         *
+         * @param locale The locale, or {@code null} to use {@link Locale#getDefault()}.
+         * @return A shared strategy instance for the given Locale.
+         */
+        static Strategy getIsoExtendedStrategy(final Locale locale) {
+            return getCachedStrategy(ISO_EXTENDED_ZONE_CACHE, LocaleUtils.toLocale(locale), k -> new TimeZoneStrategy(k, true));
+        }
+
+        /**
+         * Tests whether to skip the GMT time zone when collecting display names.
+         *
+         * <p>
+         * Bare GMT and GMT offsets are explicitly included in the parsing pattern and handled by {@link FastTimeZone#getGmtTimeZone(String)}.
+         * </p>
+         * <p>
+         * This method is package private only for testing.
+         * </p>
+         *
+         * @param tzId The ID to test.
+         * @return Whether to skip the given time zone ID.
+         */
+        static boolean skipTimeZone(final String tzId) {
+            return tzId.equalsIgnoreCase(TimeZones.GMT_ID);
+        }
 
         private final Locale locale;
 
@@ -514,28 +612,29 @@ public class FastDateParser implements DateParser, Serializable {
         private final Map<String, TzInfo> tzNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
         /**
-         * Constructs a Strategy that parses a TimeZone
+         * Constructs a Strategy that parses a TimeZone.
          *
-         * @param locale The Locale
+         * @param locale           The Locale.
+         * @param iso8601Extended Whether to also accept the ISO 8601 extended offset form {@code "+hh:mm"} that FastDatePrinter emits for three or more 'Z'
+         *                        pattern letters.
          */
-        TimeZoneStrategy(final Locale locale) {
+        TimeZoneStrategy(final Locale locale, final boolean iso8601Extended) {
             this.locale = LocaleUtils.toLocale(locale);
-
             final StringBuilder sb = new StringBuilder();
-            sb.append("((?iu)" + RFC_822_TIME_ZONE + "|" + GMT_OPTION);
-
-            final Set<String> sorted = new TreeSet<>(LONGER_FIRST_LOWERCASE);
-
+            sb.append("((?iu)" + (iso8601Extended ? ISO_8601_EXTENDED_TIME_ZONE : RFC_822_TIME_ZONE) + "|" + GMT_OPTION);
+            final Set<String> sorted = new TreeSet<>(ZONE_NAME_ORDER);
+            // GMT is not guaranteed to appear among the platform's time zone display names.
+            sorted.add(TimeZones.GMT_ID);
             // Order is undefined.
             // TODO Use of getZoneStrings() is discouraged per its Javadoc.
             final String[][] zones = DateFormatSymbols.getInstance(locale).getZoneStrings();
             for (final String[] zoneNames : zones) {
                 // offset 0 is the time zone ID and is not localized
                 final String tzId = zoneNames[ID];
-                if (tzId.equalsIgnoreCase(TimeZones.GMT_ID)) {
+                if (skipTimeZone(tzId)) {
                     continue;
                 }
-                final TimeZone tz = TimeZone.getTimeZone(tzId);
+                final TimeZone tz = TimeZones.getTimeZone(tzId);
                 // offset 1 is long standard name
                 // offset 2 is short standard name
                 final TzInfo standard = new TzInfo(tz, false);
@@ -560,18 +659,16 @@ public class FastDateParser implements DateParser, Serializable {
                 }
             }
             // Order is undefined.
-            for (final String tzId : ArraySorter.sort(TimeZone.getAvailableIDs())) {
-                if (tzId.equalsIgnoreCase(TimeZones.GMT_ID)) {
+            for (final String tzId : TimeZones.SORTED_AVAILABLE_IDS) {
+                if (skipTimeZone(tzId)) {
                     continue;
                 }
-                final TimeZone tz = TimeZone.getTimeZone(tzId);
+                final TimeZone tz = TimeZones.getTimeZone(tzId);
                 final String zoneName = tz.getDisplayName(locale);
                 if (sorted.add(zoneName)) {
                     tzNames.put(zoneName, new TzInfo(tz, tz.observesDaylightTime()));
                 }
             }
-            // order the regex alternatives with longer strings first, greedy
-            // match will ensure the longest string will be consumed
             sorted.forEach(zoneName -> simpleQuote(sb.append('|'), zoneName));
             sb.append(")");
             createPattern(sb);
@@ -591,14 +688,24 @@ public class FastDateParser implements DateParser, Serializable {
                     // match missing the optional trailing period
                     tzInfo = tzNames.get(timeZone + '.');
                     if (tzInfo == null) {
-                        // show chars in case this is multiple byte character issue
-                        final char[] charArray = timeZone.toCharArray();
-                        throw new IllegalStateException(String.format("Can't find time zone '%s' (%d %s) in %s", timeZone, charArray.length,
-                                Arrays.toString(charArray), new TreeSet<>(tzNames.keySet())));
+                        // Converted to a parse failure by PatternStrategy.parse instead of surfacing as an
+                        // undeclared IllegalStateException; the message is bounded by the matched input
+                        // (no dump of the entire time zone name table).
+                        throw new IllegalArgumentException(
+                                String.format("Can't find time zone '%s' (%d chars)", timeZone, timeZone.length()));
                     }
                 }
                 calendar.set(Calendar.DST_OFFSET, tzInfo.dstOffset);
-                calendar.set(Calendar.ZONE_OFFSET, tzInfo.zone.getRawOffset());
+                final Calendar target = calendar instanceof WeekDateRecorder ? ((WeekDateRecorder) calendar).target : calendar;
+                final TimeZone parserTimeZone = parser.timeZone;
+                if (tzInfo.dstOffset == 0 && parserTimeZone.getRawOffset() != tzInfo.zone.getRawOffset() && parserTimeZone.equals(target.getTimeZone())
+                        && timeZone.equalsIgnoreCase(FastDatePrinter.getTimeZoneDisplay(parserTimeZone, false, TimeZone.SHORT, locale))) {
+                    // A shared abbreviation may resolve to the wrong zone, and the configured zone's current raw offset may differ from its historical offset.
+                    // An explicit ZONE_OFFSET would override the configured zone's rules for the parsed date.
+                    target.clear(Calendar.ZONE_OFFSET);
+                } else {
+                    calendar.set(Calendar.ZONE_OFFSET, tzInfo.zone.getRawOffset());
+                }
             }
         }
 
@@ -615,6 +722,100 @@ public class FastDateParser implements DateParser, Serializable {
     }
 
     /**
+     * Records the week-date fields when the last year field in the pattern is a week year ({@code Y}).
+     *
+     * <p>
+     * Each mutation is delegated to the target calendar while the recorder keeps the raw values needed to resolve the week date.
+     * Reading them back with {@link Calendar#get(int)} would normalize the date, so a parsed week 53 could roll into the next year.
+     * </p>
+     */
+    private static final class WeekDateRecorder extends GregorianCalendar {
+
+        private static final long serialVersionUID = 1L;
+
+        /** The calendar every mutation is delegated to. */
+        private final Calendar target;
+
+        private transient int weekYearValue;
+        private transient boolean weekYearSet;
+        private transient int weekOfYearValue;
+        private transient boolean weekOfYearSet;
+        private transient int dayOfWeekValue;
+        private transient boolean dayOfWeekSet;
+
+        WeekDateRecorder(final Calendar target) {
+            this.target = target;
+        }
+
+        /**
+         * Resolves the recorded week year through the target calendar's week-date machinery. The parsed 'Y' value was delegated into {@link Calendar#YEAR}
+         * by the number strategy; {@link Calendar#setWeekDate(int, int, int)} reinterprets it as a week year together with the parsed week of year and day
+         * of week, defaulting to week 1 and the calendar's first day-of-week when the pattern did not contain them (the same defaults as
+         * {@code java.text.CalendarBuilder}). The fields set by {@code setWeekDate} take precedence over any month/day fields parsed earlier, which matches
+         * {@link java.text.SimpleDateFormat}.
+         */
+        void applyWeekDate() {
+            if (!weekYearSet) {
+                return;
+            }
+            int weekOfYear = weekOfYearSet ? weekOfYearValue : 1;
+            int dayOfWeek = dayOfWeekSet ? dayOfWeekValue : target.getFirstDayOfWeek();
+            if (!isValidDayOfWeek(dayOfWeek) && target.isLenient()) {
+                // Calendar.setWeekDate rejects a day of week outside SUNDAY..SATURDAY even on a lenient calendar, so fold the overflow of an
+                // out-of-range 'u' value into the week number first, exactly as java.text.CalendarBuilder does for SimpleDateFormat.
+                if (dayOfWeek >= 8) {
+                    dayOfWeek--;
+                    weekOfYear += dayOfWeek / 7;
+                    dayOfWeek = dayOfWeek % 7 + 1;
+                } else {
+                    while (dayOfWeek <= 0) {
+                        dayOfWeek += 7;
+                        weekOfYear--;
+                    }
+                }
+                dayOfWeek = toCalendarDayOfWeek(dayOfWeek);
+            }
+            target.setWeekDate(weekYearValue, weekOfYear, dayOfWeek);
+        }
+
+        @Override
+        public void set(final int field, final int value) {
+            if (target == null) {
+                // Callers from the superclass constructors, before this recorder is fully constructed.
+                super.set(field, value);
+                return;
+            }
+            switch (field) {
+            case Calendar.YEAR:
+                weekYearValue = value;
+                weekYearSet = true;
+                break;
+            case Calendar.WEEK_OF_YEAR:
+                weekOfYearValue = value;
+                weekOfYearSet = true;
+                break;
+            case Calendar.DAY_OF_WEEK:
+                dayOfWeekValue = value;
+                dayOfWeekSet = true;
+                break;
+            default:
+                break;
+            }
+            target.set(field, value);
+        }
+
+        @Override
+        public void setTimeZone(final TimeZone zone) {
+            if (target == null) {
+                // Callers from the superclass constructors, before this recorder is fully constructed.
+                super.setTimeZone(zone);
+                return;
+            }
+            target.setTimeZone(zone);
+        }
+    }
+
+    /**
      * Required for serialization support.
      *
      * @see java.io.Serializable
@@ -623,18 +824,19 @@ public class FastDateParser implements DateParser, Serializable {
 
     static final Locale JAPANESE_IMPERIAL = new Locale("ja", "JP", "JP");
 
+    // helper classes to parse the format string
+
     /**
      * comparator used to sort regex alternatives. Alternatives should be ordered longer first, and shorter last. ('february' before 'feb'). All entries must be
      * lower-case by locale.
      */
     private static final Comparator<String> LONGER_FIRST_LOWERCASE = Comparator.reverseOrder();
 
-    // helper classes to parse the format string
-
     @SuppressWarnings("unchecked") // OK because we are creating an array with no entries
     private static final ConcurrentMap<Locale, Strategy>[] CACHES = new ConcurrentMap[Calendar.FIELD_COUNT];
 
     private static final Strategy ABBREVIATED_YEAR_STRATEGY = new NumberStrategy(Calendar.YEAR) {
+
         /**
          * {@inheritDoc}
          */
@@ -664,7 +866,7 @@ public class FastDateParser implements DateParser, Serializable {
     private static final Strategy DAY_OF_WEEK_STRATEGY = new NumberStrategy(Calendar.DAY_OF_WEEK) {
         @Override
         int modify(final FastDateParser parser, final int iValue) {
-            return iValue == 7 ? Calendar.SUNDAY : iValue + 1;
+            return toCalendarDayOfWeek(iValue);
         }
     };
 
@@ -720,17 +922,18 @@ public class FastDateParser implements DateParser, Serializable {
     }
 
     /**
-     * Clears the cache.
+     * Clears all locale-specific strategy caches.
      */
     static void clear() {
         Stream.of(CACHES).filter(Objects::nonNull).forEach(ConcurrentMap::clear);
+        TimeZoneStrategy.clearIsoExtendedCache();
     }
 
     /**
      * Gets a cache of Strategies for a particular field
      *
      * @param field The Calendar field
-     * @return a cache of Locale to Strategy
+     * @return A cache of Locale to Strategy
      */
     private static ConcurrentMap<Locale, Strategy> getCache(final int field) {
         synchronized (CACHES) {
@@ -739,6 +942,36 @@ public class FastDateParser implements DateParser, Serializable {
             }
             return CACHES[field];
         }
+    }
+
+    /**
+     * Gets or creates a strategy for a locale.
+     *
+     * <p>
+     * Callers can supply arbitrarily many distinct locales. On a miss at capacity, clear only the affected cache.
+     * As in {@link AbstractFormatCache}, the limit is approximate under concurrent use.
+     * </p>
+     *
+     * @param cache The cache for this strategy.
+     * @param locale The effective locale.
+     * @param factory Creates a strategy for a missing locale.
+     * @return The shared strategy for the locale.
+     */
+    private static Strategy getCachedStrategy(final ConcurrentMap<Locale, Strategy> cache, final Locale locale, final Function<Locale, Strategy> factory) {
+        if (cache.size() >= AbstractFormatCache.MAX_CACHE_SIZE && !cache.containsKey(locale)) {
+            cache.clear();
+        }
+        return cache.computeIfAbsent(locale, factory);
+    }
+
+    /**
+     * Tests whether a value is a valid {@link Calendar#DAY_OF_WEEK} value, in the range {@link Calendar#SUNDAY} to {@link Calendar#SATURDAY}.
+     *
+     * @param dayOfWeek the value to test.
+     * @return true if the value is in range.
+     */
+    private static boolean isValidDayOfWeek(final int dayOfWeek) {
+        return dayOfWeek >= Calendar.SUNDAY && dayOfWeek <= Calendar.SATURDAY;
     }
 
     private static StringBuilder simpleQuote(final StringBuilder sb, final String value) {
@@ -770,6 +1003,24 @@ public class FastDateParser implements DateParser, Serializable {
         return sb;
     }
 
+    /**
+     * Converts an ISO 8601 day number of week ('u', Monday = 1 to Sunday = 7) to a {@link Calendar#DAY_OF_WEEK} value.
+     *
+     * <p>
+     * An out-of-range value is returned unchanged so a lenient calendar can adjust it, as {@code java.text.CalendarBuilder} does for
+     * {@link java.text.SimpleDateFormat}.
+     * </p>
+     *
+     * @param isoDayOfWeek the parsed ISO day number of week.
+     * @return the {@link Calendar#DAY_OF_WEEK} value, or the input when it is out of range.
+     */
+    private static int toCalendarDayOfWeek(final int isoDayOfWeek) {
+        if (!isValidDayOfWeek(isoDayOfWeek)) {
+            return isoDayOfWeek;
+        }
+        return isoDayOfWeek == 7 ? Calendar.SUNDAY : isoDayOfWeek + 1;
+    }
+
     /** Input pattern. */
     private final String pattern;
 
@@ -793,6 +1044,11 @@ public class FastDateParser implements DateParser, Serializable {
     private transient List<StrategyAndWidth> patterns;
 
     /**
+     * Whether the last year field is a week year ({@code Y}). Computed by {@link #init(Calendar)} during construction and deserialization.
+     */
+    private transient volatile boolean weekYear;
+
+    /**
      * Constructs a new FastDateParser.
      *
      * Use {@link FastDateFormat#getInstance(String, TimeZone, Locale)} or another variation of the factory methods of {@link FastDateFormat} to get a cached
@@ -800,7 +1056,7 @@ public class FastDateParser implements DateParser, Serializable {
      *
      * @param pattern  non-null {@link java.text.SimpleDateFormat} compatible pattern
      * @param timeZone non-null time zone to use
-     * @param locale   non-null locale
+     * @param locale   The locale to use, or {@code null} to use {@link Locale#getDefault()}.
      */
     protected FastDateParser(final String pattern, final TimeZone timeZone, final Locale locale) {
         this(pattern, timeZone, locale, null);
@@ -811,13 +1067,14 @@ public class FastDateParser implements DateParser, Serializable {
      *
      * @param pattern      non-null {@link java.text.SimpleDateFormat} compatible pattern
      * @param timeZone     non-null time zone to use
-     * @param locale       locale, null maps to the default Locale.
+     * @param locale       The locale to use, or {@code null} to use {@link Locale#getDefault()}.
      * @param centuryStart The start of the century for 2 digit year parsing
      * @since 3.5
      */
     protected FastDateParser(final String pattern, final TimeZone timeZone, final Locale locale, final Date centuryStart) {
         this.pattern = Objects.requireNonNull(pattern, "pattern");
-        this.timeZone = Objects.requireNonNull(timeZone, "timeZone");
+        // TimeZone is mutable and instances are shared through the FastDateFormat cache.
+        this.timeZone = (TimeZone) Objects.requireNonNull(timeZone, "timeZone").clone();
         this.locale = LocaleUtils.toLocale(locale);
         final Calendar definingCalendar = Calendar.getInstance(timeZone, this.locale);
         final int centuryStartYear;
@@ -847,10 +1104,19 @@ public class FastDateParser implements DateParser, Serializable {
         return twoDigitYear >= startYear ? trial : trial + 100;
     }
 
+    private boolean checkLength(final String source, final ParsePosition pos) {
+        final int startIndex = pos.getIndex();
+        if (startIndex > source.length()) {
+            pos.setErrorIndex(startIndex);
+            return false;
+        }
+        return true;
+    }
+
     /**
      * Compares another object for equality with this object.
      *
-     * @param obj the object to compare to
+     * @param obj The object to compare to
      * @return {@code true}if equal to this instance
      */
     @Override
@@ -873,16 +1139,15 @@ public class FastDateParser implements DateParser, Serializable {
     }
 
     /**
-     * Constructs a Strategy that parses a Text field
+     * Gets a strategy that parses a text field.
      *
      * @param field            The Calendar field
      * @param definingCalendar The calendar to obtain the short and long values
-     * @return a TextStrategy for the field and Locale
+     * @return A TextStrategy for the field and Locale
      */
     private Strategy getLocaleSpecificStrategy(final int field, final Calendar definingCalendar) {
-        final ConcurrentMap<Locale, Strategy> cache = getCache(field);
-        return cache.computeIfAbsent(locale,
-                k -> field == Calendar.ZONE_OFFSET ? new TimeZoneStrategy(locale) : new CaseInsensitiveTextStrategy(field, definingCalendar, locale));
+        return getCachedStrategy(getCache(field), locale,
+                k -> field == Calendar.ZONE_OFFSET ? new TimeZoneStrategy(k, false) : new CaseInsensitiveTextStrategy(field, definingCalendar, k));
     }
 
     /*
@@ -894,6 +1159,11 @@ public class FastDateParser implements DateParser, Serializable {
     public String getPattern() {
         return pattern;
     }
+
+    List<StrategyAndWidth> getPatterns() {
+        return patterns;
+    }
+
     /**
      * Gets a Strategy given a field from a SimpleDateFormat pattern
      *
@@ -927,9 +1197,9 @@ public class FastDateParser implements DateParser, Serializable {
             return getLocaleSpecificStrategy(Calendar.AM_PM, definingCalendar);
         case 'd':
             return DAY_OF_MONTH_STRATEGY;
-        case 'h': // Hour in am/pm (1-12), i.e. midday/midnight is 12, not 0
+        case 'h': // Hour on a 12-hour clock (1-12); noon and midnight are 12, not 0.
             return HOUR12_STRATEGY;
-        case 'k': // Hour in day (1-24), i.e. midnight is 24, not 0
+        case 'k': // Hour on a 24-hour clock (1-24); midnight is 24, not 0.
             return HOUR24_OF_DAY_STRATEGY;
         case 'm':
             return MINUTE_STRATEGY;
@@ -941,12 +1211,19 @@ public class FastDateParser implements DateParser, Serializable {
             return WEEK_OF_YEAR_STRATEGY;
         case 'y':
         case 'Y':
+            // SimpleDateFormat gives precedence to the last year field. Both use the same numeric parsing rules.
+            weekYear = f == 'Y';
             return width > 2 ? LITERAL_YEAR_STRATEGY : ABBREVIATED_YEAR_STRATEGY;
         case 'X':
             return ISO8601TimeZoneStrategy.getStrategy(width);
         case 'Z':
             if (width == 2) {
                 return ISO8601TimeZoneStrategy.ISO_8601_3_STRATEGY;
+            }
+            if (width >= 3) {
+                // FastDatePrinter formats three or more 'Z' as the ISO 8601 extended offset "+hh:mm", so parsing
+                // 'Z' must accept that form as well. 'z' keeps exact SimpleDateFormat parity and rejects it.
+                return TimeZoneStrategy.getIsoExtendedStrategy(locale);
             }
             // falls-through
         case 'z':
@@ -963,13 +1240,13 @@ public class FastDateParser implements DateParser, Serializable {
      */
     @Override
     public TimeZone getTimeZone() {
-        return timeZone;
+        return (TimeZone) timeZone.clone();
     }
 
     /**
      * Returns a hash code compatible with equals.
      *
-     * @return a hash code compatible with equals
+     * @return A hash code compatible with equals
      */
     @Override
     public int hashCode() {
@@ -979,7 +1256,7 @@ public class FastDateParser implements DateParser, Serializable {
     /**
      * Initializes derived fields from defining fields. This is called from constructor and from readObject (de-serialization)
      *
-     * @param definingCalendar the {@link java.util.Calendar} instance used to initialize this FastDateParser
+     * @param definingCalendar The {@link java.util.Calendar} instance used to initialize this FastDateParser
      */
     private void init(final Calendar definingCalendar) {
         patterns = new ArrayList<>();
@@ -1005,51 +1282,57 @@ public class FastDateParser implements DateParser, Serializable {
         final Date date = parse(source, pp);
         if (date == null) {
             // Add a note regarding supported date range
+            final int errorIndex = pp.getErrorIndex();
+            final String msg = String.format("Unparseable date: '%s', parse position = %s", source, pp);
             if (locale.equals(JAPANESE_IMPERIAL)) {
-                throw new ParseException("(The " + locale + " locale does not support dates before 1868 AD)\nUnparseable date: \"" + source,
-                        pp.getErrorIndex());
+                throw new ParseException(String.format("%s; the %s locale does not support dates before 1868-01-01.", msg, locale), errorIndex);
             }
-            throw new ParseException("Unparseable date: " + source, pp.getErrorIndex());
+            throw new ParseException(msg, errorIndex);
         }
         return date;
     }
+
     /**
-     * This implementation updates the ParsePosition if the parse succeeds. However, it sets the error index to the position before the failed field unlike the
-     * method {@link java.text.SimpleDateFormat#parse(String, ParsePosition)} which sets the error index to after the failed field.
-     * <p>
-     * To determine if the parse has succeeded, the caller must check if the current parse position given by {@link ParsePosition#getIndex()} has been updated.
-     * If the input buffer has been fully parsed, then the index will point to just after the end of the input buffer.
-     * </p>
+     * {@inheritDoc}
      *
-     * @see org.apache.commons.lang3.time.DateParser#parse(String, java.text.ParsePosition)
+     * <p>
+     * For example, with the pattern {@code yyyy-MM-dd}, parsing {@code "1970-01-   "} from index zero skips the spaces while looking for the day.
+     * The method returns {@code null} with both the parse index and the error index equal to {@code source.length()}.
+     * </p>
      */
     @Override
     public Date parse(final String source, final ParsePosition pos) {
+        if (!checkLength(source, pos)) {
+            return null;
+        }
         // timing tests indicate getting new instance is 19% faster than cloning
         final Calendar cal = Calendar.getInstance(timeZone, locale);
         cal.clear();
         return parse(source, pos, cal) ? cal.getTime() : null;
     }
+
     /**
-     * Parses a formatted date string according to the format. Updates the Calendar with parsed fields. Upon success, the ParsePosition index is updated to
-     * indicate how much of the source text was consumed. Not all source text needs to be consumed. Upon parse failure, ParsePosition error index is updated to
-     * the offset of the source text which does not match the supplied format.
+     * {@inheritDoc}
      *
-     * @param source   The text to parse.
-     * @param pos      On input, the position in the source to start parsing, on output, updated position.
-     * @param calendar The calendar into which to set parsed fields.
-     * @return true, if source has been parsed (pos parsePosition is updated); otherwise false (and pos errorIndex is updated)
-     * @throws IllegalArgumentException when Calendar has been set to be not lenient, and a parsed field is out of range.
+     * @throws IllegalArgumentException {@inheritDoc}
      */
     @Override
     public boolean parse(final String source, final ParsePosition pos, final Calendar calendar) {
+        if (!checkLength(source, pos)) {
+            return false;
+        }
+        final WeekDateRecorder recorder = weekYear && calendar.isWeekDateSupported() ? new WeekDateRecorder(calendar) : null;
+        final Calendar sink = recorder != null ? recorder : calendar;
         final ListIterator<StrategyAndWidth> lt = patterns.listIterator();
         while (lt.hasNext()) {
             final StrategyAndWidth strategyAndWidth = lt.next();
             final int maxWidth = strategyAndWidth.getMaxWidth(lt);
-            if (!strategyAndWidth.strategy.parse(this, calendar, source, pos, maxWidth)) {
+            if (!strategyAndWidth.strategy.parse(this, sink, source, pos, maxWidth)) {
                 return false;
             }
+        }
+        if (recorder != null) {
+            recorder.applyWeekDate();
         }
         return true;
     }
@@ -1074,38 +1357,39 @@ public class FastDateParser implements DateParser, Serializable {
         return parse(source, pos);
     }
 
-    // Serializing
     /**
      * Creates the object after serialization. This implementation reinitializes the transient properties.
      *
      * @param in ObjectInputStream from which the object is being deserialized.
-     * @throws IOException            if there is an IO issue.
-     * @throws ClassNotFoundException if a class cannot be found.
+     * @throws IOException            Thrown if there is an IO issue.
+     * @throws ClassNotFoundException Thrown if a class cannot be found.
      */
     private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
-        final Calendar definingCalendar = Calendar.getInstance(timeZone, locale);
-        init(definingCalendar);
+        SerializationUtils.requireNonNull(pattern, "pattern null");
+        SerializationUtils.requireNonNull(timeZone, "timeZone null");
+        init(Calendar.getInstance(timeZone, locale));
     }
 
     /**
      * Gets a string version of this formatter.
      *
-     * @return a debugging string
+     * @return A debugging string
      */
     @Override
     public String toString() {
         return "FastDateParser[" + pattern + ", " + locale + ", " + timeZone.getID() + "]";
     }
 
+
     /**
      * Converts all state of this instance to a String handy for debugging.
      *
-     * @return a string.
+     * @return A string.
      * @since 3.12.0
      */
     public String toStringAll() {
         return "FastDateParser [pattern=" + pattern + ", timeZone=" + timeZone + ", locale=" + locale + ", century=" + century + ", startYear=" + startYear
-                + ", patterns=" + patterns + "]";
+                + ", patterns=" + StringUtils.join(patterns, ", " + System.lineSeparator() + "\t") + "]";
     }
 }

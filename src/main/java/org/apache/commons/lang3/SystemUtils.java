@@ -24,8 +24,8 @@ import java.nio.file.Paths;
  * Helpers for {@link System}.
  *
  * <p>
- * If a system property cannot be read due to security restrictions, the corresponding field in this class will be set to {@code null} and a message will be
- * written to {@code System.err}.
+ * If a system property cannot be read due to security restrictions, the corresponding field in this class will be set to {@code null}; the
+ * {@link SecurityException} is swallowed silently, so a denied read is indistinguishable from an absent property.
  * </p>
  * <p>
  * #ThreadSafe#
@@ -40,10 +40,6 @@ public class SystemUtils {
      * The prefix String for all Windows OS.
      */
     private static final String OS_NAME_WINDOWS_PREFIX = "Windows";
-
-    // System property constants
-    // -----------------------------------------------------------------------
-    // These MUST be declared first. Other constants depend on this.
 
     /**
      * A constant for the System Property {@code file.encoding}.
@@ -84,8 +80,8 @@ public class SystemUtils {
      * </p>
      *
      * @see SystemProperties#getFileSeparator()
-     * @deprecated Use {@link File#separator}, since it is guaranteed to be a string containing a single character and it does not require a privilege check.
      * @since Java 1.1
+     * @deprecated Use {@link File#separator}, since it is guaranteed to be a string containing a single character and it does not require a privilege check.
      */
     @Deprecated
     public static final String FILE_SEPARATOR = SystemProperties.getFileSeparator();
@@ -103,7 +99,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaAwtFonts()
      * @since 2.1
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_AWT_FONTS = SystemProperties.getJavaAwtFonts();
 
     /**
@@ -119,7 +117,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaAwtGraphicsenv()
      * @since 2.1
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_AWT_GRAPHICSENV = SystemProperties.getJavaAwtGraphicsenv();
 
     /**
@@ -137,7 +137,9 @@ public class SystemUtils {
      * @see SystemProperties#getJavaAwtHeadless()
      * @since 2.1
      * @since Java 1.4
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_AWT_HEADLESS = SystemProperties.getJavaAwtHeadless();
 
     /**
@@ -153,7 +155,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaAwtPrinterjob()
      * @since 2.1
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_AWT_PRINTERJOB = SystemProperties.getJavaAwtPrinterjob();
 
     /**
@@ -201,7 +205,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaCompiler()
      * @since Java 1.2. Not used in Sun versions after 1.2.
+     * @deprecated Deprecated without replacement; see https://bugs.openjdk.org/browse/JDK-8305998
      */
+    @Deprecated
     public static final String JAVA_COMPILER = SystemProperties.getJavaCompiler();
 
     /**
@@ -217,7 +223,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaEndorsedDirs()
      * @since Java 1.4
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_ENDORSED_DIRS = SystemProperties.getJavaEndorsedDirs();
 
     /**
@@ -233,7 +241,9 @@ public class SystemUtils {
      *
      * @see SystemProperties#getJavaExtDirs()
      * @since Java 1.3
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String JAVA_EXT_DIRS = SystemProperties.getJavaExtDirs();
 
     /**
@@ -366,7 +376,10 @@ public class SystemUtils {
      */
     public static final String JAVA_SPECIFICATION_VERSION = SystemProperties.getJavaSpecificationVersion();
 
-    private static final JavaVersion JAVA_SPECIFICATION_VERSION_AS_ENUM = JavaVersion.get(JAVA_SPECIFICATION_VERSION);
+    /**
+     * A constant for the Java version, may be null.
+     */
+    static final JavaVersion JAVA_SPECIFICATION_VERSION_ENUM = JavaVersion.get(JAVA_SPECIFICATION_VERSION);
 
     /**
      * A constant for the System Property {@code java.util.prefs.PreferencesFactory}. A class name.
@@ -558,8 +571,8 @@ public class SystemUtils {
      * </p>
      *
      * @see SystemProperties#getLineSeparator()
-     * @deprecated Use {@link System#lineSeparator()} instead, since it does not require a privilege check.
      * @since Java 1.1
+     * @deprecated Use {@link System#lineSeparator()} instead, since it does not require a privilege check.
      */
     @Deprecated
     public static final String LINE_SEPARATOR = SystemProperties.getLineSeparator();
@@ -624,9 +637,9 @@ public class SystemUtils {
      * </p>
      *
      * @see SystemProperties#getPathSeparator()
+     * @since Java 1.1
      * @deprecated Use {@link File#pathSeparator}, since it is guaranteed to be a string containing a single character and it does not require a privilege
      *             check.
-     * @since Java 1.1
      */
     @Deprecated
     public static final String PATH_SEPARATOR = SystemProperties.getPathSeparator();
@@ -864,7 +877,7 @@ public class SystemUtils {
      * </p>
      *
      * @since 3.4
-     * @deprecated As of release 3.5, replaced by {@link #IS_JAVA_9}
+     * @deprecated As of release 3.5, replaced by {@link #IS_JAVA_9}.
      */
     @Deprecated
     public static final boolean IS_JAVA_1_9 = getJavaVersionMatches("9");
@@ -1124,6 +1137,70 @@ public class SystemUtils {
      * @since 3.18.0
      */
     public static final boolean IS_JAVA_24 = getJavaVersionMatches("24");
+
+    /**
+     * The constant {@code true} if this is Java version 25 (also 25.x versions).
+     * <p>
+     * The result depends on the value of the {@link #JAVA_SPECIFICATION_VERSION} constant.
+     * </p>
+     * <p>
+     * The field will return {@code false} if {@link #JAVA_SPECIFICATION_VERSION} is {@code null}.
+     * </p>
+     * <p>
+     * This value is initialized when the class is loaded.
+     * </p>
+     *
+     * @since 3.20.0
+     */
+    public static final boolean IS_JAVA_25 = getJavaVersionMatches("25");
+
+    /**
+     * The constant {@code true} if this is Java version 26 (also 26.x versions).
+     * <p>
+     * The result depends on the value of the {@link #JAVA_SPECIFICATION_VERSION} constant.
+     * </p>
+     * <p>
+     * The field will return {@code false} if {@link #JAVA_SPECIFICATION_VERSION} is {@code null}.
+     * </p>
+     * <p>
+     * This value is initialized when the class is loaded.
+     * </p>
+     *
+     * @since 3.20.0
+     */
+    public static final boolean IS_JAVA_26 = getJavaVersionMatches("26");
+
+    /**
+     * The constant {@code true} if this is Java version 27 (also 27.x versions).
+     * <p>
+     * The result depends on the value of the {@link #JAVA_SPECIFICATION_VERSION} constant.
+     * </p>
+     * <p>
+     * The field will return {@code false} if {@link #JAVA_SPECIFICATION_VERSION} is {@code null}.
+     * </p>
+     * <p>
+     * This value is initialized when the class is loaded.
+     * </p>
+     *
+     * @since 3.21.0
+     */
+    public static final boolean IS_JAVA_27 = getJavaVersionMatches("27");
+
+    /**
+     * The constant {@code true} if this is Java version 28 (also 28.x versions).
+     * <p>
+     * The result depends on the value of the {@link #JAVA_SPECIFICATION_VERSION} constant.
+     * </p>
+     * <p>
+     * The field will return {@code false} if {@link #JAVA_SPECIFICATION_VERSION} is {@code null}.
+     * </p>
+     * <p>
+     * This value is initialized when the class is loaded.
+     * </p>
+     *
+     * @since 3.21.0
+     */
+    public static final boolean IS_JAVA_28 = getJavaVersionMatches("28");
 
     // Operating system checks
     // -----------------------------------------------------------------------
@@ -1990,7 +2067,7 @@ public class SystemUtils {
     /**
      * The System property key for the user home directory.
      */
-    public static final String USER_HOME_KEY = "user.home";
+    public static final String USER_HOME_KEY = SystemProperties.USER_HOME;
 
     /**
      * The System property key for the user name.
@@ -1998,7 +2075,7 @@ public class SystemUtils {
      * @deprecated Use {@link SystemProperties#USER_NAME}.
      */
     @Deprecated
-    public static final String USER_NAME_KEY = "user.name";
+    public static final String USER_NAME_KEY = SystemProperties.USER_NAME;
 
     /**
      * The System property key for the user directory.
@@ -2006,7 +2083,7 @@ public class SystemUtils {
      * @deprecated Use {@link SystemProperties#USER_DIR}.
      */
     @Deprecated
-    public static final String USER_DIR_KEY = "user.dir";
+    public static final String USER_DIR_KEY = SystemProperties.USER_DIR;
 
     /**
      * The System property key for the Java IO temporary directory.
@@ -2014,7 +2091,7 @@ public class SystemUtils {
      * @deprecated Use {@link SystemProperties#JAVA_IO_TMPDIR}.
      */
     @Deprecated
-    public static final String JAVA_IO_TMPDIR_KEY = "java.io.tmpdir";
+    public static final String JAVA_IO_TMPDIR_KEY = SystemProperties.JAVA_IO_TMPDIR;
 
     /**
      * The System property key for the Java home directory.
@@ -2022,7 +2099,7 @@ public class SystemUtils {
      * @deprecated Use {@link SystemProperties#JAVA_HOME}.
      */
     @Deprecated
-    public static final String JAVA_HOME_KEY = "java.home";
+    public static final String JAVA_HOME_KEY = SystemProperties.JAVA_HOME;
 
     /**
      * A constant for the System Property {@code awt.toolkit}.
@@ -2043,19 +2120,22 @@ public class SystemUtils {
      *
      * @since 2.1
      * @see SystemProperties#getAwtToolkit()
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static final String AWT_TOOLKIT = SystemProperties.getAwtToolkit();
 
     /**
      * Gets an environment variable, defaulting to {@code defaultValue} if the variable cannot be read.
      *
      * <p>
-     * If a {@link SecurityException} is caught, the return value is {@code defaultValue} and a message is written to {@code System.err}.
+     * If a {@link SecurityException} is caught, the return value is {@code defaultValue}; the exception is swallowed silently, so a denied read is
+     * indistinguishable from an unset variable.
      * </p>
      *
-     * @param name         the environment variable name.
-     * @param defaultValue the default value.
-     * @return the environment variable value or {@code defaultValue} if a security problem occurs.
+     * @param name         The environment variable name.
+     * @param defaultValue The default value.
+     * @return The environment variable value or {@code defaultValue} if a security problem occurs.
      * @since 3.8
      */
     public static String getEnvironmentVariable(final String name, final String defaultValue) {
@@ -2063,8 +2143,8 @@ public class SystemUtils {
             final String value = System.getenv(name);
             return value == null ? defaultValue : value;
         } catch (final SecurityException ex) {
-            // we are not allowed to look at this property
-            // System.err.println("Caught a SecurityException reading the environment variable '" + name + "'.");
+            // We are not allowed to look at this environment variable; fall through to the default silently
+            // (the SecurityManager that raises this is terminally deprecated as of Java 17 / JEP 411).
             return defaultValue;
         }
     }
@@ -2076,7 +2156,7 @@ public class SystemUtils {
      * If you want to know what the network stack says is the host name, you should use {@code InetAddress.getLocalHost().getHostName()}.
      * </p>
      *
-     * @return the host name. Will be {@code null} if the environment variable is not defined.
+     * @return The host name. Will be {@code null} if the environment variable is not defined.
      * @since 3.6
      */
     public static String getHostName() {
@@ -2086,8 +2166,9 @@ public class SystemUtils {
     /**
      * Gets the current Java home directory as a {@link File}.
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getJavaHome()
      * @since 2.1
      */
@@ -2098,8 +2179,9 @@ public class SystemUtils {
     /**
      * Gets the current Java home directory as a {@link File}.
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getJavaHome()
      * @since 3.18.0
      */
@@ -2110,8 +2192,9 @@ public class SystemUtils {
     /**
      * Gets the current Java IO temporary directory as a {@link File}.
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getJavaIoTmpdir()
      * @since 2.1
      */
@@ -2122,8 +2205,9 @@ public class SystemUtils {
     /**
      * Gets the current Java IO temporary directory as a {@link Path}.
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getJavaIoTmpdir()
      * @since 3.18.0
      */
@@ -2132,12 +2216,12 @@ public class SystemUtils {
     }
 
     /**
-     * Tests if the Java version matches the version we are running.
+     * Gets whether the Java version matches the version we are running.
      * <p>
      * The result depends on the value of the {@link #JAVA_SPECIFICATION_VERSION} constant.
      * </p>
      *
-     * @param versionPrefix the prefix for the Java version.
+     * @param versionPrefix The prefix for the Java version.
      * @return true if matches, or false if not or can't determine.
      */
     private static boolean getJavaVersionMatches(final String versionPrefix) {
@@ -2145,7 +2229,7 @@ public class SystemUtils {
     }
 
     /**
-     * Tests if the operating system matches the given name prefix and version prefix.
+     * Gets whether the operating system matches the given name and version prefixes.
      * <p>
      * The result depends on the value of the {@link #OS_NAME} and {@link #OS_VERSION} constants.
      * </p>
@@ -2153,8 +2237,8 @@ public class SystemUtils {
      * The method returns {@code false} if {@link #OS_NAME} or {@link #OS_VERSION} is {@code null}.
      * </p>
      *
-     * @param osNamePrefix    the prefix for the OS name.
-     * @param osVersionPrefix the prefix for the version.
+     * @param osNamePrefix    The prefix for the OS name.
+     * @param osVersionPrefix The prefix for the version.
      * @return true if matches, or false if not or can't determine.
      */
     private static boolean getOsMatches(final String osNamePrefix, final String osVersionPrefix) {
@@ -2162,7 +2246,7 @@ public class SystemUtils {
     }
 
     /**
-     * Tests if the operating system matches the given string with a case-insensitive comparison.
+     * Gets whether the operating system matches the given string, ignoring case.
      * <p>
      * The result depends on the value of the {@link #OS_NAME} constant.
      * </p>
@@ -2170,7 +2254,7 @@ public class SystemUtils {
      * The method returns {@code false} if {@link #OS_NAME} is {@code null}.
      * </p>
      *
-     * @param osNamePrefix the prefix for the OS name.
+     * @param osNamePrefix The prefix for the OS name.
      * @return true if matches, or false if not or can't determine.
      */
     private static boolean getOsNameMatches(final String osNamePrefix) {
@@ -2183,8 +2267,9 @@ public class SystemUtils {
      * The result is based on the system property {@value SystemProperties#USER_DIR}.
      * </p>
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserDir()
      * @since 2.1
      */
@@ -2198,8 +2283,9 @@ public class SystemUtils {
      * The result is based on the system property {@value SystemProperties#USER_DIR}.
      * </p>
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserDir()
      * @since 3.18.0
      */
@@ -2213,8 +2299,9 @@ public class SystemUtils {
      * The result is based on the system property {@value SystemProperties#USER_HOME}.
      * </p>
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserHome()
      * @since 2.1
      */
@@ -2228,8 +2315,9 @@ public class SystemUtils {
      * The result is based on the system property {@value SystemProperties#USER_HOME}.
      * </p>
      *
-     * @return a directory.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A directory.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserHome()
      * @since 3.18.0
      */
@@ -2243,8 +2331,9 @@ public class SystemUtils {
      * The result is based on the system property {@value SystemProperties#USER_NAME}.
      * </p>
      *
-     * @return a name.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A name.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserName()
      * @since 3.10
      * @deprecated Use {@link SystemProperties#getUserName()}.
@@ -2261,8 +2350,9 @@ public class SystemUtils {
      * </p>
      *
      * @param defaultValue A default value.
-     * @return a name.
-     * @throws SecurityException if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system property.
+     * @return A name.
+     * @throws SecurityException Thrown if a security manager exists and its {@code checkPropertyAccess} method doesn't allow access to the specified system
+     *         property.
      * @see SystemProperties#getUserName()
      * @since 3.10
      * @deprecated Use {@link SystemProperties#getUserName(String)}.
@@ -2282,36 +2372,38 @@ public class SystemUtils {
      * @see #JAVA_AWT_HEADLESS
      * @since 2.1
      * @since Java 1.4
+     * @deprecated Deprecated without replacement.
      */
+    @Deprecated
     public static boolean isJavaAwtHeadless() {
         return Boolean.TRUE.toString().equals(JAVA_AWT_HEADLESS);
     }
 
     /**
-     * Tests whether the Java version at least the requested version.
+     * Tests whether the Java version is at least the requested version.
      * <p>
      * The result is based on the system property saved in {@link #JAVA_SPECIFICATION_VERSION}.
      * </p>
      *
-     * @param requiredVersion the required version, for example 1.31f.
+     * @param requiredVersion The required version, for example 1.31f.
      * @return {@code true} if the actual version is equal or greater than the required version.
      */
     public static boolean isJavaVersionAtLeast(final JavaVersion requiredVersion) {
-        return JAVA_SPECIFICATION_VERSION_AS_ENUM != null && JAVA_SPECIFICATION_VERSION_AS_ENUM.atLeast(requiredVersion);
+        return JAVA_SPECIFICATION_VERSION_ENUM != null && JAVA_SPECIFICATION_VERSION_ENUM.atLeast(requiredVersion);
     }
 
     /**
-     * Tests whether the Java version at most the requested version.
+     * Tests whether the Java version is at most the requested version.
      * <p>
      * The result is based on the system property saved in {@link #JAVA_SPECIFICATION_VERSION}.
      * </p>
      *
-     * @param requiredVersion the required version, for example 1.31f.
+     * @param requiredVersion The required version, for example 1.31f.
      * @return {@code true} if the actual version is equal or less than the required version.
      * @since 3.9
      */
     public static boolean isJavaVersionAtMost(final JavaVersion requiredVersion) {
-        return JAVA_SPECIFICATION_VERSION_AS_ENUM != null && JAVA_SPECIFICATION_VERSION_AS_ENUM.atMost(requiredVersion);
+        return JAVA_SPECIFICATION_VERSION_ENUM != null && JAVA_SPECIFICATION_VERSION_ENUM.atMost(requiredVersion);
     }
 
     /**
@@ -2321,8 +2413,8 @@ public class SystemUtils {
      * This method is package private instead of private to support unit test invocation.
      * </p>
      *
-     * @param version       the actual Java version.
-     * @param versionPrefix the prefix for the expected Java version.
+     * @param version       The actual Java version.
+     * @param versionPrefix The prefix for the expected Java version.
      * @return true if matches, or false if not or can't determine.
      */
     static boolean isJavaVersionMatch(final String version, final String versionPrefix) {
@@ -2338,10 +2430,10 @@ public class SystemUtils {
      * This method is package private instead of private to support unit test invocation.
      * </p>
      *
-     * @param osName          the actual OS name.
-     * @param osVersion       the actual OS version.
-     * @param osNamePrefix    the prefix for the expected OS name.
-     * @param osVersionPrefix the prefix for the expected OS version.
+     * @param osName          The actual OS name.
+     * @param osVersion       The actual OS version.
+     * @param osNamePrefix    The prefix for the expected OS name.
+     * @param osVersionPrefix The prefix for the expected OS version.
      * @return true if matches, or false if not or can't determine.
      */
     static boolean isOsMatch(final String osName, final String osVersion, final String osNamePrefix, final String osVersionPrefix) {
@@ -2357,8 +2449,8 @@ public class SystemUtils {
      * This method is package private instead of private to support unit test invocation.
      * </p>
      *
-     * @param osName       the actual OS name.
-     * @param osNamePrefix the prefix for the expected OS name.
+     * @param osName       The actual OS name.
+     * @param osNamePrefix The prefix for the expected OS name.
      * @return true for a case-insensitive match, or false if not.
      */
     static boolean isOsNameMatch(final String osName, final String osNamePrefix) {
@@ -2374,8 +2466,8 @@ public class SystemUtils {
      * This method is package private instead of private to support unit test invocation.
      * </p>
      *
-     * @param osVersion       the actual OS version.
-     * @param osVersionPrefix the prefix for the expected OS version.
+     * @param osVersion       The actual OS version.
+     * @param osVersionPrefix The prefix for the expected OS version.
      * @return true if matches, or false if not or can't determine.
      */
     static boolean isOsVersionMatch(final String osVersion, final String osVersionPrefix) {

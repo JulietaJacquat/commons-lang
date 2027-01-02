@@ -148,6 +148,8 @@ class DoubleRangeTest extends AbstractLangTest {
         assertEquals(range1.getMinimum(), range1.fit(range1.getMinimum()));
         assertEquals(range1.getMaximum(), range1.fit(Double.MAX_VALUE));
         assertEquals(range1.getMaximum(), range1.fit(range1.getMaximum()));
+        assertEquals(15, range1.fit(15));
+        assertEquals(15, range1.fit(15f));
         assertEquals(15, range1.fit(15d));
     }
 
@@ -368,6 +370,24 @@ class DoubleRangeTest extends AbstractLangTest {
         assertFalse(ri.contains(null), "should not contain null");
         assertTrue(ri.contains(10), "should contain 10");
         assertTrue(ri.contains(11), "should contain 11");
+    }
+
+    /**
+     * A NaN endpoint sorts above every double under Double.compareTo's total order, so it used to construct a
+     * half-unbounded range whose contains()/fit() accepted every value above the minimum. Construction must fail
+     * closed instead (mirroring Validate.notNaN).
+     */
+    @Test
+    void testNaNEndpointsRejected() {
+        assertIllegalArgumentException(() -> of(5.0, Double.NaN));
+        assertIllegalArgumentException(() -> of(Double.NaN, 5.0));
+        assertIllegalArgumentException(() -> of(Double.NaN, Double.NaN));
+        assertIllegalArgumentException(() -> of(Double.valueOf(5.0), Double.valueOf(Double.NaN)));
+        // computed-NaN routes, not just the literal
+        assertIllegalArgumentException(() -> of(0.0, 0.0 / 0.0));
+        assertIllegalArgumentException(() -> of(1.0, 0.0 * Double.POSITIVE_INFINITY));
+        // infinities remain legal endpoints
+        assertTrue(of(0.0, Double.POSITIVE_INFINITY).contains(Double.MAX_VALUE));
     }
 
     @Test

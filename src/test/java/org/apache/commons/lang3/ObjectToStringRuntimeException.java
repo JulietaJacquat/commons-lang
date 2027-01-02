@@ -29,9 +29,9 @@ public class ObjectToStringRuntimeException {
     }
 
     /**
-     * Throws {@link IllegalStateException}.
+     * Always throws {@link IllegalStateException}.
      *
-     * @throws IllegalStateException always thrown.
+     * @throws IllegalStateException Thrown always.
      */
     @Override
     public String toString() {

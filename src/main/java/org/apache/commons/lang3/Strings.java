@@ -20,10 +20,9 @@ package org.apache.commons.lang3;
 import static org.apache.commons.lang3.StringUtils.INDEX_NOT_FOUND;
 
 import org.apache.commons.lang3.builder.AbstractSupplier;
-import org.apache.commons.lang3.function.ToBooleanBiFunction;
 
 /**
- * String operations where you choose case-sensitive {@link #CS} vs. case-insensitive {@link #CI} through a singleton instance.
+ * String operations where you choose case-sensitive {@link #CS} versus case-insensitive {@link #CI} through a singleton instance.
  *
  * @see CharSequenceUtils
  * @see StringUtils
@@ -64,7 +63,7 @@ public abstract class Strings {
         /**
          * Sets the ignoreCase property for new Strings instances.
          *
-         * @param ignoreCase the ignoreCase property for new Strings instances.
+         * @param ignoreCase The ignoreCase property for new Strings instances.
          * @return {@code this} instance.
          */
         public Builder setIgnoreCase(final boolean ignoreCase) {
@@ -75,7 +74,7 @@ public abstract class Strings {
         /**
          * Sets the nullIsLess property for new Strings instances.
          *
-         * @param nullIsLess the nullIsLess property for new Strings instances.
+         * @param nullIsLess The nullIsLess property for new Strings instances.
          * @return {@code this} instance.
          */
         public Builder setNullIsLess(final boolean nullIsLess) {
@@ -95,44 +94,11 @@ public abstract class Strings {
         }
 
         @Override
-        public int compare(final String s1, final String s2) {
-            if (s1 == s2) {
-                // Both null or same object
-                return 0;
-            }
-            if (s1 == null) {
-                return isNullIsLess() ? -1 : 1;
-            }
-            if (s2 == null) {
-                return isNullIsLess() ? 1 : -1;
-            }
-            return s1.compareToIgnoreCase(s2);
-        }
-
-        @Override
-        public boolean contains(final CharSequence str, final CharSequence searchStr) {
-            if (str == null || searchStr == null) {
-                return false;
-            }
-            final int len = searchStr.length();
-            final int max = str.length() - len;
-            for (int i = 0; i <= max; i++) {
-                if (CharSequenceUtils.regionMatches(str, true, i, searchStr, 0, len)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
         public boolean equals(final CharSequence cs1, final CharSequence cs2) {
             if (cs1 == cs2) {
                 return true;
             }
-            if (cs1 == null || cs2 == null) {
-                return false;
-            }
-            if (cs1.length() != cs2.length()) {
+            if (cs1 == null || cs2 == null || cs1.length() != cs2.length()) {
                 return false;
             }
             return CharSequenceUtils.regionMatches(cs1, true, 0, cs2, 0, cs1.length());
@@ -151,15 +117,16 @@ public abstract class Strings {
             if (startPos < 0) {
                 startPos = 0;
             }
-            final int endLimit = str.length() - searchStr.length() + 1;
-            if (startPos > endLimit) {
+            final int searchStrLength = searchStr.length();
+            final int lastStart = str.length() - searchStrLength;
+            if (startPos > lastStart) {
                 return INDEX_NOT_FOUND;
             }
-            if (searchStr.length() == 0) {
+            if (searchStrLength == 0) {
                 return startPos;
             }
-            for (int i = startPos; i < endLimit; i++) {
-                if (CharSequenceUtils.regionMatches(str, true, i, searchStr, 0, searchStr.length())) {
+            for (int i = startPos; i <= lastStart; i++) {
+                if (CharSequenceUtils.regionMatches(str, true, i, searchStr, 0, searchStrLength)) {
                     return i;
                 }
             }
@@ -193,7 +160,7 @@ public abstract class Strings {
     }
 
     /**
-     * Case-sentive extension.
+     * Case-sensitive extension.
      */
     private static final class CsStrings extends Strings {
 
@@ -202,34 +169,11 @@ public abstract class Strings {
         }
 
         @Override
-        public int compare(final String s1, final String s2) {
-            if (s1 == s2) {
-                // Both null or same object
-                return 0;
-            }
-            if (s1 == null) {
-                return isNullIsLess() ? -1 : 1;
-            }
-            if (s2 == null) {
-                return isNullIsLess() ? 1 : -1;
-            }
-            return s1.compareTo(s2);
-        }
-
-        @Override
-        public boolean contains(final CharSequence seq, final CharSequence searchSeq) {
-            return CharSequenceUtils.indexOf(seq, searchSeq, 0) >= 0;
-        }
-
-        @Override
         public boolean equals(final CharSequence cs1, final CharSequence cs2) {
             if (cs1 == cs2) {
                 return true;
             }
-            if (cs1 == null || cs2 == null) {
-                return false;
-            }
-            if (cs1.length() != cs2.length()) {
+            if (cs1 == null || cs2 == null || cs1.length() != cs2.length()) {
                 return false;
             }
             if (cs1 instanceof String && cs2 instanceof String) {
@@ -275,34 +219,10 @@ public abstract class Strings {
     /**
      * Constructs a new {@link Builder} instance.
      *
-     * @return a new {@link Builder} instance.
+     * @return A new {@link Builder} instance.
      */
     public static final Builder builder() {
         return new Builder();
-    }
-
-    /**
-     * Tests if the CharSequence contains any of the CharSequences in the given array.
-     *
-     * <p>
-     * A {@code null} {@code cs} CharSequence will return {@code false}. A {@code null} or zero length search array will return {@code false}.
-     * </p>
-     *
-     * @param cs                  The CharSequence to check, may be null
-     * @param searchCharSequences The array of CharSequences to search for, may be null. Individual CharSequences may be null as well.
-     * @return {@code true} if any of the search CharSequences are found, {@code false} otherwise
-     */
-    private static boolean containsAny(final ToBooleanBiFunction<CharSequence, CharSequence> test, final CharSequence cs,
-            final CharSequence... searchCharSequences) {
-        if (StringUtils.isEmpty(cs) || ArrayUtils.isEmpty(searchCharSequences)) {
-            return false;
-        }
-        for (final CharSequence searchCharSequence : searchCharSequences) {
-            if (test.applyAsBoolean(cs, searchCharSequence)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -312,6 +232,33 @@ public abstract class Strings {
      */
     private static boolean eq(final Object o1, final Object o2) {
         return o1 == null ? o2 == null : o1.equals(o2);
+    }
+
+    /**
+     * Computes a bounded initial capacity for the {@link StringBuilder} used by {@link #replace(String, String, String, int)}.
+     *
+     * <p>
+     * Estimates at most 16 replacements when {@code max} is negative, or 64 otherwise, and never more than can fit in the input. Estimated growth is capped
+     * at 20% of the input length, as in {@link StringUtils#replaceEach(String, String[], String[])}, so a large replacement does not force a large speculative
+     * allocation. The builder can grow as needed.
+     * </p>
+     *
+     * <p>
+     * Uses {@code long} arithmetic to avoid overflow. If the estimate exceeds {@link ArrayUtils#SAFE_MAX_ARRAY_LENGTH}, starts with zero capacity instead.
+     * </p>
+     *
+     * @param textLen The non-negative length of the input text, in characters.
+     * @param searchLen The positive length of the search string, in characters.
+     * @param replacementLen The non-negative length of the replacement string, in characters.
+     * @param max The maximum number of replacements, or a negative value for no maximum.
+     * @return A non-negative initial capacity, or zero if the estimate exceeds the array-size limit.
+     */
+    static int initialCapacity(final int textLen, final int searchLen, final int replacementLen, final int max) {
+        final int estimatedMatches = Math.min(textLen / searchLen, max < 0 ? 16 : Math.min(max, 64));
+        final long perReplacementGrowth = Math.max((long) replacementLen - searchLen, 0L);
+        final long growth = Math.min(textLen / 5, perReplacementGrowth * estimatedMatches);
+        final long capacity = textLen + growth;
+        return capacity > ArrayUtils.SAFE_MAX_ARRAY_LENGTH ? 0 : (int) capacity;
     }
 
     /**
@@ -345,7 +292,7 @@ public abstract class Strings {
      * <pre>
      * Strings.CS.appendIfMissing(null, null)      = null
      * Strings.CS.appendIfMissing("abc", null)     = "abc"
-     * Strings.CS.appendIfMissing("", "xyz"        = "xyz"
+     * Strings.CS.appendIfMissing("", "xyz")       = "xyz"
      * Strings.CS.appendIfMissing("abc", "xyz")    = "abcxyz"
      * Strings.CS.appendIfMissing("abcxyz", "xyz") = "abcxyz"
      * Strings.CS.appendIfMissing("abcXYZ", "xyz") = "abcXYZxyz"
@@ -416,7 +363,7 @@ public abstract class Strings {
     }
 
     /**
-     * Compare two Strings lexicographically, like {@link String#compareTo(String)}.
+     * Compares two Strings lexicographically, using this instance's case-sensitivity and null-ordering settings.
      * <p>
      * The return values are:
      * </p>
@@ -427,15 +374,13 @@ public abstract class Strings {
      * </ul>
      *
      * <p>
-     * This is a {@code null} safe version of :
+     * Non-null strings are compared using {@link String#compareTo(String)} for case-sensitive instances and {@link String#compareToIgnoreCase(String)} for
+     * case-insensitive instances.
      * </p>
      *
-     * <pre>
-     * str1.compareTo(str2)
-     * </pre>
-     *
      * <p>
-     * {@code null} value is considered less than non-{@code null} value. Two {@code null} references are considered equal.
+     * The {@link #CS} and {@link #CI} instances consider {@code null} less than non-{@code null}. Instances created with {@link #builder()} use the ordering
+     * configured by {@link Builder#setNullIsLess(boolean)}; the builder defaults to sorting nulls last. Two {@code null} references compare as equal.
      * </p>
      *
      * <p>
@@ -469,12 +414,23 @@ public abstract class Strings {
      * Strings.CI.compare("ab", "ABC")  < 0
      * }</pre>
      *
-     * @see String#compareTo(String)
-     * @param str1 the String to compare from
-     * @param str2 the String to compare to
+     * @param str1 The String to compare from
+     * @param str2 The String to compare to
      * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal or greater than {@code str2}
+     * @see String#compareTo(String)
      */
-    public abstract int compare(String str1, String str2);
+    public int compare(final String str1, final String str2) {
+        if (str1 == str2) {
+            return 0;
+        }
+        if (str1 == null) {
+            return nullIsLess ? -1 : 1;
+        }
+        if (str2 == null) {
+            return nullIsLess ? 1 : -1;
+        }
+        return ignoreCase ? str1.compareToIgnoreCase(str2) : str1.compareTo(str2);
+    }
 
     /**
      * Tests if CharSequence contains a search CharSequence, handling {@code null}. This method uses {@link String#indexOf(String)} if possible.
@@ -510,17 +466,20 @@ public abstract class Strings {
      * Strings.CI.contains("abc", "Z") = false
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null
-     * @param searchSeq the CharSequence to find, may be null
+     * @param seq       The CharSequence to check, may be null
+     * @param searchSeq The CharSequence to find, may be null
      * @return true if the CharSequence contains the search CharSequence, false if not or {@code null} string input
      */
-    public abstract boolean contains(CharSequence seq, CharSequence searchSeq);
+    public boolean contains(final CharSequence seq, final CharSequence searchSeq) {
+        return indexOf(seq, searchSeq, 0) >= 0;
+    }
 
     /**
      * Tests if the CharSequence contains any of the CharSequences in the given array.
      *
      * <p>
-     * A {@code null} {@code cs} CharSequence will return {@code false}. A {@code null} or zero length search array will return {@code false}.
+     * Returns {@code false} if the input or the search array is {@code null} or empty.
+     * Ignores {@code null} elements in the search array. An empty search sequence matches any non-empty input.
      * </p>
      *
      * <p>
@@ -530,6 +489,8 @@ public abstract class Strings {
      * <pre>
      * Strings.CS.containsAny(null, *)            = false
      * Strings.CS.containsAny("", *)              = false
+     * Strings.CS.containsAny("", "")             = false
+     * Strings.CS.containsAny("abc", "")          = true
      * Strings.CS.containsAny(*, null)            = false
      * Strings.CS.containsAny(*, [])              = false
      * Strings.CS.containsAny("abcd", "ab", null) = true
@@ -543,6 +504,8 @@ public abstract class Strings {
      * <pre>
      * Strings.CI.containsAny(null, *)            = false
      * Strings.CI.containsAny("", *)              = false
+     * Strings.CI.containsAny("", "")             = false
+     * Strings.CI.containsAny("abc", "")          = true
      * Strings.CI.containsAny(*, null)            = false
      * Strings.CI.containsAny(*, [])              = false
      * Strings.CI.containsAny("abcd", "ab", null) = true
@@ -553,11 +516,19 @@ public abstract class Strings {
      * </pre>
      *
      * @param cs                  The CharSequence to check, may be null
-     * @param searchCharSequences The array of CharSequences to search for, may be null. Individual CharSequences may be null as well.
-     * @return {@code true} if any of the search CharSequences are found, {@code false} otherwise
+     * @param searchCharSequences The array of search sequences, which may be null, empty or contain {@code null} elements.
+     * @return {@code true} if the input is non-empty and contains at least one search sequence, {@code false} otherwise.
      */
     public boolean containsAny(final CharSequence cs, final CharSequence... searchCharSequences) {
-        return containsAny(this::contains, cs, searchCharSequences);
+        if (StringUtils.isEmpty(cs) || ArrayUtils.isEmpty(searchCharSequences)) {
+            return false;
+        }
+        for (final CharSequence searchCharSequence : searchCharSequences) {
+            if (contains(cs, searchCharSequence)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -590,9 +561,9 @@ public abstract class Strings {
      * Strings.CI.endsWith("ABCDEF", "cde") = false
      * </pre>
      *
-     * @param str    the CharSequence to check, may be null.
-     * @param suffix the suffix to find, may be null.
-     * @return {@code true} if the CharSequence starts with the prefix or both {@code null}.
+     * @param str    The CharSequence to check, may be null.
+     * @param suffix The suffix to find, may be null.
+     * @return {@code true} if the CharSequence ends with the suffix or both are {@code null}.
      * @see String#endsWith(String)
      */
     public boolean endsWith(final CharSequence str, final CharSequence suffix) {
@@ -624,11 +595,11 @@ public abstract class Strings {
      * Strings.CS.endsWithAny("abcXYZ", "def", "xyz")      = false
      * </pre>
      *
-     * @param sequence      the CharSequence to check, may be null
-     * @param searchStrings the CharSequence suffixes to find, may be empty or contain {@code null}
+     * @param sequence      The CharSequence to check, may be null
+     * @param searchStrings The CharSequence suffixes to find, may be empty or contain {@code null}
+     * @return {@code true} if the non-empty input ends with any provided suffix; {@code false} if the input is null or empty, the search array is null or
+     *         empty, or no suffix matches.
      * @see Strings#endsWith(CharSequence, CharSequence)
-     * @return {@code true} if the input {@code sequence} is {@code null} AND no {@code searchStrings} are provided, or the input {@code sequence} ends in any
-     *         of the provided {@code searchStrings}.
      */
     public boolean endsWithAny(final CharSequence sequence, final CharSequence... searchStrings) {
         if (StringUtils.isEmpty(sequence) || ArrayUtils.isEmpty(searchStrings)) {
@@ -672,9 +643,9 @@ public abstract class Strings {
      * Strings.CI.equals("abc", "ABC") = true
      * </pre>
      *
-     * @param cs1 the first CharSequence, may be {@code null}
-     * @param cs2 the second CharSequence, may be {@code null}
-     * @return {@code true} if the CharSequences are equal (case-sensitive), or both {@code null}
+     * @param cs1 The first CharSequence, may be {@code null}
+     * @param cs2 The second CharSequence, may be {@code null}
+     * @return {@code true} if the CharSequences are equal or both {@code null}
      * @see Object#equals(Object)
      * @see String#compareTo(String)
      * @see String#equalsIgnoreCase(String)
@@ -711,9 +682,9 @@ public abstract class Strings {
      * Strings.CI.equals("abc", "ABC") = true
      * </pre>
      *
-     * @param str1 the first CharSequence, may be {@code null}
-     * @param str2 the second CharSequence, may be {@code null}
-     * @return {@code true} if the CharSequences are equal (case-sensitive), or both {@code null}
+     * @param str1 The first CharSequence, may be {@code null}
+     * @param str2 The second CharSequence, may be {@code null}
+     * @return {@code true} if the CharSequences are equal or both {@code null}
      * @see Object#equals(Object)
      * @see String#compareTo(String)
      * @see String#equalsIgnoreCase(String)
@@ -750,8 +721,8 @@ public abstract class Strings {
      * </pre>
      *
      * @param string        to compare, may be {@code null}.
-     * @param searchStrings a vararg of strings, may be {@code null}.
-     * @return {@code true} if the string is equal (case-sensitive) to any other element of {@code searchStrings}; {@code false} if {@code searchStrings} is
+     * @param searchStrings A vararg of strings, may be {@code null}.
+     * @return {@code true} if the string is equal to any other element of {@code searchStrings}; {@code false} if {@code searchStrings} is
      *         null or contains no matches.
      */
     public boolean equalsAny(final CharSequence string, final CharSequence... searchStrings) {
@@ -800,9 +771,9 @@ public abstract class Strings {
      * Strings.CI.indexOf("aabaabaa", "ab") = 1
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null
-     * @param searchSeq the CharSequence to find, may be null
-     * @return the first index of the search CharSequence, -1 if no match or {@code null} string input
+     * @param seq       The CharSequence to check, may be null
+     * @param searchSeq The CharSequence to find, may be null
+     * @return The first index of the search CharSequence, -1 if no match or {@code null} string input
      */
     public int indexOf(final CharSequence seq, final CharSequence searchSeq) {
         return indexOf(seq, searchSeq, 0);
@@ -812,8 +783,9 @@ public abstract class Strings {
      * Finds the first index within a CharSequence, handling {@code null}. This method uses {@link String#indexOf(String, int)} if possible.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position is treated as zero. An empty ("") search CharSequence always matches. A
-     * start position greater than the string length only matches an empty search CharSequence.
+     * A {@code null} input returns {@code -1}. A negative start position is treated as zero. For an empty search, case-sensitive instances return the start
+     * position, clamped to the input length. Case-insensitive instances return the start position when it is at or before the end, or {@code -1} when it is
+     * past the end. For a non-empty search, a start position past the end returns {@code -1}.
      * </p>
      *
      * <p>
@@ -852,29 +824,20 @@ public abstract class Strings {
      * Strings.CI.indexOf("abc", "", 9)        = -1
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null
-     * @param searchSeq the CharSequence to find, may be null
-     * @param startPos  the start position, negative treated as zero
-     * @return the first index of the search CharSequence (always &ge; startPos), -1 if no match or {@code null} string input
+     * @param seq       The CharSequence to check, may be null
+     * @param searchSeq The CharSequence to find, may be null
+     * @param startPos  The start position, negative treated as zero
+     * @return The first matching index, or {@code -1} if no match or either input is {@code null}.
      */
     public abstract int indexOf(CharSequence seq, CharSequence searchSeq, int startPos);
 
     /**
-     * Tests whether to ignore case.
+     * Tests whether comparisons are case-sensitive.
      *
-     * @return whether to ignore case.
+     * @return {@code true} for case-sensitive comparisons, {@code false} when case is ignored.
      */
     public boolean isCaseSensitive() {
         return !ignoreCase;
-    }
-
-    /**
-     * Tests whether null is less when comparing.
-     *
-     * @return whether null is less when comparing.
-     */
-    boolean isNullIsLess() {
-        return nullIsLess;
     }
 
     /**
@@ -909,9 +872,9 @@ public abstract class Strings {
      * Strings.CI.lastIndexOf("aabaabaa", "AB") = 4
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null
-     * @param searchStr the CharSequence to find, may be null
-     * @return the last index of the search String, -1 if no match or {@code null} string input
+     * @param str       The CharSequence to check, may be null
+     * @param searchStr The CharSequence to find, may be null
+     * @return The last index of the search String, -1 if no match or {@code null} string input
      */
     public int lastIndexOf(final CharSequence str, final CharSequence searchStr) {
         if (str == null) {
@@ -963,10 +926,10 @@ public abstract class Strings {
      * Strings.CI.lastIndexOf("aabaabaa", "B", 0)  = -1
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null
-     * @param searchSeq the CharSequence to find, may be null
-     * @param startPos  the start position, negative treated as zero
-     * @return the last index of the search CharSequence (always &le; startPos), -1 if no match or {@code null} string input
+     * @param seq       The CharSequence to check, may be null
+     * @param searchSeq The CharSequence to find, may be null
+     * @param startPos The start position; a negative value returns {@code -1}.
+     * @return The last matching index, at or before {@code startPos}, or {@code -1} if no match or either input is {@code null}.
      */
     public abstract int lastIndexOf(CharSequence seq, CharSequence searchSeq, int startPos);
 
@@ -1086,16 +1049,16 @@ public abstract class Strings {
      * Strings.CI.remove("queued", "zZ") = "queued"
      * </pre>
      *
-     * @param str    the source String to search, may be null
-     * @param remove the String to search for and remove, may be null
-     * @return the substring with the string removed if found, {@code null} if null String input
+     * @param str    The source String to search, may be null
+     * @param remove The String to search for and remove, may be null
+     * @return The substring with the string removed if found, {@code null} if null String input
      */
     public String remove(final String str, final String remove) {
         return replace(str, remove, StringUtils.EMPTY, -1);
     }
 
     /**
-     * Case-insensitive removal of a substring if it is at the end of a source string, otherwise returns the source string.
+     * Removes one occurrence of the substring from the end of the source string, or returns the source string if there is no match.
      *
      * <p>
      * A {@code null} source string will return {@code null}. An empty ("") source string will return the empty string. A {@code null} search string will return
@@ -1114,6 +1077,7 @@ public abstract class Strings {
      * Strings.CS.removeEnd("www.domain.com", ".com")   = "www.domain"
      * Strings.CS.removeEnd("www.domain.com", "domain") = "www.domain.com"
      * Strings.CS.removeEnd("abc", "")    = "abc"
+     * Strings.CS.removeEnd("file.txt.txt", ".txt") = "file.txt"
      * </pre>
      * <p>
      * Case-insensitive examples
@@ -1127,13 +1091,13 @@ public abstract class Strings {
      * Strings.CI.removeEnd("www.domain.com", ".com")   = "www.domain"
      * Strings.CI.removeEnd("www.domain.com", "domain") = "www.domain.com"
      * Strings.CI.removeEnd("abc", "")    = "abc"
-     * Strings.CI.removeEnd("www.domain.com", ".COM") = "www.domain")
-     * Strings.CI.removeEnd("www.domain.COM", ".com") = "www.domain")
+     * Strings.CI.removeEnd("www.domain.com", ".COM") = "www.domain"
+     * Strings.CI.removeEnd("www.domain.COM", ".com") = "www.domain"
      * </pre>
      *
-     * @param str    the source String to search, may be null
-     * @param remove the String to search for (case-insensitive) and remove, may be null
-     * @return the substring with the string removed if found, {@code null} if null String input
+     * @param str    The source String to search, may be null
+     * @param remove The String to search for and remove, may be null
+     * @return The substring with the string removed if found, {@code null} if null String input
      */
     public String removeEnd(final String str, final CharSequence remove) {
         if (StringUtils.isEmpty(str) || StringUtils.isEmpty(remove)) {
@@ -1146,7 +1110,7 @@ public abstract class Strings {
     }
 
     /**
-     * Case-insensitive removal of a substring if it is at the beginning of a source string, otherwise returns the source string.
+     * Removes one occurrence of the substring from the beginning of the source string, or returns the source string if there is no match.
      *
      * <p>
      * A {@code null} source string will return {@code null}. An empty ("") source string will return the empty string. A {@code null} search string will return
@@ -1165,6 +1129,7 @@ public abstract class Strings {
      * Strings.CS.removeStart("domain.com", "www.")       = "domain.com"
      * Strings.CS.removeStart("www.domain.com", "domain") = "www.domain.com"
      * Strings.CS.removeStart("abc", "")    = "abc"
+     * Strings.CS.removeStart("pre-pre-name", "pre-") = "pre-name"
      * </pre>
      * <p>
      * Case-insensitive examples
@@ -1181,9 +1146,9 @@ public abstract class Strings {
      * Strings.CI.removeStart("abc", "")    = "abc"
      * </pre>
      *
-     * @param str    the source String to search, may be null
-     * @param remove the String to search for (case-insensitive) and remove, may be null
-     * @return the substring with the string removed if found, {@code null} if null String input
+     * @param str    The source String to search, may be null
+     * @param remove The String to search for and remove, may be null
+     * @return The substring with the string removed if found, {@code null} if null String input
      */
     public String removeStart(final String str, final CharSequence remove) {
         if (str != null && startsWith(str, remove)) {
@@ -1193,7 +1158,7 @@ public abstract class Strings {
     }
 
     /**
-     * Case insensitively replaces all occurrences of a String within another String.
+     * Replaces all occurrences of a String within another String.
      *
      * <p>
      * A {@code null} reference passed to this method is a no-op.
@@ -1230,16 +1195,16 @@ public abstract class Strings {
      *
      * @see #replace(String text, String searchString, String replacement, int max)
      * @param text         text to search and replace in, may be null
-     * @param searchString the String to search for (case-insensitive), may be null
-     * @param replacement  the String to replace it with, may be null
-     * @return the text with any replacements processed, {@code null} if null String input
+     * @param searchString The String to search for, may be null
+     * @param replacement  The String to replace it with, may be null
+     * @return The text with any replacements processed, {@code null} if null String input
      */
     public String replace(final String text, final String searchString, final String replacement) {
         return replace(text, searchString, replacement, -1);
     }
 
     /**
-     * Replaces a String with another String inside a larger String, for the first {@code max} values of the search String.
+     * Replaces up to {@code max} occurrences of the search String in the text.
      *
      * <p>
      * A {@code null} reference passed to this method is a no-op.
@@ -1283,31 +1248,31 @@ public abstract class Strings {
      * </pre>
      *
      * @param text         text to search and replace in, may be null
-     * @param searchString the String to search for (case-insensitive), may be null
-     * @param replacement  the String to replace it with, may be null
-     * @param max          maximum number of values to replace, or {@code -1} if no maximum
-     * @return the text with any replacements processed, {@code null} if null String input
+     * @param searchString The String to search for, may be null
+     * @param replacement  The String to replace it with, may be null
+     * @param max          The maximum number of replacements, zero for no replacements, or a negative value for unlimited replacements.
+     * @return The text with any replacements processed, {@code null} if null String input
      */
-    public String replace(final String text, String searchString, final String replacement, int max) {
-        if (StringUtils.isEmpty(text) || StringUtils.isEmpty(searchString) || replacement == null || max == 0) {
+    public String replace(final String text, final String searchString, final String replacement, int max) {
+        // A case-insensitive match can still change the capitalization of the text.
+        if (StringUtils.isEmpty(text) || StringUtils.isEmpty(searchString) || replacement == null || max == 0
+                || !ignoreCase && searchString.equals(replacement)) {
             return text;
-        }
-        if (ignoreCase) {
-            searchString = searchString.toLowerCase();
         }
         int start = 0;
         int end = indexOf(text, searchString, start);
         if (end == INDEX_NOT_FOUND) {
             return text;
         }
-        final int replLength = searchString.length();
-        int increase = Math.max(replacement.length() - replLength, 0);
-        increase *= max < 0 ? 16 : Math.min(max, 64);
-        final StringBuilder buf = new StringBuilder(text.length() + increase);
+        final int searchLen = searchString.length();
+        if (searchLen == text.length()) {
+            return replacement;
+        }
+        final StringBuilder buf = new StringBuilder(initialCapacity(text.length(), searchLen, replacement.length(), max));
         while (end != INDEX_NOT_FOUND) {
             buf.append(text, start, end).append(replacement);
-            start = end + replLength;
-            if (--max == 0) {
+            start = end + searchLen;
+            if (max > 0 && --max == 0) {
                 break;
             }
             end = indexOf(text, searchString, start);
@@ -1356,9 +1321,9 @@ public abstract class Strings {
      *
      * @see #replace(String text, String searchString, String replacement, int max)
      * @param text         text to search and replace in, may be null
-     * @param searchString the String to search for, may be null
-     * @param replacement  the String to replace with, may be null
-     * @return the text with any replacements processed, {@code null} if null String input
+     * @param searchString The String to search for, may be null
+     * @param replacement  The String to replace with, may be null
+     * @return The text with any replacements processed, {@code null} if null String input
      */
     public String replaceOnce(final String text, final String searchString, final String replacement) {
         return replace(text, searchString, replacement, 1);
@@ -1396,9 +1361,9 @@ public abstract class Strings {
      * </pre>
      *
      * @see String#startsWith(String)
-     * @param str    the CharSequence to check, may be null
-     * @param prefix the prefix to find, may be null
-     * @return {@code true} if the CharSequence starts with the prefix, case-sensitive, or both {@code null}
+     * @param str    The CharSequence to check, may be null
+     * @param prefix The prefix to find, may be null
+     * @return {@code true} if the CharSequence starts with the prefix or both {@code null}
      */
     public boolean startsWith(final CharSequence str, final CharSequence prefix) {
         if (str == null || prefix == null) {
@@ -1444,11 +1409,11 @@ public abstract class Strings {
      * Strings.CI.startsWithAny("ABCXYZ", null, "xyz", "abc") = true
      * </pre>
      *
-     * @param sequence      the CharSequence to check, may be null
-     * @param searchStrings the CharSequence prefixes, may be empty or contain {@code null}
+     * @param sequence      The CharSequence to check, may be null
+     * @param searchStrings The CharSequence prefixes, may be empty or contain {@code null}
+     * @return {@code true} if the non-empty input starts with any provided prefix; {@code false} if the input is null or empty, the search array is null or
+     *         empty, or no prefix matches.
      * @see Strings#startsWith(CharSequence, CharSequence)
-     * @return {@code true} if the input {@code sequence} is {@code null} AND no {@code searchStrings} are provided, or the input {@code sequence} begins with
-     *         any of the provided {@code searchStrings}.
      */
     public boolean startsWithAny(final CharSequence sequence, final CharSequence... searchStrings) {
         if (StringUtils.isEmpty(sequence) || ArrayUtils.isEmpty(searchStrings)) {

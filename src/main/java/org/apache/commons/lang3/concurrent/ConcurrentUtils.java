@@ -34,9 +34,11 @@ public class ConcurrentUtils {
 
     /**
      * A specialized {@link Future} implementation which wraps a constant value.
-     * @param <T> the type of the value wrapped by this class
+     *
+     * @param <T> The type of the value wrapped by this class
      */
     static final class ConstantFuture<T> implements Future<T> {
+
         /** The constant value. */
         private final T value;
 
@@ -44,7 +46,7 @@ public class ConcurrentUtils {
          * Creates a new instance of {@link ConstantFuture} and initializes it
          * with the constant value.
          *
-         * @param value the value (may be <strong>null</strong>)
+         * @param value The value (may be {@code null})
          */
         ConstantFuture(final T value) {
             this.value = value;
@@ -78,7 +80,7 @@ public class ConcurrentUtils {
 
         /**
          * {@inheritDoc} This implementation always returns <strong>false</strong>; there
-         * is no background process which could be cancelled.
+         * is no background process which could be canceled.
          */
         @Override
         public boolean isCancelled() {
@@ -100,10 +102,9 @@ public class ConcurrentUtils {
      * Tests whether the specified {@link Throwable} is a checked exception. If
      * not, an exception is thrown.
      *
-     * @param ex the {@link Throwable} to check
-     * @return a flag whether the passed in exception is a checked exception
-     * @throws IllegalArgumentException if the {@link Throwable} is not a
-     * checked exception
+     * @param ex The {@link Throwable} to check
+     * @return A flag whether the passed in exception is a checked exception
+     * @throws IllegalArgumentException Thrown if the {@link Throwable} is not a checked exception.
      */
     static Throwable checkedException(final Throwable ex) {
         Validate.isTrue(ExceptionUtils.isChecked(ex), "Not a checked exception: %s", ex);
@@ -120,9 +121,9 @@ public class ConcurrentUtils {
      * A constant future can also be useful in testing.
      * </p>
      *
-     * @param <T> the type of the value used by this {@link Future} object
-     * @param value  the constant value to return, may be null
-     * @return an instance of Future that will return the value, never null
+     * @param <T> The type of the value used by this {@link Future} object
+     * @param value  The constant value to return, may be null
+     * @return An instance of Future that will return the value, never null
      */
     public static <T> Future<T> constantFuture(final T value) {
         return new ConstantFuture<>(value);
@@ -136,17 +137,17 @@ public class ConcurrentUtils {
      * is called. With the resulting object
      * {@link #putIfAbsent(ConcurrentMap, Object, Object)} is called. This
      * handles the case that in the meantime another thread has added the key to
-     * the map. Both the map and the initializer can be <strong>null</strong>; in this
-     * case this method simply returns <strong>null</strong>.
+     * the map. Both the map and the initializer can be {@code null}; in this
+     * case this method simply returns {@code null}.
      *
-     * @param <K> the type of the keys of the map
-     * @param <V> the type of the values of the map
-     * @param map the map to be modified
-     * @param key the key of the value to be added
-     * @param init the {@link ConcurrentInitializer} for creating the value
-     * @return the value stored in the map after this operation; this may or may
+     * @param <K> The type of the keys of the map
+     * @param <V> The type of the values of the map
+     * @param map The map to be modified
+     * @param key The key of the value to be added
+     * @param init The {@link ConcurrentInitializer} for creating the value
+     * @return The value stored in the map after this operation; this may or may
      * not be the object created by the {@link ConcurrentInitializer}
-     * @throws ConcurrentException if the initializer throws an exception
+     * @throws ConcurrentException Thrown if the initializer throws an exception.
      */
     public static <K, V> V createIfAbsent(final ConcurrentMap<K, V> map, final K key,
             final ConcurrentInitializer<V> init) throws ConcurrentException {
@@ -167,14 +168,14 @@ public class ConcurrentUtils {
      * {@code createIfAbsent()}. If a {@link ConcurrentException} is thrown, it
      * is caught and re-thrown as a {@link ConcurrentRuntimeException}.
      *
-     * @param <K> the type of the keys of the map
-     * @param <V> the type of the values of the map
-     * @param map the map to be modified
-     * @param key the key of the value to be added
-     * @param init the {@link ConcurrentInitializer} for creating the value
-     * @return the value stored in the map after this operation; this may or may
+     * @param <K> The type of the keys of the map
+     * @param <V> The type of the values of the map
+     * @param map The map to be modified
+     * @param key The key of the value to be added
+     * @param init The {@link ConcurrentInitializer} for creating the value
+     * @return The value stored in the map after this operation; this may or may
      * not be the object created by the {@link ConcurrentInitializer}
-     * @throws ConcurrentRuntimeException if the initializer throws an exception
+     * @throws ConcurrentRuntimeException Thrown if the initializer throws an exception.
      */
     public static <K, V> V createIfAbsentUnchecked(final ConcurrentMap<K, V> map,
             final K key, final ConcurrentInitializer<V> init) {
@@ -191,8 +192,8 @@ public class ConcurrentUtils {
      * necessary. This method performs the following checks on the cause of the
      * passed in exception:
      * <ul>
-     * <li>If the passed in exception is <strong>null</strong> or the cause is
-     * <strong>null</strong>, this method returns <strong>null</strong>.</li>
+     * <li>If the passed in exception is {@code null} or the cause is
+     * {@code null}, this method returns {@code null}.</li>
      * <li>If the cause is a runtime exception, it is directly thrown.</li>
      * <li>If the cause is an error, it is directly thrown, too.</li>
      * <li>In any other case the cause is a checked exception. The method then
@@ -200,15 +201,16 @@ public class ConcurrentUtils {
      * returns it.</li>
      * </ul>
      *
-     * @param ex the exception to be processed
-     * @return a {@link ConcurrentException} with the checked cause
+     * @param ex The exception to be processed
+     * @return A {@link ConcurrentException} with the checked cause
      */
     public static ConcurrentException extractCause(final ExecutionException ex) {
-        if (ex == null || ex.getCause() == null) {
+        final Throwable cause = ex == null ? null : ex.getCause();
+        if (cause == null) {
             return null;
         }
-        ExceptionUtils.throwUnchecked(ex.getCause());
-        return new ConcurrentException(ex.getMessage(), ex.getCause());
+        ExceptionUtils.throwUnchecked(cause);
+        return new ConcurrentException(ex.getMessage(), cause);
     }
 
     /**
@@ -220,15 +222,16 @@ public class ConcurrentUtils {
      * runtime exception. This is an alternative for client code that does not
      * want to deal with checked exceptions.
      *
-     * @param ex the exception to be processed
-     * @return a {@link ConcurrentRuntimeException} with the checked cause
+     * @param ex The exception to be processed
+     * @return A {@link ConcurrentRuntimeException} with the checked cause
      */
     public static ConcurrentRuntimeException extractCauseUnchecked(final ExecutionException ex) {
-        if (ex == null || ex.getCause() == null) {
+        final Throwable cause = ex == null ? null : ex.getCause();
+        if (cause == null) {
             return null;
         }
-        ExceptionUtils.throwUnchecked(ex.getCause());
-        return new ConcurrentRuntimeException(ex.getMessage(), ex.getCause());
+        ExceptionUtils.throwUnchecked(cause);
+        return new ConcurrentRuntimeException(ex.getMessage(), cause);
     }
 
     /**
@@ -237,12 +240,11 @@ public class ConcurrentUtils {
      * exception - which might already cause an unchecked exception or an error
      * being thrown. If the cause is a checked exception however, it is wrapped
      * in a {@link ConcurrentException}, which is thrown. If the passed in
-     * exception is <strong>null</strong> or has no cause, the method simply returns
+     * exception is {@code null} or has no cause, the method simply returns
      * without throwing an exception.
      *
-     * @param ex the exception to be handled
-     * @throws ConcurrentException if the cause of the {@code
-     * ExecutionException} is a checked exception
+     * @param ex The exception to be handled
+     * @throws ConcurrentException Thrown if the cause of the {@code ExecutionException} is a checked exception.
      */
     public static void handleCause(final ExecutionException ex) throws ConcurrentException {
         final ConcurrentException cause = extractCause(ex);
@@ -259,10 +261,9 @@ public class ConcurrentUtils {
      * {@link ConcurrentRuntimeException}. This is an alternative for client
      * code that does not want to deal with checked exceptions.
      *
-     * @param ex the exception to be handled
-     * @throws ConcurrentRuntimeException if the cause of the {@code
-     * ExecutionException} is a checked exception; this exception is then
-     * wrapped in the thrown runtime exception
+     * @param ex The exception to be handled
+     * @throws ConcurrentRuntimeException Thrown if the cause of the {@code ExecutionException} is a checked exception; this exception is then wrapped in the
+     *         thrown runtime exception.
      */
     public static void handleCauseUnchecked(final ExecutionException ex) {
         final ConcurrentRuntimeException cause = extractCauseUnchecked(ex);
@@ -275,14 +276,13 @@ public class ConcurrentUtils {
      * Invokes the specified {@link ConcurrentInitializer} and returns the
      * object produced by the initializer. This method just invokes the {@code
      * get()} method of the given {@link ConcurrentInitializer}. It is
-     * <strong>null</strong>-safe: if the argument is <strong>null</strong>, result is also
-     * <strong>null</strong>.
+     * {@code null}-safe: if the argument is {@code null}, result is also
+     * {@code null}.
      *
-     * @param <T> the type of the object produced by the initializer
-     * @param initializer the {@link ConcurrentInitializer} to be invoked
-     * @return the object managed by the {@link ConcurrentInitializer}
-     * @throws ConcurrentException if the {@link ConcurrentInitializer} throws
-     * an exception
+     * @param <T> The type of the object produced by the initializer
+     * @param initializer The {@link ConcurrentInitializer} to be invoked
+     * @return The object managed by the {@link ConcurrentInitializer}
+     * @throws ConcurrentException Thrown if the {@link ConcurrentInitializer} throws an exception.
      */
     public static <T> T initialize(final ConcurrentInitializer<T> initializer)
             throws ConcurrentException {
@@ -297,10 +297,10 @@ public class ConcurrentUtils {
      * caught, and the cause is wrapped in a {@link ConcurrentRuntimeException}.
      * So client code does not have to deal with checked exceptions.
      *
-     * @param <T> the type of the object produced by the initializer
-     * @param initializer the {@link ConcurrentInitializer} to be invoked
-     * @return the object managed by the {@link ConcurrentInitializer}
-     * @throws ConcurrentRuntimeException if the initializer throws an exception
+     * @param <T> The type of the object produced by the initializer
+     * @param initializer The {@link ConcurrentInitializer} to be invoked
+     * @return The object managed by the {@link ConcurrentInitializer}
+     * @throws ConcurrentRuntimeException Thrown if the initializer throws an exception.
      */
     public static <T> T initializeUnchecked(final ConcurrentInitializer<T> initializer) {
         try {
@@ -330,17 +330,17 @@ public class ConcurrentUtils {
      * returns the value which is stored in the map.
      * </p>
      * <p>
-     * This method is <strong>null</strong>-safe: It accepts a <strong>null</strong> map as input
+     * This method is {@code null}-safe: It accepts a {@code null} map as input
      * without throwing an exception. In this case the return value is
-     * <strong>null</strong>, too.
+     * {@code null}, too.
      * </p>
      *
-     * @param <K> the type of the keys of the map
-     * @param <V> the type of the values of the map
-     * @param map the map to be modified
-     * @param key the key of the value to be added
-     * @param value the value to be added
-     * @return the value stored in the map after this operation
+     * @param <K> The type of the keys of the map
+     * @param <V> The type of the values of the map
+     * @param map The map to be modified
+     * @param key The key of the value to be added
+     * @param value The value to be added
+     * @return The value stored in the map after this operation
      */
     public static <K, V> V putIfAbsent(final ConcurrentMap<K, V> map, final K key, final V value) {
         if (map == null) {

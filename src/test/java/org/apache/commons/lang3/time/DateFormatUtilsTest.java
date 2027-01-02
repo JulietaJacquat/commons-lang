@@ -16,6 +16,8 @@
  */
 package org.apache.commons.lang3.time;
 
+import static org.apache.commons.lang3.LangAssertions.assertNullPointerException;
+import static org.apache.commons.lang3.time.TimeTestFixtures.FIXED_END;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -127,6 +129,26 @@ class DateFormatUtilsTest extends AbstractLangTest {
         assertEquals(buffer.toString(), DateFormatUtils.format(c.getTime(), "yyyyMdH", Locale.US));
     }
 
+    /**
+     * Tests that formatting preserves milliseconds and honors both the supplied time zone and locale.
+     */
+    @Test
+    @DefaultLocale(language = "fr")
+    @DefaultTimeZone(TimeZones.GMT_ID)
+    void testFormatMillisTimeZoneLocale() {
+        final TimeZone zone = TimeZone.getTimeZone("GMT-05:00");
+        assertEquals("31 December 2024 19:00:00.456", DateFormatUtils.format(FIXED_END.toEpochMilli(), "dd MMMM yyyy HH:mm:ss.SSS", zone, Locale.US));
+    }
+
+    /**
+     * Tests that the overloads using the calendar's time zone reject a null calendar.
+     */
+    @Test
+    void testFormatNullCalendar() {
+        assertNullPointerException(() -> DateFormatUtils.format((Calendar) null, "yyyy"));
+        assertNullPointerException(() -> DateFormatUtils.format((Calendar) null, "yyyy", Locale.US));
+    }
+
     @Test
     void testFormatUTC() {
         final Calendar c = Calendar.getInstance(FastTimeZone.getGmtTimeZone());
@@ -141,7 +163,7 @@ class DateFormatUtilsTest extends AbstractLangTest {
     }
 
     private void testGmtMinus3(final String expectedValue, final String pattern) {
-        final TimeZone timeZone = TimeZone.getTimeZone("GMT-3");
+        final TimeZone timeZone = TimeZones.getTimeZone("GMT-3");
         assertFormats(expectedValue, pattern, timeZone, createFebruaryTestDate(timeZone));
     }
 
@@ -153,10 +175,12 @@ class DateFormatUtilsTest extends AbstractLangTest {
 
     @Test
     void testLANG1462() {
-        final TimeZone timeZone = TimeZone.getTimeZone("GMT-3");
+        final TimeZone timeZone = TimeZones.getTimeZone("GMT-3");
         final Calendar calendar = createJuneTestDate(timeZone);
         assertEquals("20030608101112", DateFormatUtils.format(calendar, "yyyyMMddHHmmss"));
-        calendar.setTimeZone(TimeZone.getTimeZone("JST"));
+        // Resolve the instant explicitly because formatting does not change the caller's calendar state.
+        calendar.getTimeInMillis();
+        calendar.setTimeZone(TimeZones.getTimeZone("JST"));
         assertEquals("20030608221112", DateFormatUtils.format(calendar, "yyyyMMddHHmmss"));
     }
 
@@ -179,35 +203,35 @@ class DateFormatUtilsTest extends AbstractLangTest {
     @Test
     void testLang916() {
 
-        final Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"));
+        final Calendar cal = Calendar.getInstance(TimeZones.getTimeZone("Europe/Paris"));
         cal.clear();
         cal.set(2009, 9, 16, 8, 42, 16);
 
         // Long.
         {
-            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Europe/Paris"));
+            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Europe/Paris"));
             assertEquals("2009-10-16T08:42:16+02:00", value, "long");
         }
         {
-            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Asia/Kolkata"));
+            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Asia/Kolkata"));
             assertEquals("2009-10-16T12:12:16+05:30", value, "long");
         }
         {
-            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Europe/London"));
+            final String value = DateFormatUtils.format(cal.getTimeInMillis(), DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Europe/London"));
             assertEquals("2009-10-16T07:42:16+01:00", value, "long");
         }
 
         // Calendar.
         {
-            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Europe/Paris"));
+            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Europe/Paris"));
             assertEquals("2009-10-16T08:42:16+02:00", value, "calendar");
         }
         {
-            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Asia/Kolkata"));
+            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Asia/Kolkata"));
             assertEquals("2009-10-16T12:12:16+05:30", value, "calendar");
         }
         {
-            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZone.getTimeZone("Europe/London"));
+            final String value = DateFormatUtils.format(cal, DateFormatUtils.ISO_DATETIME_TIME_ZONE_FORMAT.getPattern(), TimeZones.getTimeZone("Europe/London"));
             assertEquals("2009-10-16T07:42:16+01:00", value, "calendar");
         }
     }
@@ -215,7 +239,7 @@ class DateFormatUtilsTest extends AbstractLangTest {
     @DefaultLocale(language = "en")
     @Test
     void testSMTP() {
-        TimeZone timeZone = TimeZone.getTimeZone("GMT-3");
+        TimeZone timeZone = TimeZones.getTimeZone("GMT-3");
         Calendar june = createJuneTestDate(timeZone);
 
         assertFormats("Sun, 08 Jun 2003 10:11:12 -0300", DateFormatUtils.SMTP_DATETIME_FORMAT.getPattern(),

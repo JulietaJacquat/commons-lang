@@ -17,17 +17,10 @@
 
 package org.apache.commons.lang3.builder;
 
-import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.Objects;
-import java.util.Set;
 
-import org.apache.commons.lang3.ArraySorter;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.Validate;
 
@@ -81,10 +74,18 @@ import org.apache.commons.lang3.Validate;
  * </p>
  *
  * <p>
- * Alternatively, there is a method that uses reflection to determine the fields to test. Because these fields are
- * usually private, the method, {@code reflectionHashCode}, uses {@code AccessibleObject.setAccessible}
- * to change the visibility of the fields. This will fail under a security manager, unless the appropriate permissions
- * are set up correctly. It is also slower than testing explicitly.
+ * Alternatively, the {@code reflectionHashCode} methods use reflection to determine which fields to include. By default, they call
+ * {@code setAccessible(true)} to access private fields. If the {@code "AbstractReflection.forceAccessible"} system property is {@code false},
+ * they read only public fields accessible under normal Java access checks, just like {@link EqualsBuilder#reflectionEquals(Object, Object, String...)}.
+ * </p>
+ *
+ * <p>
+ * See also {@link AbstractReflection.AbstractBuilder#setForceAccessible(boolean)} for details on how the system property is read and interpreted.
+ * </p>
+ *
+ * <p>
+ * For a {@link String} argument, the {@code reflectionHashCode} methods compute {@code initialValue * multiplier + string.hashCode()}.
+ * This avoids reflecting on the string's lazy hash code cache. Field exclusions and accessibility settings do not affect this calculation.
  * </p>
  *
  * <p>
@@ -97,54 +98,120 @@ import org.apache.commons.lang3.Validate;
  * }
  * </pre>
  *
- * <p>The {@link HashCodeExclude} annotation can be used to exclude fields from being
- * used by the {@code reflectionHashCode} methods.</p>
+ * <p>
+ * The {@link HashCodeExclude} annotation can be used to exclude fields from being
+ * used by the {@code reflectionHashCode} methods.
+ * </p>
  *
+ * @see AbstractReflection.AbstractBuilder#setForceAccessible(boolean)
  * @since 1.0
  */
-public class HashCodeBuilder implements Builder<Integer> {
+public class HashCodeBuilder extends AbstractReflection implements Builder<Integer> {
+
     /**
-     * The default initial value to use in reflection hash code building.
+     * Builds instances of {@link HashCodeBuilder}.
+     *
+     * <p>
+     * Defaults to an initial value of {@value HashCodeBuilder#DEFAULT_INITIAL_VALUE} and a multiplier of {@value HashCodeBuilder#DEFAULT_MULTIPLIER_VALUE}.
+     * </p>
+     */
+    public static class Builder extends AbstractBuilder<Builder> {
+
+        private int initialOddNumber = DEFAULT_INITIAL_VALUE;
+
+        private int multiplierOddNumber = DEFAULT_MULTIPLIER_VALUE;
+
+        /**
+         * Constructs a new Builder instance.
+         */
+        private Builder() {
+            // empty
+        }
+
+        /**
+         * Gets a new {@link HashCodeBuilder} with the current settings.
+         *
+         * @return a new instance.
+         * @throws IllegalArgumentException if the initial value or multiplier is even.
+         */
+        @Override
+        public HashCodeBuilder get() {
+            return new HashCodeBuilder(this);
+        }
+
+        /**
+         * Sets an odd number used as the initial value.
+         *
+         * @param initialOddNumber An odd number used as the initial value.
+         * @return {@code this} instance.
+         */
+        public Builder setInitialOddNumber(final int initialOddNumber) {
+            this.initialOddNumber = initialOddNumber;
+            return asThis();
+        }
+
+        /**
+         * Sets an odd number used as the multiplier.
+         *
+         * @param multiplierOddNumber An odd number used as the multiplier.
+         * @return {@code this} instance.
+         */
+        public Builder setMultiplierOddNumber(final int multiplierOddNumber) {
+            this.multiplierOddNumber = multiplierOddNumber;
+            return asThis();
+        }
+
+    }
+
+    /**
+     * The default initial hash code.
      */
     private static final int DEFAULT_INITIAL_VALUE = 17;
 
     /**
-     * The default multiplier value to use in reflection hash code building.
+     * The default hash code multiplier.
      */
     private static final int DEFAULT_MULTIPLIER_VALUE = 37;
 
     /**
-     * A registry of objects used by reflection methods to detect cyclical object references and avoid infinite loops.
-     *
-     * @since 2.3
+     * Detects cycles among the objects on the current reflection path in this thread, so that
+     * {@link #reflectionAppend(Object, Class, HashCodeBuilder, boolean, String[])} visits each object at most once per path, and
+     * {@link #append(Object)} does not recurse into an object being reflected on.
      */
-    private static final ThreadLocal<Set<IDKey>> REGISTRY = ThreadLocal.withInitial(HashSet::new);
-
-    /*
-     * NOTE: we cannot store the actual objects in a HashSet, as that would use the very hashCode()
-     * we are in the process of calculating.
-     *
-     * So we generate a one-to-one mapping from the original object to a new object.
-     *
-     * Now HashSet uses equals() to determine if two elements with the same hash code really
-     * are equal, so we also need to ensure that the replacement objects are only equal
-     * if the original objects are identical.
-     *
-     * The original implementation (2.4 and before) used the System.identityHashCode()
-     * method - however this is not guaranteed to generate unique ids (e.g. LANG-459)
-     *
-     * We now use the IDKey helper class (adapted from org.apache.axis.utils.IDKey)
-     * to disambiguate the duplicate ids.
-     */
+    private static final CycleGuard.ForObjects REFLECTION_GUARD = CycleGuard.ofObjects();
 
     /**
-     * Gets the registry of objects being traversed by the reflection methods in the current thread.
-     *
-     * @return Set the registry of objects being traversed
-     * @since 2.3
+     * Detects cycles on the current thread's {@link #append(Object)} and {@link #append(Object[])} path at the first repetition of an object.
+     * This is kept separate from {@link #REFLECTION_GUARD} so that guarding {@code append} against its own re-entrant cycles does not trip the
+     * reflection cycle guard checked by {@link #reflectionAppend(Object, Class, HashCodeBuilder, boolean, String[])}.
      */
-    static Set<IDKey> getRegistry() {
-        return REGISTRY.get();
+    private static final CycleGuard.ForObjects APPEND_GUARD = CycleGuard.ofObjects();
+
+    /**
+     * Constructs a new {@link Builder} with the same defaults as {@link #HashCodeBuilder()}.
+     *
+     * @return A new Builder.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Gets the cycle guard shared by {@link #append(Object)} and {@link #append(Object[])}, for tests.
+     *
+     * @return the append cycle guard.
+     */
+    static CycleGuard.ForObjects getAppendGuard() {
+        return APPEND_GUARD;
+    }
+
+    /**
+     * Gets the cycle guard of the reflection methods, for tests.
+     *
+     * @return the cycle guard of the reflection methods.
+     */
+    static CycleGuard.ForObjects getReflectionGuard() {
+        return REFLECTION_GUARD;
     }
 
     /**
@@ -154,48 +221,39 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param value
      *            The object to lookup in the registry.
      * @return boolean {@code true} if the registry contains the given object.
-     * @since 2.3
      */
     static boolean isRegistered(final Object value) {
-        final Set<IDKey> registry = getRegistry();
-        return registry != null && registry.contains(new IDKey(value));
+        return REFLECTION_GUARD.contains(value);
     }
 
     /**
-     * Appends the fields and values defined by the given object of the given {@link Class}.
+     * Appends the selected fields in the class hierarchy while guarding the object against cycles.
      *
-     * @param object
-     *            the object to append details of
-     * @param clazz
-     *            the class to append details of
-     * @param builder
-     *            the builder to append to
-     * @param useTransients
-     *            whether to use transient fields
-     * @param excludeFields
-     *            Collection of String field names to exclude from use in calculation of hash code
+     * @param object the object to hash.
+     * @param reflectUpToClass the last superclass to include, or {@code null} for the entire hierarchy.
+     * @param builder the builder to append to.
+     * @param useTransients whether to include transient fields.
+     * @param excludeFields the field names to exclude.
      */
-    private static void reflectionAppend(final Object object, final Class<?> clazz, final HashCodeBuilder builder, final boolean useTransients,
+    private static void reflectionAppend(final Object object, final Class<?> reflectUpToClass, final HashCodeBuilder builder, final boolean useTransients,
             final String[] excludeFields) {
-        if (isRegistered(object)) {
+        final Object[] path = REFLECTION_GUARD.path();
+        final int level = REFLECTION_GUARD.enter(path, object);
+        if (level == CycleGuard.CYCLE) {
             return;
         }
         try {
-            register(object);
-            // The elements in the returned array are not sorted and are not in any particular order.
-            final Field[] fields = ArraySorter.sort(clazz.getDeclaredFields(), Comparator.comparing(Field::getName));
-            AccessibleObject.setAccessible(fields, true);
-            for (final Field field : fields) {
-                if (!ArrayUtils.contains(excludeFields, field.getName())
-                    && !field.getName().contains("$")
-                    && (useTransients || !Modifier.isTransient(field.getModifiers()))
-                    && !Modifier.isStatic(field.getModifiers())
-                    && !field.isAnnotationPresent(HashCodeExclude.class)) {
-                    builder.append(Reflection.getUnchecked(field, object));
+            final Reflection values = new Reflection();
+            for (Class<?> clazz = object.getClass(); clazz != null; clazz = nextSuperclass(clazz, reflectUpToClass)) {
+                for (final Field field : getSortedDeclaredFields(clazz)) {
+                    if (acceptField(field, useTransients, excludeFields) && !field.isAnnotationPresent(HashCodeExclude.class)
+                            && values.read(builder, field, object, null)) {
+                        builder.append(values.left);
+                    }
                 }
             }
         } finally {
-            unregister(object);
+            REFLECTION_GUARD.exit(path, level, object);
         }
     }
 
@@ -203,9 +261,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * Uses reflection to build a valid hash code from the fields of {@code object}.
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -230,11 +291,8 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param object
      *            the Object to create a {@code hashCode} for
      * @return int hash code
-     * @throws NullPointerException
-     *             if the Object is {@code null}
-     * @throws IllegalArgumentException
-     *             if the number is zero or even
-     *
+     * @throws NullPointerException Thrown if the Object is {@code null}.
+     * @throws IllegalArgumentException Thrown if the number is zero or even.
      * @see HashCodeExclude
      */
     public static int reflectionHashCode(final int initialNonZeroOddNumber, final int multiplierNonZeroOddNumber, final Object object) {
@@ -245,9 +303,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * Uses reflection to build a valid hash code from the fields of {@code object}.
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -274,11 +335,8 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param testTransients
      *            whether to include transient fields
      * @return int hash code
-     * @throws NullPointerException
-     *             if the Object is {@code null}
-     * @throws IllegalArgumentException
-     *             if the number is zero or even
-     *
+     * @throws NullPointerException Thrown if the Object is {@code null}.
+     * @throws IllegalArgumentException Thrown if the number is zero or even.
      * @see HashCodeExclude
      */
     public static int reflectionHashCode(final int initialNonZeroOddNumber, final int multiplierNonZeroOddNumber, final Object object,
@@ -290,9 +348,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * Uses reflection to build a valid hash code from the fields of {@code object}.
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -326,11 +387,8 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param excludeFields
      *            array of field names to exclude from use in calculation of hash code
      * @return int hash code
-     * @throws NullPointerException
-     *             if the Object is {@code null}
-     * @throws IllegalArgumentException
-     *             if the number is zero or even
-     *
+     * @throws NullPointerException Thrown if the Object is {@code null}.
+     * @throws IllegalArgumentException Thrown if the number is zero or even.
      * @see HashCodeExclude
      * @since 2.0
      */
@@ -338,12 +396,10 @@ public class HashCodeBuilder implements Builder<Integer> {
             final boolean testTransients, final Class<? super T> reflectUpToClass, final String... excludeFields) {
         Objects.requireNonNull(object, "object");
         final HashCodeBuilder builder = new HashCodeBuilder(initialNonZeroOddNumber, multiplierNonZeroOddNumber);
-        Class<?> clazz = object.getClass();
-        reflectionAppend(object, clazz, builder, testTransients, excludeFields);
-        while (clazz.getSuperclass() != null && clazz != reflectUpToClass) {
-            clazz = clazz.getSuperclass();
-            reflectionAppend(object, clazz, builder, testTransients, excludeFields);
+        if (object instanceof String) {
+            return builder.append(object.hashCode()).toHashCode();
         }
+        reflectionAppend(object, reflectUpToClass, builder, testTransients, excludeFields);
         return builder.toHashCode();
     }
 
@@ -355,9 +411,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * </p>
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -375,9 +434,7 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param testTransients
      *            whether to include transient fields
      * @return int hash code
-     * @throws NullPointerException
-     *             if the object is {@code null}
-     *
+     * @throws NullPointerException Thrown if the object is {@code null}.
      * @see HashCodeExclude
      */
     public static int reflectionHashCode(final Object object, final boolean testTransients) {
@@ -393,9 +450,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * </p>
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -413,13 +473,11 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param excludeFields
      *            Collection of String field names to exclude from use in calculation of hash code
      * @return int hash code
-     * @throws NullPointerException
-     *             if the object is {@code null}
-     *
+     * @throws NullPointerException Thrown if the object is {@code null}.
      * @see HashCodeExclude
      */
     public static int reflectionHashCode(final Object object, final Collection<String> excludeFields) {
-        return reflectionHashCode(object, ReflectionToStringBuilder.toNoNullStringArray(excludeFields));
+        return reflectionHashCode(object, toNoNullStringArray(excludeFields));
     }
 
     /**
@@ -430,9 +488,12 @@ public class HashCodeBuilder implements Builder<Integer> {
      * </p>
      *
      * <p>
-     * It uses {@code AccessibleObject.setAccessible} to gain access to private fields. This means that it will
-     * throw a security exception if run under a security manager, if the permissions are not set up correctly. It is
-     * also not as efficient as testing explicitly.
+     * For a {@link String}, this method appends {@link String#hashCode()} once without inspecting any fields.
+     * </p>
+     *
+     * <p>
+     * By default, this method calls {@code setAccessible(true)} to access private fields, which can throw a {@link SecurityException} if access is denied.
+     * Set the {@code "AbstractReflection.forceAccessible"} system property to {@code false} to hash only public fields readable without forcing access.
      * </p>
      *
      * <p>
@@ -450,9 +511,7 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @param excludeFields
      *            array of field names to exclude from use in calculation of hash code
      * @return int hash code
-     * @throws NullPointerException
-     *             if the object is {@code null}
-     *
+     * @throws NullPointerException Thrown if the object is {@code null}.
      * @see HashCodeExclude
      */
     public static int reflectionHashCode(final Object object, final String... excludeFields) {
@@ -461,50 +520,28 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Registers the given object. Used by the reflection methods to avoid infinite loops.
-     *
-     * @param value
-     *            The object to register.
-     */
-    private static void register(final Object value) {
-        getRegistry().add(new IDKey(value));
-    }
-
-    /**
-     * Unregisters the given object.
-     *
-     * <p>
-     * Used by the reflection methods to avoid infinite loops.
-     * </p>
-     *
-     * @param value
-     *            The object to unregister.
-     * @since 2.3
-     */
-    private static void unregister(final Object value) {
-        final Set<IDKey> registry = getRegistry();
-        registry.remove(new IDKey(value));
-        if (registry.isEmpty()) {
-            REGISTRY.remove();
-        }
-    }
-
-    /**
      * Constant to use in building the hashCode.
      */
-    private final int iConstant;
+    private final int constant;
 
     /**
      * Running total of the hashCode.
      */
-    private int iTotal;
+    private int total;
 
     /**
-     * Uses two hard coded choices for the constants needed to build a {@code hashCode}.
+     * Constructs an instance with an initial value of {@value #DEFAULT_INITIAL_VALUE} and a multiplier of {@value #DEFAULT_MULTIPLIER_VALUE}.
      */
     public HashCodeBuilder() {
-        iConstant = 37;
-        iTotal = 17;
+        this(builder());
+    }
+
+    private HashCodeBuilder(final Builder builder) {
+        super(builder);
+        Validate.isTrue(builder.initialOddNumber % 2 != 0, "HashCodeBuilder requires an odd initial value");
+        Validate.isTrue(builder.multiplierOddNumber % 2 != 0, "HashCodeBuilder requires an odd multiplier");
+        constant = builder.multiplierOddNumber;
+        total = builder.initialOddNumber;
     }
 
     /**
@@ -519,21 +556,17 @@ public class HashCodeBuilder implements Builder<Integer> {
      *            an odd number used as the initial value
      * @param multiplierOddNumber
      *            an odd number used as the multiplier
-     * @throws IllegalArgumentException
-     *             if the number is even
+     * @throws IllegalArgumentException Thrown if the number is even.
      */
     public HashCodeBuilder(final int initialOddNumber, final int multiplierOddNumber) {
-        Validate.isTrue(initialOddNumber % 2 != 0, "HashCodeBuilder requires an odd initial value");
-        Validate.isTrue(multiplierOddNumber % 2 != 0, "HashCodeBuilder requires an odd multiplier");
-        iConstant = multiplierOddNumber;
-        iTotal = initialOddNumber;
+        this(builder().setInitialOddNumber(initialOddNumber).setMultiplierOddNumber(multiplierOddNumber));
     }
 
     /**
-     * Append a {@code hashCode} for a {@code boolean}.
+     * Appends a {@code hashCode} for a {@code boolean}.
      *
      * <p>
-     * This adds {@code 1} when true, and {@code 0} when false to the {@code hashCode}.
+     * This adds {@code 0} when true, and {@code 1} when false to the {@code hashCode}.
      * </p>
      * <p>
      * This is in contrast to the standard {@link Boolean#hashCode()} handling, which computes
@@ -550,21 +583,18 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final boolean value) {
-        iTotal = iTotal * iConstant + (value ? 0 : 1);
-        return this;
+        return appendHashCode(value ? 0 : 1);
     }
 
     /**
-     * Append a {@code hashCode} for a {@code boolean} array.
+     * Appends a {@code hashCode} for a {@code boolean} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final boolean[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final boolean element : array) {
                 append(element);
             }
@@ -573,28 +603,25 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code byte}.
+     * Appends a {@code hashCode} for a {@code byte}.
      *
      * @param value
      *            the byte to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final byte value) {
-        iTotal = iTotal * iConstant + value;
-        return this;
+        return appendHashCode(value);
     }
 
     /**
-     * Append a {@code hashCode} for a {@code byte} array.
+     * Appends a {@code hashCode} for a {@code byte} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final byte[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final byte element : array) {
                 append(element);
             }
@@ -603,28 +630,25 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code char}.
+     * Appends a {@code hashCode} for a {@code char}.
      *
      * @param value
      *            the char to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final char value) {
-        iTotal = iTotal * iConstant + value;
-        return this;
+        return appendHashCode(value);
     }
 
     /**
-     * Append a {@code hashCode} for a {@code char} array.
+     * Appends a {@code hashCode} for a {@code char} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final char[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final char element : array) {
                 append(element);
             }
@@ -633,7 +657,7 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code double}.
+     * Appends a {@code hashCode} for a {@code double}.
      *
      * @param value
      *            the double to add to the {@code hashCode}
@@ -644,16 +668,14 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code double} array.
+     * Appends a {@code hashCode} for a {@code double} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final double[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final double element : array) {
                 append(element);
             }
@@ -662,28 +684,25 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code float}.
+     * Appends a {@code hashCode} for a {@code float}.
      *
      * @param value
      *            the float to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final float value) {
-        iTotal = iTotal * iConstant + Float.floatToIntBits(value);
-        return this;
+        return appendHashCode(Float.floatToIntBits(value));
     }
 
     /**
-     * Append a {@code hashCode} for a {@code float} array.
+     * Appends a {@code hashCode} for a {@code float} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final float[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final float element : array) {
                 append(element);
             }
@@ -692,28 +711,25 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for an {@code int}.
+     * Appends a {@code hashCode} for an {@code int}.
      *
      * @param value
      *            the int to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final int value) {
-        iTotal = iTotal * iConstant + value;
-        return this;
+        return appendHashCode(value);
     }
 
     /**
-     * Append a {@code hashCode} for an {@code int} array.
+     * Appends a {@code hashCode} for an {@code int} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final int[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final int element : array) {
                 append(element);
             }
@@ -722,7 +738,7 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for a {@code long}.
+     * Appends a {@code hashCode} for a {@code long}.
      *
      * @param value
      *            the long to add to the {@code hashCode}
@@ -731,23 +747,20 @@ public class HashCodeBuilder implements Builder<Integer> {
     // NOTE: This method uses >> and not >>> as Effective Java and
     //       Long.hashCode do. Ideally we should switch to >>> at
     //       some stage. There are backwards compat issues, so
-    //       that will have to wait for the time being. cf LANG-342.
+    //       that will have to wait for the time being. See LANG-342.
     public HashCodeBuilder append(final long value) {
-        iTotal = iTotal * iConstant + (int) (value ^ value >> 32);
-        return this;
+        return appendHashCode((int) (value ^ value >> 32));
     }
 
     /**
-     * Append a {@code hashCode} for a {@code long} array.
+     * Appends a {@code hashCode} for a {@code long} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final long[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final long element : array) {
                 append(element);
             }
@@ -756,67 +769,54 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for an {@link Object}.
+     * Appends a {@code hashCode} for an {@link Object}.
+     * Reference arrays are handled by {@link #append(Object[])}.
      *
      * @param object
      *            the Object to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final Object object) {
-        if (object == null) {
-            iTotal = iTotal * iConstant;
-
-        } else if (ObjectUtils.isArray(object)) {
-            // factor out array case in order to keep method small enough
-            // to be inlined
-            appendArray(object);
-        } else {
-            iTotal = iTotal * iConstant + object.hashCode();
+        if (object instanceof Object[]) {
+            // Let the array overload register the array exactly once, including when called directly.
+            append((Object[]) object);
+            return this;
         }
-        return this;
+        return appendGuarded(object);
     }
 
     /**
-     * Append a {@code hashCode} for an {@link Object} array.
+     * Appends a {@code hashCode} for an {@link Object} array.
+     * If the array is already on the current append path, it contributes zero and its elements are skipped.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final Object[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
-            for (final Object element : array) {
-                append(element);
-            }
-        }
-        return this;
+        return appendGuarded(array);
     }
 
     /**
-     * Append a {@code hashCode} for a {@code short}.
+     * Appends a {@code hashCode} for a {@code short}.
      *
      * @param value
      *            the short to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final short value) {
-        iTotal = iTotal * iConstant + value;
-        return this;
+        return appendHashCode(value);
     }
 
     /**
-     * Append a {@code hashCode} for a {@code short} array.
+     * Appends a {@code hashCode} for a {@code short} array.
      *
      * @param array
      *            the array to add to the {@code hashCode}
      * @return {@code this} instance.
      */
     public HashCodeBuilder append(final short[] array) {
-        if (array == null) {
-            iTotal = iTotal * iConstant;
-        } else {
+        if (checkArray(array)) {
             for (final short element : array) {
                 append(element);
             }
@@ -825,15 +825,17 @@ public class HashCodeBuilder implements Builder<Integer> {
     }
 
     /**
-     * Append a {@code hashCode} for an array.
+     * Appends a {@code hashCode} for an array.
      *
      * @param object
      *            the array to add to the {@code hashCode}
      */
     private void appendArray(final Object object) {
-        // 'Switch' on type of array, to dispatch to the correct handler
-        // This handles multidimensional arrays
-        if (object instanceof long[]) {
+        if (object instanceof Object[]) {
+            for (final Object element : (Object[]) object) {
+                append(element);
+            }
+        } else if (object instanceof long[]) {
             append((long[]) object);
         } else if (object instanceof int[]) {
             append((int[]) object);
@@ -847,12 +849,48 @@ public class HashCodeBuilder implements Builder<Integer> {
             append((double[]) object);
         } else if (object instanceof float[]) {
             append((float[]) object);
-        } else if (object instanceof boolean[]) {
-            append((boolean[]) object);
         } else {
-            // Not an array of primitives
-            append((Object[]) object);
+            append((boolean[]) object);
         }
+    }
+
+    /**
+     * Appends an object or array, using zero for nulls and cycles on the current path.
+     *
+     * @param object the object to hash.
+     * @return {@code this} instance.
+     */
+    private HashCodeBuilder appendGuarded(final Object object) {
+        if (object == null || isRegistered(object)) {
+            return appendHashCode(0);
+        }
+        final Object[] path = APPEND_GUARD.path();
+        final int level = APPEND_GUARD.enter(path, object);
+        if (level == CycleGuard.CYCLE) {
+            return appendHashCode(0);
+        }
+        try {
+            if (ObjectUtils.isArray(object)) {
+                appendArray(object);
+            } else {
+                // Read the running total before calling hashCode(), which may append to this builder.
+                total = total * constant + object.hashCode();
+            }
+        } finally {
+            APPEND_GUARD.exit(path, level, object);
+        }
+        return this;
+    }
+
+    /**
+     * Adds a hash code directly, without invoking an overridden {@link #append(int)}.
+     *
+     * @param hashCode the hash code to add.
+     * @return {@code this} instance.
+     */
+    private HashCodeBuilder appendHashCode(final int hashCode) {
+        total = total * constant + hashCode;
+        return this;
     }
 
     /**
@@ -864,8 +902,7 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @since 2.0
      */
     public HashCodeBuilder appendSuper(final int superHashCode) {
-        iTotal = iTotal * iConstant + superHashCode;
-        return this;
+        return appendHashCode(superHashCode);
     }
 
     /**
@@ -877,6 +914,20 @@ public class HashCodeBuilder implements Builder<Integer> {
     @Override
     public Integer build() {
         return Integer.valueOf(toHashCode());
+    }
+
+    /**
+     * Appends a zero hash code for a null array.
+     *
+     * @param array the array to check.
+     * @return whether to append the array elements.
+     */
+    private boolean checkArray(final Object array) {
+        if (array == null) {
+            appendHashCode(0);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -893,13 +944,12 @@ public class HashCodeBuilder implements Builder<Integer> {
             return false;
         }
         final HashCodeBuilder other = (HashCodeBuilder) obj;
-        return iTotal == other.iTotal;
+        return total == other.total;
     }
 
     /**
-     * The computed {@code hashCode} from toHashCode() is returned due to the likelihood
-     * of bugs in mis-calling toHashCode() and the unlikeliness of it mattering what the hashCode for
-     * HashCodeBuilder itself is.
+     * Returns the computed {@code hashCode} from {@link #toHashCode()} due to the likelihood of bugs in mis-calling {@link #toHashCode()} and the unlikeliness
+     * of it mattering what the hashCode for {@link HashCodeBuilder} itself is.
      *
      * @return {@code hashCode} based on the fields appended
      * @since 2.5
@@ -915,7 +965,7 @@ public class HashCodeBuilder implements Builder<Integer> {
      * @return {@code hashCode} based on the fields appended
      */
     public int toHashCode() {
-        return iTotal;
+        return total;
     }
 
 }

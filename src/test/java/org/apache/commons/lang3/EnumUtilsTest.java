@@ -20,9 +20,12 @@ package org.apache.commons.lang3;
 
 import static org.apache.commons.lang3.LangAssertions.assertIllegalArgumentException;
 import static org.apache.commons.lang3.LangAssertions.assertNullPointerException;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -35,7 +38,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 enum Enum64 {
@@ -48,8 +50,11 @@ enum Enum64 {
  */
 class EnumUtilsTest extends AbstractLangTest {
 
-    private void assertArrayEquals(final long[] actual, final long... expected) {
-        Assertions.assertArrayEquals(expected, actual);
+    private enum EmptyEnum {
+    }
+
+    private void assertLongArrayEquals(final long[] actual, final long... expected) {
+        assertArrayEquals(expected, (long[]) actual);
     }
 
     @Test
@@ -162,25 +167,25 @@ class EnumUtilsTest extends AbstractLangTest {
 
     @Test
     void testGenerateBitVectors() {
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.noneOf(Traffic.class)), 0L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED)), 1L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.AMBER)), 2L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.GREEN)), 4L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED, Traffic.AMBER)), 3L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED, Traffic.GREEN)), 5L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.AMBER, Traffic.GREEN)), 6L);
-        assertArrayEquals(
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.noneOf(Traffic.class)), new long[] { 0L });
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED)), 1L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.AMBER)), 2L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.GREEN)), 4L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED, Traffic.AMBER)), 3L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED, Traffic.GREEN)), 5L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.AMBER, Traffic.GREEN)), 6L);
+        assertLongArrayEquals(
             EnumUtils.generateBitVectors(Traffic.class, EnumSet.of(Traffic.RED, Traffic.AMBER, Traffic.GREEN)), 7L);
 
         // 64 values Enum (to test whether no int<->long jdk conversion issue exists)
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A31)), 1L << 31);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A32)), 1L << 32);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A63)), 1L << 63);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A63)), Long.MIN_VALUE);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A31)), 1L << 31);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A32)), 1L << 32);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A63)), 1L << 63);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, EnumSet.of(Enum64.A63)), Long.MIN_VALUE);
 
         // More than 64 values Enum
-        assertArrayEquals(EnumUtils.generateBitVectors(TooMany.class, EnumSet.of(TooMany.M2)), 1L, 0L);
-        assertArrayEquals(EnumUtils.generateBitVectors(TooMany.class, EnumSet.of(TooMany.L2, TooMany.M2)), 1L,
+        assertLongArrayEquals(EnumUtils.generateBitVectors(TooMany.class, EnumSet.of(TooMany.M2)), 1L, 0L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(TooMany.class, EnumSet.of(TooMany.L2, TooMany.M2)), 1L,
             1L << 63);
     }
 
@@ -236,27 +241,27 @@ class EnumUtilsTest extends AbstractLangTest {
 
     @Test
     void testGenerateBitVectorsFromArray() {
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class), 0L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED), 1L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.AMBER), 2L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.GREEN), 4L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.AMBER), 3L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.GREEN), 5L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.AMBER, Traffic.GREEN), 6L);
-        assertArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.AMBER, Traffic.GREEN), 7L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class), new long[] { 0L });
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED), 1L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.AMBER), 2L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.GREEN), 4L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.AMBER), 3L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.GREEN), 5L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.AMBER, Traffic.GREEN), 6L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.AMBER, Traffic.GREEN), 7L);
         // gracefully handles duplicates:
-        assertArrayEquals(
+        assertLongArrayEquals(
             EnumUtils.generateBitVectors(Traffic.class, Traffic.RED, Traffic.AMBER, Traffic.GREEN, Traffic.GREEN), 7L);
 
         // 64 values Enum (to test whether no int<->long jdk conversion issue exists)
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A31), 1L << 31);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A32), 1L << 32);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A63), 1L << 63);
-        assertArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A63), Long.MIN_VALUE);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A31), 1L << 31);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A32), 1L << 32);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A63), 1L << 63);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(Enum64.class, Enum64.A63), Long.MIN_VALUE);
 
         // More than 64 values Enum
-        assertArrayEquals(EnumUtils.generateBitVectors(TooMany.class, TooMany.M2), 1L, 0L);
-        assertArrayEquals(EnumUtils.generateBitVectors(TooMany.class, TooMany.L2, TooMany.M2), 1L, 1L << 63);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(TooMany.class, TooMany.M2), 1L, 0L);
+        assertLongArrayEquals(EnumUtils.generateBitVectors(TooMany.class, TooMany.L2, TooMany.M2), 1L, 1L << 63);
 
     }
 
@@ -342,11 +347,37 @@ class EnumUtilsTest extends AbstractLangTest {
 
     @Test
     void testGetEnumList() {
-        final List<Traffic> test = EnumUtils.getEnumList(Traffic.class);
-        assertEquals(3, test.size());
-        assertEquals(Traffic.RED, test.get(0));
-        assertEquals(Traffic.AMBER, test.get(1));
-        assertEquals(Traffic.GREEN, test.get(2));
+        final List<Traffic> list = EnumUtils.getEnumList(Traffic.class);
+        assertEquals(Arrays.asList(Traffic.values()), list);
+        assertEquals(Traffic.RED, list.remove(0));
+        list.add(Traffic.RED);
+        assertEquals(Arrays.asList(Traffic.AMBER, Traffic.GREEN, Traffic.RED), list);
+        assertEquals(Arrays.asList(Traffic.values()), EnumUtils.getEnumList(Traffic.class));
+    }
+
+    @Test
+    void testGetEnumListEmptyEnum() {
+        final List<EmptyEnum> list = EnumUtils.getEnumList(EmptyEnum.class);
+        assertTrue(list.isEmpty());
+        assertNotSame(list, EnumUtils.getEnumList(EmptyEnum.class));
+        list.add(null);
+        assertNull(list.remove(0));
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    @Test
+    void testGetEnumListNonEnumClass() {
+        assertTrue(EnumUtils.getEnumList((Class) Object.class).isEmpty());
+    }
+
+    @Test
+    void testGetEnumListNull() {
+        final List<Traffic> list = EnumUtils.getEnumList(null);
+        assertTrue(list.isEmpty());
+        list.add(Traffic.RED);
+        assertTrue(EnumUtils.getEnumList(null).isEmpty());
+        assertEquals(Traffic.RED, list.remove(0));
+        assertTrue(list.isEmpty());
     }
 
     @Test
@@ -414,6 +445,22 @@ class EnumUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testGetEnumMapDuplicateKey() {
+        assertThrows(IllegalStateException.class, () -> EnumUtils.getEnumMap(Traffic.class, e -> 0));
+    }
+
+    @Test
+    void testGetEnumMapNullClass() {
+        assertTrue(EnumUtils.getEnumMap(null).isEmpty());
+        assertTrue(EnumUtils.getEnumMap(null, Month::getId).isEmpty());
+    }
+
+    @Test
+    void testGetEnumMapNullKeyFunction() {
+        assertNullPointerException(() -> EnumUtils.getEnumMap(Traffic.class, null));
+    }
+
+    @Test
     void testGetEnumSystemProperty() {
         final String key = getClass().getName();
         System.setProperty(key, Traffic.RED.toString());
@@ -457,6 +504,9 @@ class EnumUtilsTest extends AbstractLangTest {
         assertEquals(Traffic2.GREEN, EnumUtils.getFirstEnum(Traffic2.class, -1, f, Traffic2.GREEN));
         assertEquals(Traffic2.RED, EnumUtils.getFirstEnum(Traffic2.class, 0, f, Traffic2.RED));
         assertNull(EnumUtils.getFirstEnum(Traffic2.class, 7, f, null));
+        // Edge cases for 1st argument
+        assertEquals(Traffic2.AMBER, EnumUtils.getFirstEnum(null, 1, f, Traffic2.AMBER));
+        assertEquals(Traffic2.AMBER, EnumUtils.getFirstEnum((Class) String.class, 1, f, Traffic2.AMBER));
     }
 
     @Test
@@ -613,7 +663,7 @@ class EnumUtilsTest extends AbstractLangTest {
     @Test
     void testStream() {
         assertEquals(7, EnumUtils.stream(TimeUnit.class).count());
-        Assertions.assertArrayEquals(TimeUnit.values(), EnumUtils.stream(TimeUnit.class).toArray(TimeUnit[]::new));
+        assertArrayEquals(TimeUnit.values(), EnumUtils.stream(TimeUnit.class).toArray(TimeUnit[]::new));
         assertEquals(0, EnumUtils.stream(Object.class).count());
         assertEquals(0, EnumUtils.stream(null).count());
     }

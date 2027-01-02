@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentMap;
 import org.apache.commons.lang3.LocaleUtils;
 
 /**
- * FormatCache is a cache and factory for {@link Format}s.
+ * Caches for {@link Format} instances.
  *
  * @param <F> The Format type.
  * @since 3.0
@@ -48,7 +48,7 @@ abstract class AbstractFormatCache<F extends Format> {
         /**
          * Constructs an instance of {@link MultipartKey} to hold the specified objects.
          *
-         * @param keys the set of objects that make up the key.  Each key may be null.
+         * @param keys The set of objects that make up the key.  Each key may be null.
          */
         ArrayKey(final Object... keys) {
             this.keys = keys;
@@ -60,10 +60,7 @@ abstract class AbstractFormatCache<F extends Format> {
             if (this == obj) {
                 return true;
             }
-            if (obj == null) {
-                return false;
-            }
-            if (getClass() != obj.getClass()) {
+            if (obj == null || getClass() != obj.getClass()) {
                 return false;
             }
             final ArrayKey other = (ArrayKey) obj;
@@ -78,9 +75,18 @@ abstract class AbstractFormatCache<F extends Format> {
     }
 
     /**
-     * No date or no time.  Used in same parameters as DateFormat.SHORT or DateFormat.LONG
+     * No date or no time. Used in same parameters as DateFormat.SHORT or DateFormat.LONG.
      */
     static final int NONE = -1;
+
+    /**
+     * Maximum number of entries a static cache in this package may hold before it is flushed.
+     * These caches live for the lifetime of the JVM and are keyed by caller-supplied values
+     * (pattern, time zone, locale), so without a bound, unbounded-cardinality inputs would pin
+     * memory forever. The bound is approximate under concurrency; flushing only costs
+     * re-creation of evicted entries.
+     */
+    static final int MAX_CACHE_SIZE = 1024;
 
     private static final ConcurrentMap<ArrayKey, String> dateTimeInstanceCache = new ConcurrentHashMap<>(7);
 
@@ -94,16 +100,16 @@ abstract class AbstractFormatCache<F extends Format> {
     /**
      * Gets a date/time format for the specified styles and locale.
      *
-     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT, null indicates no date in format
-     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT, null indicates no time in format
-     * @param locale  The non-null locale of the desired format
-     * @return a localized standard date/time format
-     * @throws IllegalArgumentException if the Locale has no date/time pattern defined
+     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT, null indicates no date in format.
+     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT, null indicates no time in format.
+     * @param locale  The locale of the desired format, or {@code null} to use {@link Locale#getDefault()}.
+     * @return A localized standard date/time format.
+     * @throws IllegalArgumentException Thrown if the Locale has no date/time pattern defined.
      */
     // package protected, for access from test code; do not make public or protected
     static String getPatternForStyle(final Integer dateStyle, final Integer timeStyle, final Locale locale) {
         final Locale safeLocale = LocaleUtils.toLocale(locale);
-        final ArrayKey key = new ArrayKey(dateStyle, timeStyle, safeLocale);
+        final ArrayKey key = newPatternKey(dateStyle, timeStyle, safeLocale);
         return dateTimeInstanceCache.computeIfAbsent(key, k -> {
             try {
                 final DateFormat formatter;
@@ -119,6 +125,18 @@ abstract class AbstractFormatCache<F extends Format> {
                 throw new IllegalArgumentException("No date time pattern for locale: " + safeLocale);
             }
         });
+    }
+
+    /**
+     * Creates a cache key for a localized date and time pattern.
+     *
+     * @param dateStyle The date style, or {@code null} to omit the date.
+     * @param timeStyle The time style, or {@code null} to omit the time.
+     * @param locale The resolved locale for the pattern.
+     * @return A new cache key.
+     */
+    static ArrayKey newPatternKey(final Integer dateStyle, final Integer timeStyle, final Locale locale) {
+        return new ArrayKey(dateStyle, timeStyle, locale);
     }
 
     private final ConcurrentMap<ArrayKey, F> instanceCache = new ConcurrentHashMap<>(7);
@@ -137,9 +155,8 @@ abstract class AbstractFormatCache<F extends Format> {
      * @param pattern  {@link java.text.SimpleDateFormat} compatible pattern, this will not be null.
      * @param timeZone  time zone, this will not be null.
      * @param locale  locale, this will not be null.
-     * @return a pattern based date/time formatter
-     * @throws IllegalArgumentException if pattern is invalid
-     *  or {@code null}
+     * @return A pattern based date/time formatter.
+     * @throws IllegalArgumentException Thrown if pattern is invalid or {@code null}.
      */
     protected abstract F createInstance(String pattern, TimeZone timeZone, Locale locale);
 
@@ -147,13 +164,11 @@ abstract class AbstractFormatCache<F extends Format> {
      * Gets a date formatter instance using the specified style,
      * time zone and locale.
      *
-     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT
-     * @param timeZone  optional time zone, overrides time zone of
-     *  formatted date, null means use default Locale
-     * @param locale  optional locale, overrides system locale
-     * @return a localized standard date/time formatter
-     * @throws IllegalArgumentException if the Locale has no date/time
-     *  pattern defined
+     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT.
+     * @param timeZone  The time zone, or {@code null} to use {@link TimeZone#getDefault()}.
+     * @param locale  optional locale, overrides system locale.
+     * @return A localized standard date/time formatter.
+     * @throws IllegalArgumentException Thrown if the Locale has no date/time pattern defined.
      */
     // package protected, for access from FastDateFormat; do not make public or protected
     F getDateInstance(final int dateStyle, final TimeZone timeZone, final Locale locale) {
@@ -164,14 +179,12 @@ abstract class AbstractFormatCache<F extends Format> {
      * Gets a date/time formatter instance using the specified style,
      * time zone and locale.
      *
-     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT
-     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT
-     * @param timeZone  optional time zone, overrides time zone of
-     *  formatted date, null means use default Locale
-     * @param locale  optional locale, overrides system locale
-     * @return a localized standard date/time formatter
-     * @throws IllegalArgumentException if the Locale has no date/time
-     *  pattern defined
+     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT.
+     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT.
+     * @param timeZone  The time zone, or {@code null} to use {@link TimeZone#getDefault()}.
+     * @param locale  optional locale, overrides system locale.
+     * @return A localized standard date/time formatter.
+     * @throws IllegalArgumentException Thrown if the Locale has no date/time pattern defined.
      */
     // package protected, for access from FastDateFormat; do not make public or protected
     F getDateTimeInstance(final int dateStyle, final int timeStyle, final TimeZone timeZone, final Locale locale) {
@@ -182,27 +195,24 @@ abstract class AbstractFormatCache<F extends Format> {
      * Gets a date/time formatter instance using the specified style,
      * time zone and locale.
      *
-     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT, null indicates no date in format
-     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT, null indicates no time in format
-     * @param timeZone  optional time zone, overrides time zone of
-     *  formatted date, null means use default Locale
-     * @param locale  optional locale, overrides system locale
-     * @return a localized standard date/time formatter
-     * @throws IllegalArgumentException if the Locale has no date/time
-     *  pattern defined
+     * @param dateStyle  date style: FULL, LONG, MEDIUM, or SHORT, null indicates no date in format.
+     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT, null indicates no time in format.
+     * @param timeZone  The time zone, or {@code null} to use {@link TimeZone#getDefault()}.
+     * @param locale  optional locale, overrides system locale.
+     * @return A localized standard date/time formatter.
+     * @throws IllegalArgumentException Thrown if the Locale has no date/time pattern defined.
      */
     // This must remain private, see LANG-884
     private F getDateTimeInstance(final Integer dateStyle, final Integer timeStyle, final TimeZone timeZone, Locale locale) {
         locale = LocaleUtils.toLocale(locale);
-        final String pattern = getPatternForStyle(dateStyle, timeStyle, locale);
-        return getInstance(pattern, timeZone, locale);
+        return getInstance(getPatternForStyle(dateStyle, timeStyle, locale), timeZone, locale);
     }
 
     /**
      * Gets a formatter instance using the default pattern in the
      * default time zone and locale.
      *
-     * @return a date/time formatter
+     * @return A date/time formatter.
      */
     public F getInstance() {
         return getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, TimeZone.getDefault(), Locale.getDefault());
@@ -212,19 +222,24 @@ abstract class AbstractFormatCache<F extends Format> {
      * Gets a formatter instance using the specified pattern, time zone
      * and locale.
      *
-     * @param pattern  {@link java.text.SimpleDateFormat} compatible
-     *  pattern, non-null
-     * @param timeZone  the time zone, null means use the default TimeZone
-     * @param locale  the locale, null means use the default Locale
-     * @return a pattern based date/time formatter
-     * @throws NullPointerException if pattern is {@code null}
-     * @throws IllegalArgumentException if pattern is invalid
+     * @param pattern  {@link java.text.SimpleDateFormat} compatible pattern, non-null.
+     * @param timeZone  The time zone, null means use the default TimeZone.
+     * @param locale  The locale, null means use the default Locale.
+     * @return A pattern based date/time formatter.
+     * @throws NullPointerException Thrown if pattern is {@code null}.
+     * @throws IllegalArgumentException Thrown if pattern is invalid.
      */
     public F getInstance(final String pattern, final TimeZone timeZone, final Locale locale) {
         Objects.requireNonNull(pattern, "pattern");
-        final TimeZone actualTimeZone = TimeZones.toTimeZone(timeZone);
+        // Snapshot the mutable zone so the cache key and formatter retain the same rules.
+        final TimeZone actualTimeZone = (TimeZone) TimeZones.toTimeZone(timeZone).clone();
         final Locale actualLocale = LocaleUtils.toLocale(locale);
         final ArrayKey key = new ArrayKey(pattern, actualTimeZone, actualLocale);
+        // Bound the cache: it is static and process-lifetime, so unbounded-cardinality keys
+        // (for example patterns derived from caller input) would otherwise pin memory forever.
+        if (instanceCache.size() >= MAX_CACHE_SIZE && !instanceCache.containsKey(key)) {
+            instanceCache.clear();
+        }
         return instanceCache.computeIfAbsent(key, k -> createInstance(pattern, actualTimeZone, actualLocale));
     }
 
@@ -232,13 +247,11 @@ abstract class AbstractFormatCache<F extends Format> {
      * Gets a time formatter instance using the specified style,
      * time zone and locale.
      *
-     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT
-     * @param timeZone  optional time zone, overrides time zone of
-     *  formatted date, null means use default Locale
-     * @param locale  optional locale, overrides system locale
-     * @return a localized standard date/time formatter
-     * @throws IllegalArgumentException if the Locale has no date/time
-     *  pattern defined
+     * @param timeStyle  time style: FULL, LONG, MEDIUM, or SHORT.
+     * @param timeZone  The time zone, or {@code null} to use {@link TimeZone#getDefault()}.
+     * @param locale  optional locale, overrides system locale.
+     * @return A localized standard date/time formatter.
+     * @throws IllegalArgumentException Thrown if the Locale has no date/time pattern defined.
      */
     // package protected, for access from FastDateFormat; do not make public or protected
     F getTimeInstance(final int timeStyle, final TimeZone timeZone, final Locale locale) {

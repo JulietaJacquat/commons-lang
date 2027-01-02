@@ -34,8 +34,8 @@ import java.util.concurrent.ExecutorService;
  * manages an arbitrary number of {@link BackgroundInitializer} objects,
  * executes them, and waits until they are completely initialized. This is
  * useful for applications that have to perform multiple initialization tasks
- * that can run in parallel (i.e. that do not depend on each other). This class
- * takes care about the management of an {@link ExecutorService} and shares it
+ * that can run in parallel (that is, that do not depend on each other). This class
+ * takes care of the management of an {@link ExecutorService} and shares it
  * with the {@link BackgroundInitializer} objects it is responsible for; so the
  * using application need not bother with these details.
  * </p>
@@ -102,10 +102,11 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
      * They allow access to all result objects produced by the
      * {@link BackgroundInitializer} objects managed by the owning instance. It
      * is also possible to retrieve status information about single
-     * {@link BackgroundInitializer}s, i.e. whether they completed normally or
+     * {@link BackgroundInitializer}s, that is, whether they completed normally or
      * caused an exception.
      */
     public static class MultiBackgroundInitializerResults {
+
         /** A map with the child initializers. */
         private final Map<String, BackgroundInitializer<?>> initializers;
 
@@ -119,9 +120,9 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * Creates a new instance of {@link MultiBackgroundInitializerResults} and initializes it with maps for the {@link BackgroundInitializer} objects, their
          * result objects and the exceptions thrown by them.
          *
-         * @param initializers  the {@link BackgroundInitializer} objects.
-         * @param resultObjects the result objects.
-         * @param exceptions    the exceptions.
+         * @param initializers  The {@link BackgroundInitializer} objects.
+         * @param resultObjects The result objects.
+         * @param exceptions    The exceptions.
          */
         private MultiBackgroundInitializerResults(final Map<String, BackgroundInitializer<?>> initializers, final Map<String, Object> resultObjects,
                 final Map<String, ConcurrentException> exceptions) {
@@ -135,9 +136,9 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * throws an exception. If it exists, the associated child initializer
          * is returned.
          *
-         * @param name the name to check.
-         * @return the initializer with this name.
-         * @throws NoSuchElementException if the name is unknown.
+         * @param name The name to check.
+         * @return The initializer with this name.
+         * @throws NoSuchElementException Thrown if the name is unknown.
          */
         private BackgroundInitializer<?> checkName(final String name) {
             final BackgroundInitializer<?> init = initializers.get(name);
@@ -151,11 +152,11 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * Gets the {@link ConcurrentException} object that was thrown by the
          * {@link BackgroundInitializer} with the given name. If this
          * initializer did not throw an exception, the return value is
-         * <strong>null</strong>. If the name cannot be resolved, an exception is thrown.
+         * {@code null}. If the name cannot be resolved, an exception is thrown.
          *
-         * @param name the name of the {@link BackgroundInitializer}.
-         * @return the exception thrown by this initializer.
-         * @throws NoSuchElementException if the name cannot be resolved.
+         * @param name The name of the {@link BackgroundInitializer}.
+         * @return The exception thrown by this initializer.
+         * @throws NoSuchElementException Thrown if the name cannot be resolved.
          */
         public ConcurrentException getException(final String name) {
             checkName(name);
@@ -166,9 +167,9 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * Gets the {@link BackgroundInitializer} with the given name. If the
          * name cannot be resolved, an exception is thrown.
          *
-         * @param name the name of the {@link BackgroundInitializer}.
-         * @return the {@link BackgroundInitializer} with this name.
-         * @throws NoSuchElementException if the name cannot be resolved.
+         * @param name The name of the {@link BackgroundInitializer}.
+         * @return The {@link BackgroundInitializer} with this name.
+         * @throws NoSuchElementException Thrown if the name cannot be resolved.
          */
         public BackgroundInitializer<?> getInitializer(final String name) {
             return checkName(name);
@@ -177,11 +178,11 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
         /**
          * Gets the result object produced by the {@code
          * BackgroundInitializer} with the given name. This is the object returned by the initializer's {@code initialize()} method. If this
-         * {@link BackgroundInitializer} caused an exception, <strong>null</strong> is returned. If the name cannot be resolved, an exception is thrown.
+         * {@link BackgroundInitializer} caused an exception, {@code null} is returned. If the name cannot be resolved, an exception is thrown.
          *
-         * @param name the name of the {@link BackgroundInitializer}.
-         * @return the result object produced by this {@code BackgroundInitializer}.
-         * @throws NoSuchElementException if the name cannot be resolved.
+         * @param name The name of the {@link BackgroundInitializer}.
+         * @return The result object produced by this {@code BackgroundInitializer}.
+         * @throws NoSuchElementException Thrown if the name cannot be resolved.
          */
         public Object getResultObject(final String name) {
             checkName(name);
@@ -191,7 +192,7 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
         /**
          * Returns a set with the names of all {@link BackgroundInitializer} objects managed by the {@link MultiBackgroundInitializer}.
          *
-         * @return an (unmodifiable) set with the names of the managed {@code BackgroundInitializer} objects.
+         * @return An (unmodifiable) set with the names of the managed {@code BackgroundInitializer} objects.
          */
         public Set<String> initializerNames() {
             return Collections.unmodifiableSet(initializers.keySet());
@@ -201,9 +202,9 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * Tests whether the {@link BackgroundInitializer} with the
          * given name caused an exception.
          *
-         * @param name the name of the {@link BackgroundInitializer}.
-         * @return a flag whether this initializer caused an exception.
-         * @throws NoSuchElementException if the name cannot be resolved.
+         * @param name The name of the {@link BackgroundInitializer}.
+         * @return A flag whether this initializer caused an exception.
+         * @throws NoSuchElementException Thrown if the name cannot be resolved.
          */
         public boolean isException(final String name) {
             checkName(name);
@@ -214,11 +215,35 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
          * Tests whether the whole initialization was successful. This
          * is the case if no child initializer has thrown an exception.
          *
-         * @return a flag whether the initialization was successful.
+         * @return A flag whether the initialization was successful.
          */
         public boolean isSuccessful() {
             return exceptions.isEmpty();
         }
+    }
+
+    /**
+     * Adds a child failure to the aggregate, unwrapping one level of a {@link ConcurrentException}.
+     *
+     * @param aggregate The exception collecting the failures.
+     * @param failure The exception thrown by the child.
+     */
+    private static void addSuppressed(final ConcurrentException aggregate, final Exception failure) {
+        if (failure instanceof ConcurrentException) {
+            final Throwable cause = failure.getCause();
+            if (cause != null) {
+                aggregate.addSuppressed(cause);
+                return;
+            }
+            final Throwable[] suppressed = failure.getSuppressed();
+            if (suppressed.length > 0) {
+                for (final Throwable throwable : suppressed) {
+                    aggregate.addSuppressed(throwable);
+                }
+                return;
+            }
+        }
+        aggregate.addSuppressed(failure);
     }
 
     /** A map with the child initializers. */
@@ -234,7 +259,7 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
      * Constructs a new instance of {@link MultiBackgroundInitializer} and
      * initializes it with the given external {@link ExecutorService}.
      *
-     * @param exec the {@link ExecutorService} for executing the background tasks.
+     * @param exec The {@link ExecutorService} for executing the background tasks.
      */
     public MultiBackgroundInitializer(final ExecutorService exec) {
         super(exec);
@@ -244,17 +269,17 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
      * Adds a new {@link BackgroundInitializer} to this object. When this {@link MultiBackgroundInitializer} is started, the given initializer will be
      * processed. This method must not be called after {@link #start()} has been invoked.
      *
-     * @param name                  the name of the initializer (must not be <strong>null</strong>).
-     * @param backgroundInitializer the {@link BackgroundInitializer} to add (must not be <strong>null</strong>).
-     * @throws NullPointerException  if either {@code name} or {@code backgroundInitializer} is {@code null}.
-     * @throws IllegalStateException if {@code start()} has already been called.
+     * @param name                  The name of the initializer (must not be {@code null}).
+     * @param backgroundInitializer The {@link BackgroundInitializer} to add (must not be {@code null}).
+     * @throws NullPointerException  Thrown if either {@code name} or {@code backgroundInitializer} is {@code null}.
+     * @throws IllegalStateException Thrown if {@code start()} has already been called.
      */
     public void addInitializer(final String name, final BackgroundInitializer<?> backgroundInitializer) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(backgroundInitializer, "backgroundInitializer");
         synchronized (this) {
             if (isStarted()) {
-                throw new IllegalStateException("addInitializer() must not be called after start()!");
+                throw new IllegalStateException("addInitializer() must not be called after start().");
             }
             childInitializers.put(name, backgroundInitializer);
         }
@@ -263,8 +288,9 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
     /**
      * Calls the closer of all child {@code BackgroundInitializer} objects.
      *
-     * @throws ConcurrentException throws an ConcurrentException that will have all other exceptions as suppressed exceptions. ConcurrentException thrown by
-     *                             children will be unwrapped.
+     * @throws ConcurrentException Thrown if one or more children throw an exception during close. The failures are collected as suppressed exceptions.
+     *         A child {@link ConcurrentException} contributes its immediate cause if present. If it has no cause, it contributes its suppressed
+     *         exceptions or, if there are none, the exception itself.
      * @since 3.14.0
      */
     @Override
@@ -277,13 +303,7 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
                 if (exception == null) {
                     exception = new ConcurrentException();
                 }
-                if (e instanceof ConcurrentException) {
-                    // Because ConcurrentException is only created by classes in this package
-                    // we can safely unwrap it.
-                    exception.addSuppressed(e.getCause());
-                } else {
-                    exception.addSuppressed(e);
-                }
+                addSuppressed(exception, e);
             }
         }
         if (exception != null) {
@@ -299,7 +319,7 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
      * ). Then it adds 1 for the control task that waits for the completion of
      * the children.
      *
-     * @return the number of tasks required for background processing.
+     * @return The number of tasks required for background processing.
      */
     @Override
     protected int getTaskCount() {
@@ -313,8 +333,8 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
      * data. If a child initializer throws a checked exceptions, it is added to
      * the results object. Unchecked exceptions are propagated.
      *
-     * @return the results object.
-     * @throws Exception if an error occurs.
+     * @return The results object.
+     * @throws Exception Thrown if an error occurs.
      */
     @Override
     protected MultiBackgroundInitializerResults initialize() throws Exception {
@@ -346,10 +366,14 @@ public class MultiBackgroundInitializer extends BackgroundInitializer<MultiBackg
     }
 
     /**
-     * Tests whether this all child {@code BackgroundInitializer} objects are initialized. Once initialized, always returns true.
+     * Tests whether all child initializers have completed initialization successfully.
      *
-     * @return Whether all child {@code BackgroundInitializer} objects instance are initialized. Once initialized, always returns true. If there are no child
-     *         {@code BackgroundInitializer} objects return false.
+     * <p>
+     * Returns {@code false} if there are no child initializers or if any child's {@link BackgroundInitializer#isInitialized()} returns {@code false}. A child
+     * query may return {@code false} when interrupted, even after initialization completed successfully.
+     * </p>
+     *
+     * @return {@code true} if there is at least one child initializer and all child queries return {@code true}, otherwise {@code false}.
      * @since 3.14.0
      */
     @Override

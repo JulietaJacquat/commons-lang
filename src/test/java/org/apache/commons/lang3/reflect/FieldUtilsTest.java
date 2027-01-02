@@ -61,16 +61,36 @@ import org.junit.jupiter.api.Test;
  */
 class FieldUtilsTest extends AbstractLangTest {
 
+    interface InterfaceWithConstant {
+        int CONSTANT = 42;
+    }
+    static class MultiPathToConstant implements SubInterfaceA, SubInterfaceB {
+        // CONSTANT is reachable through both parents and through the grandparent interface
+    }
+    static class SinglePathToConstant implements SubInterfaceA {
+        // CONSTANT is reachable through the sub-interface and its super-interface
+    }
+    interface SubInterfaceA extends InterfaceWithConstant {
+        // inherits CONSTANT
+    }
+    interface SubInterfaceB extends InterfaceWithConstant {
+        // inherits CONSTANT
+    }
     private static final String JACOCO_DATA_FIELD_NAME = "$jacocoData";
     static final Integer I0 = Integer.valueOf(0);
     static final Integer I1 = Integer.valueOf(1);
     static final Double D0 = Double.valueOf(0.0);
+
     static final Double D1 = Double.valueOf(1.0);
+
     @Annotated
     private PublicChild publicChild;
+
     private PubliclyShadowedChild publiclyShadowedChild;
+
     @Annotated
     private PrivatelyShadowedChild privatelyShadowedChild;
+
     private final Class<? super PublicChild> parentClass = PublicChild.class.getSuperclass();
 
     /**
@@ -107,6 +127,7 @@ class FieldUtilsTest extends AbstractLangTest {
     @Test
     void testAmbig() {
         assertIllegalArgumentException(() -> FieldUtils.getField(Ambig.class, "VALUE"));
+        assertIllegalArgumentException(() -> FieldUtils.getField(Ambig.class, "VALUE", true));
     }
 
     @Test
@@ -246,6 +267,16 @@ class FieldUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testGetDeclaredFieldOnPackagePrivateClass() throws IllegalAccessException {
+        final Field field = FieldUtils.getDeclaredField(parentClass, "s", true);
+        assertEquals("s", field.get(publicChild));
+        field.set(publicChild, "new");
+        assertEquals("new", publicChild.s);
+        assertThrows(IllegalAccessException.class, () -> FieldUtils.getDeclaredField(parentClass, "s", false).get(publicChild));
+        assertThrows(IllegalAccessException.class, () -> FieldUtils.getDeclaredField(parentClass, "s").get(publicChild));
+    }
+
+    @Test
     void testGetField() {
         assertEquals(Foo.class, FieldUtils.getField(PublicChild.class, "VALUE").getDeclaringClass());
         assertEquals(parentClass, FieldUtils.getField(PublicChild.class, "s").getDeclaringClass());
@@ -316,6 +347,39 @@ class FieldUtilsTest extends AbstractLangTest {
     @Test
     void testGetFieldIllegalArgumentException3() {
         assertIllegalArgumentException(() -> FieldUtils.getField(PublicChild.class, " "));
+    }
+
+    @Test
+    void testGetFieldInheritedFromPackagePrivateClass() throws IllegalAccessException {
+        final Field field = FieldUtils.getField(PublicChild.class, "s", true);
+        assertEquals(parentClass, field.getDeclaringClass());
+        assertEquals("s", field.get(publicChild));
+        field.set(publicChild, "new");
+        assertEquals("new", publicChild.s);
+        assertThrows(IllegalAccessException.class, () -> FieldUtils.getField(PublicChild.class, "s", false).get(publicChild));
+        // The two-argument overload applies the package-access workaround.
+        assertEquals("new", FieldUtils.getField(PublicChild.class, "s").get(publicChild));
+    }
+
+    @Test
+    void testGetFieldInheritedFromPublicInterface() throws IllegalAccessException {
+        final Field field = FieldUtils.getField(parentClass, "VALUE", true);
+        assertEquals(Foo.class, field.getDeclaringClass());
+        assertEquals(Foo.VALUE, field.get(null));
+        assertFalse(AccessibleObjects.isAccessible(field));
+    }
+
+    @Test
+    void testGetFieldInheritedThroughMultipleInterfacePaths() {
+        // A field reached through more than one interface path resolves to the same Field, so it is not ambiguous.
+        assertEquals(InterfaceWithConstant.class, FieldUtils.getField(SinglePathToConstant.class, "CONSTANT").getDeclaringClass());
+        assertEquals(InterfaceWithConstant.class, FieldUtils.getField(MultiPathToConstant.class, "CONSTANT").getDeclaringClass());
+        final Field field = FieldUtils.getField(MultiPathToConstant.class, "CONSTANT", true);
+        assertEquals(InterfaceWithConstant.class, field.getDeclaringClass());
+        assertTrue(AccessibleObjects.isAccessible(field));
+        assertFalse(AccessibleObjects.isAccessible(FieldUtils.getField(MultiPathToConstant.class, "CONSTANT", false)));
+        // A genuine clash of two different fields on unrelated interfaces is still ambiguous.
+        assertIllegalArgumentException(() -> FieldUtils.getField(Ambig.class, "VALUE"));
     }
 
     @Test
@@ -720,7 +784,7 @@ class FieldUtilsTest extends AbstractLangTest {
 
     @Test
     void testWriteDeclaredNamedStaticField() throws Exception {
-        FieldUtils.writeStaticField(StaticContainer.class, "mutablePublic", "new");
+        FieldUtils.writeDeclaredStaticField(StaticContainer.class, "mutablePublic", "new");
         assertEquals("new", StaticContainer.mutablePublic);
         assertNullPointerException(() -> FieldUtils.writeDeclaredStaticField(StaticContainer.class, "mutableProtected", "new"));
         assertNullPointerException(() -> FieldUtils.writeDeclaredStaticField(StaticContainer.class, "mutablePackage", "new"));
@@ -753,6 +817,17 @@ class FieldUtilsTest extends AbstractLangTest {
         assertIllegalArgumentException(() -> FieldUtils.writeDeclaredStaticField(StaticContainer.class, null, "new", true));
         assertIllegalArgumentException(() -> FieldUtils.writeDeclaredStaticField(StaticContainer.class, "", "new", true));
         assertIllegalArgumentException(() -> FieldUtils.writeDeclaredStaticField(StaticContainer.class, " ", "new", true));
+    }
+
+    @Test
+    void testWriteDeclaredNamedStaticFieldRejectsInstanceField() {
+        assertThrows(IllegalArgumentException.class, () -> FieldUtils.writeDeclaredStaticField(PubliclyShadowedChild.class, "s", "new"));
+    }
+
+    @Test
+    void testWriteDeclaredNamedStaticFieldRejectsPrivateInstanceFieldWithForceAccess() {
+        assertThrows(IllegalArgumentException.class,
+                () -> FieldUtils.writeDeclaredStaticField(FieldUtilsTest.class, "publiclyShadowedChild", publiclyShadowedChild, true));
     }
 
     @Test

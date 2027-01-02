@@ -51,7 +51,7 @@ import org.apache.commons.lang3.stream.Streams;
  *  <li><strong>endsWith</strong>
  *      - check if a String ends with a suffix in a null-safe manner</li>
  *  <li><strong>IndexOf/LastIndexOf/Contains</strong>
- *      - null-safe index-of checks
+ *      - null-safe index-of checks</li>
  *  <li><strong>IndexOfAny/LastIndexOfAny/IndexOfAnyBut/LastIndexOfAnyBut</strong>
  *      - index-of any of a set of Strings</li>
  *  <li><strong>ContainsOnly/ContainsNone/ContainsAny</strong>
@@ -72,6 +72,12 @@ import org.apache.commons.lang3.stream.Streams;
  *      - appends a suffix to the end of the String if not present</li>
  *  <li><strong>PrependIfMissing</strong>
  *      - prepends a prefix to the start of the String if not present</li>
+ *  <li><strong>Wrap</strong>
+ *      - wraps a String with a character or another String</li>
+ *  <li><strong>WrapIfMissing</strong>
+ *      - wraps a String only where the wrapping character or String is missing</li>
+ *  <li><strong>Unwrap</strong>
+ *      - removes matching wrapping characters or Strings from both ends of a String</li>
  *  <li><strong>LeftPad/RightPad/Center/Repeat</strong>
  *      - pads a String</li>
  *  <li><strong>UpperCase/LowerCase/SwapCase/Capitalize/Uncapitalize</strong>
@@ -94,8 +100,10 @@ import org.apache.commons.lang3.stream.Streams;
  *      - the number of changes needed to change one String into another</li>
  * </ul>
  *
- * <p>The {@link StringUtils} class defines certain words related to
- * String handling.</p>
+ * <p>
+ * The {@link StringUtils} class defines certain words related to
+ * String handling.
+ * </p>
  *
  * <ul>
  *  <li>null - {@code null}</li>
@@ -105,19 +113,28 @@ import org.apache.commons.lang3.stream.Streams;
  *  <li>trim - the characters &lt;= 32 as in {@link String#trim()}</li>
  * </ul>
  *
- * <p>{@link StringUtils} handles {@code null} input Strings quietly.
+ * <p>
+ * {@link StringUtils} handles {@code null} input Strings quietly.
  * That is to say that a {@code null} input will return {@code null}.
  * Where a {@code boolean} or {@code int} is being returned
- * details vary by method.</p>
+ * details vary by method.
+ * </p>
  *
- * <p>A side effect of the {@code null} handling is that a
+ * <p>
+ * A side effect of the {@code null} handling is that a
  * {@link NullPointerException} should be considered a bug in
- * {@link StringUtils}.</p>
+ * {@link StringUtils}.
+ * </p>
  *
- * <p>Methods in this class include sample code in their Javadoc comments to explain their operation.
- * The symbol {@code *} is used to indicate any input including {@code null}.</p>
+ * <p>
+ * Methods in this class include sample code in their Javadoc comments to explain their operation.
+ * The symbol {@code *} is used to indicate any input including {@code null}.
+ * </p>
  *
- * <p>#ThreadSafe#</p>
+ * <p>
+ * #ThreadSafe#
+ * </p>
+ *
  * @see String
  * @since 1.0
  */
@@ -141,7 +158,7 @@ public class StringUtils {
     // (not sure who tested this)
 
     /**
-     * This is a 3 character version of an ellipsis. There is a Unicode character for a HORIZONTAL ELLIPSIS, U+2026 … this isn't it.
+     * This is a 3 character version of an ellipsis. There is a Unicode character for a HORIZONTAL ELLIPSIS, U+2026 '…', this isn't it.
      */
     private static final String ELLIPSIS3 = "...";
 
@@ -154,6 +171,7 @@ public class StringUtils {
 
     /**
      * The empty String {@code ""}.
+     *
      * @since 2.0
      */
     public static final String EMPTY = "";
@@ -183,6 +201,7 @@ public class StringUtils {
 
     /**
      * Represents a failed index search.
+     *
      * @since 2.1
      */
     public static final int INDEX_NOT_FOUND = -1;
@@ -203,19 +222,22 @@ public class StringUtils {
     private static final Pattern STRIP_ACCENTS_PATTERN = Pattern.compile("\\p{InCombiningDiacriticalMarks}+"); //$NON-NLS-1$
 
     /**
-     * Abbreviates a String using ellipses. This will turn
-     * "Now is the time for all good men" into "Now is the time for..."
+     * Abbreviates a String using ellipses. This will convert "Now is the time for all good men" into "Now is the time for..."
      *
-     * <p>Specifically:</p>
+     * <p>
+     * Specifically:
+     * </p>
      * <ul>
-     *   <li>If the number of characters in {@code str} is less than or equal to
-     *       {@code maxWidth}, return {@code str}.</li>
-     *   <li>Else abbreviate it to {@code (substring(str, 0, max-3) + "...")}.</li>
-     *   <li>If {@code maxWidth} is less than {@code 4}, throw an
-     *       {@link IllegalArgumentException}.</li>
-     *   <li>In no case will it return a String of length greater than
-     *       {@code maxWidth}.</li>
+     * <li>A {@code null} or empty String is returned unchanged.</li>
+     * <li>For a nonempty String, if {@code maxWidth} is less than {@code 4}, throw an {@link IllegalArgumentException}.</li>
+     * <li>If the length of {@code str} is less than or equal to {@code maxWidth}, return {@code str}.</li>
+     * <li>Otherwise, retain at most {@code maxWidth} minus three UTF-16 code units from the start of {@code str}, followed by the ellipses.</li>
      * </ul>
+     *
+     * <p>
+     * Lengths are measured in UTF-16 code units. If the cut would split a surrogate pair, the entire pair is omitted, so the result can be shorter than
+     * {@code maxWidth}.
+     * </p>
      *
      * <pre>
      * StringUtils.abbreviate(null, *)      = null
@@ -224,13 +246,14 @@ public class StringUtils {
      * StringUtils.abbreviate("abcdefg", 7) = "abcdefg"
      * StringUtils.abbreviate("abcdefg", 8) = "abcdefg"
      * StringUtils.abbreviate("abcdefg", 4) = "a..."
-     * StringUtils.abbreviate("abcdefg", 3) = IllegalArgumentException
+     * StringUtils.abbreviate("😀abcdef", 4) = "..."
+     * StringUtils.abbreviate("abcdefg", 3) = Throws {@link IllegalArgumentException}.
      * </pre>
      *
-     * @param str  the String to check, may be null.
-     * @param maxWidth  maximum length of result String, must be at least 4.
+     * @param str      The String to check, may be null.
+     * @param maxWidth Maximum result length in UTF-16 code units, must be at least 4.
      * @return abbreviated String, {@code null} if null String input.
-     * @throws IllegalArgumentException if the width is too small.
+     * @throws IllegalArgumentException Thrown if the width is too small.
      * @since 2.0
      */
     public static String abbreviate(final String str, final int maxWidth) {
@@ -238,14 +261,16 @@ public class StringUtils {
     }
 
     /**
-     * Abbreviates a String using ellipses. This will turn "Now is the time for all good men" into "...is the time for..."
+     * Abbreviates a String using ellipses. With offset 7 and maximum width 18, "Now is the time for all good men" becomes "...the time for...".
      *
      * <p>
-     * Works like {@code abbreviate(String, int)}, but allows you to specify a "left edge" offset. Note that this left edge is not necessarily going to be the
-     * leftmost character in the result, or the first character following the ellipses, but it will appear somewhere in the result.
+     * Works like {@link #abbreviate(String, int)}, but allows an offset to influence the portion of the source String that is retained.
+     * The character at the offset is not guaranteed to appear in the result.
+     * </p>
      *
      * <p>
-     * In no case will it return a String of length greater than {@code maxWidth}.
+     * The offset and maximum width are measured in UTF-16 code units. If a cut would split a surrogate pair, the entire pair is omitted.
+     * An abbreviated result never exceeds {@code maxWidth}, but can be shorter.
      * </p>
      *
      * <pre>
@@ -256,19 +281,21 @@ public class StringUtils {
      * StringUtils.abbreviate("abcdefghijklmno", 1, 10)  = "abcdefg..."
      * StringUtils.abbreviate("abcdefghijklmno", 4, 10)  = "abcdefg..."
      * StringUtils.abbreviate("abcdefghijklmno", 5, 10)  = "...fghi..."
+     * StringUtils.abbreviate("abcd😀efghijkl", 5, 7)    = "...e..."
      * StringUtils.abbreviate("abcdefghijklmno", 6, 10)  = "...ghij..."
      * StringUtils.abbreviate("abcdefghijklmno", 8, 10)  = "...ijklmno"
      * StringUtils.abbreviate("abcdefghijklmno", 10, 10) = "...ijklmno"
      * StringUtils.abbreviate("abcdefghijklmno", 12, 10) = "...ijklmno"
-     * StringUtils.abbreviate("abcdefghij", 0, 3)        = IllegalArgumentException
-     * StringUtils.abbreviate("abcdefghij", 5, 6)        = IllegalArgumentException
+     * StringUtils.abbreviate("abcdefghij", 0, 3)        = Throws {@link IllegalArgumentException}.
+     * StringUtils.abbreviate("abcdefghij", 5, 6)        = Throws {@link IllegalArgumentException}.
      * </pre>
      *
-     * @param str      the String to check, may be null.
-     * @param offset   left edge of source String.
-     * @param maxWidth maximum length of result String, must be at least 4.
+     * @param str      The String to check, may be null.
+     * @param offset   An offset into the source String, in UTF-16 code units.
+     * @param maxWidth Maximum result length in UTF-16 code units, must be at least 4.
+     *                 When ellipses are needed at both ends, must be at least 7.
      * @return abbreviated String, {@code null} if null String input.
-     * @throws IllegalArgumentException if the width is too small.
+     * @throws IllegalArgumentException Thrown if the width is too small.
      * @since 2.0
      */
     public static String abbreviate(final String str, final int offset, final int maxWidth) {
@@ -276,37 +303,44 @@ public class StringUtils {
     }
 
     /**
-     * Abbreviates a String using another given String as replacement marker. This will turn "Now is the time for all good men" into "Now is the time for..." if
-     * "..." was defined as the replacement marker.
+     * Abbreviates a String using another given String as replacement marker. This will convert "Now is the time for all good men" into "Now is the time for..."
+     * when "..." is the replacement marker.
      *
      * <p>
      * Specifically:
      * </p>
      * <ul>
-     * <li>If the number of characters in {@code str} is less than or equal to {@code maxWidth}, return {@code str}.</li>
-     * <li>Else abbreviate it to {@code (substring(str, 0, max-abbrevMarker.length) + abbrevMarker)}.</li>
-     * <li>If {@code maxWidth} is less than {@code abbrevMarker.length + 1}, throw an {@link IllegalArgumentException}.</li>
-     * <li>In no case will it return a String of length greater than {@code maxWidth}.</li>
+     * <li>A {@code null} or empty String is returned unchanged.</li>
+     * <li>For a nonempty String, if {@code maxWidth} is less than the marker length plus one, throw an {@link IllegalArgumentException}.</li>
+     * <li>If the length of {@code str} is less than or equal to {@code maxWidth}, return {@code str}.</li>
+     * <li>Otherwise, retain at most {@code maxWidth} minus the marker length UTF-16 code units from the start of {@code str},
+     * followed by the replacement marker.</li>
      * </ul>
+     *
+     * <p>
+     * Lengths are measured in UTF-16 code units. If the cut would split a surrogate pair, the entire pair is omitted, so the result can be shorter than
+     * {@code maxWidth}.
+     * </p>
      *
      * <pre>
      * StringUtils.abbreviate(null, "...", *)      = null
-     * StringUtils.abbreviate("abcdefg", null, *)  = "abcdefg"
+     * StringUtils.abbreviate("abcdefg", null, 4)  = "abcd"
      * StringUtils.abbreviate("", "...", 4)        = ""
      * StringUtils.abbreviate("abcdefg", ".", 5)   = "abcd."
+     * StringUtils.abbreviate("😀abc", ".", 2)     = "."
      * StringUtils.abbreviate("abcdefg", ".", 7)   = "abcdefg"
      * StringUtils.abbreviate("abcdefg", ".", 8)   = "abcdefg"
      * StringUtils.abbreviate("abcdefg", "..", 4)  = "ab.."
      * StringUtils.abbreviate("abcdefg", "..", 3)  = "a.."
-     * StringUtils.abbreviate("abcdefg", "..", 2)  = IllegalArgumentException
-     * StringUtils.abbreviate("abcdefg", "...", 3) = IllegalArgumentException
+     * StringUtils.abbreviate("abcdefg", "..", 2)  = Throws {@link IllegalArgumentException}.
+     * StringUtils.abbreviate("abcdefg", "...", 3) = Throws {@link IllegalArgumentException}.
      * </pre>
      *
-     * @param str          the String to check, may be null.
-     * @param abbrevMarker the String used as replacement marker.
-     * @param maxWidth     maximum length of result String, must be at least {@code abbrevMarker.length + 1}.
+     * @param str          The String to check, may be null.
+     * @param abbrevMarker The String used as replacement marker, null is treated as an empty marker.
+     * @param maxWidth     Maximum result length in UTF-16 code units, must be at least the marker length plus one (one for a null or empty marker).
      * @return abbreviated String, {@code null} if null String input.
-     * @throws IllegalArgumentException if the width is too small.
+     * @throws IllegalArgumentException Thrown if the width is too small.
      * @since 3.6
      */
     public static String abbreviate(final String str, final String abbrevMarker, final int maxWidth) {
@@ -314,20 +348,22 @@ public class StringUtils {
     }
 
     /**
-     * Abbreviates a String using a given replacement marker. This will turn "Now is the time for all good men" into "...is the time for..." if "..." was
-     * defined as the replacement marker.
+     * Abbreviates a String using a given replacement marker. With marker "...", offset 7 and maximum width 18, "Now is the time for all good men"
+     * becomes "...the time for...".
      *
      * <p>
-     * Works like {@code abbreviate(String, String, int)}, but allows you to specify a "left edge" offset. Note that this left edge is not necessarily going to
-     * be the leftmost character in the result, or the first character following the replacement marker, but it will appear somewhere in the result.
+     * Works like {@link #abbreviate(String, String, int)}, but allows an offset to influence the portion of the source String that is retained.
+     * The character at the offset is not guaranteed to appear in the result.
+     * </p>
      *
      * <p>
-     * In no case will it return a String of length greater than {@code maxWidth}.
+     * The offset and maximum width are measured in UTF-16 code units. If a cut would split a surrogate pair, the entire pair is omitted.
+     * An abbreviated result never exceeds {@code maxWidth}, but can be shorter.
      * </p>
      *
      * <pre>
      * StringUtils.abbreviate(null, null, *, *)                 = null
-     * StringUtils.abbreviate("abcdefghijklmno", null, *, *)    = "abcdefghijklmno"
+     * StringUtils.abbreviate("abcdefghijklmno", null, 0, 10)   = "abcdefghij"
      * StringUtils.abbreviate("", "...", 0, 4)                  = ""
      * StringUtils.abbreviate("abcdefghijklmno", "---", -1, 10) = "abcdefg---"
      * StringUtils.abbreviate("abcdefghijklmno", ",", 0, 10)    = "abcdefghi,"
@@ -335,31 +371,34 @@ public class StringUtils {
      * StringUtils.abbreviate("abcdefghijklmno", ",", 2, 10)    = "abcdefghi,"
      * StringUtils.abbreviate("abcdefghijklmno", "::", 4, 10)   = "::efghij::"
      * StringUtils.abbreviate("abcdefghijklmno", "...", 6, 10)  = "...ghij..."
+     * StringUtils.abbreviate("abcd😀efghijkl", ".", 5, 3)      = ".e."
+     * StringUtils.abbreviate("abcdefghijklmno", "…", 6, 10)    = "…ghijklmno"
      * StringUtils.abbreviate("abcdefghijklmno", "*", 9, 10)    = "*ghijklmno"
      * StringUtils.abbreviate("abcdefghijklmno", "'", 10, 10)   = "'ghijklmno"
      * StringUtils.abbreviate("abcdefghijklmno", "!", 12, 10)   = "!ghijklmno"
-     * StringUtils.abbreviate("abcdefghij", "abra", 0, 4)       = IllegalArgumentException
-     * StringUtils.abbreviate("abcdefghij", "...", 5, 6)        = IllegalArgumentException
+     * StringUtils.abbreviate("abcdefghij", "abra", 0, 4)       = Throws {@link IllegalArgumentException}.
+     * StringUtils.abbreviate("abcdefghij", "...", 5, 6)        = Throws {@link IllegalArgumentException}.
      * </pre>
      *
-     * @param str          the String to check, may be null.
-     * @param abbrevMarker the String used as replacement marker.
-     * @param offset       left edge of source String.
-     * @param maxWidth     maximum length of result String, must be at least 4.
+     * @param str          The String to check, may be null.
+     * @param abbrevMarker The String used as replacement marker, for example "...", or Unicode HORIZONTAL ELLIPSIS, U+2026 '…';
+     *                     null is treated as an empty marker.
+     * @param offset       An offset into the source String, in UTF-16 code units.
+     * @param maxWidth     Maximum result length in UTF-16 code units, must be at least the marker length plus one (one for a null or empty marker).
+     *                     When markers are needed at both ends, must be at least twice the marker length plus one.
      * @return abbreviated String, {@code null} if null String input.
-     * @throws IllegalArgumentException if the width is too small.
+     * @throws IllegalArgumentException Thrown if the width is too small.
      * @since 3.6
      */
-    public static String abbreviate(final String str, final String abbrevMarker, int offset, final int maxWidth) {
-        if (isNotEmpty(str) && EMPTY.equals(abbrevMarker) && maxWidth > 0) {
-            return substring(str, 0, maxWidth);
-        }
-        if (isAnyEmpty(str, abbrevMarker)) {
+    public static String abbreviate(final String str, String abbrevMarker, final int offset, final int maxWidth) {
+        if (isEmpty(str)) {
             return str;
         }
+        if (abbrevMarker == null) {
+            abbrevMarker = EMPTY;
+        }
         final int abbrevMarkerLength = abbrevMarker.length();
-        final int minAbbrevWidth = abbrevMarkerLength + 1;
-        final int minAbbrevWidthOffset = abbrevMarkerLength + abbrevMarkerLength + 1;
+        final long minAbbrevWidth = abbrevMarkerLength + 1L;
 
         if (maxWidth < minAbbrevWidth) {
             throw new IllegalArgumentException(String.format("Minimum abbreviation width is %d", minAbbrevWidth));
@@ -368,39 +407,58 @@ public class StringUtils {
         if (strLen <= maxWidth) {
             return str;
         }
-        if (offset > strLen) {
-            offset = strLen;
+        final int widthWithoutMarker = maxWidth - abbrevMarkerLength;
+        if ((long) strLen - offset <= widthWithoutMarker) {
+            int tailStart = strLen - widthWithoutMarker;
+            if (splitsSurrogatePair(str, tailStart)) {
+                tailStart++;
+            }
+            return abbrevMarker + str.substring(tailStart);
         }
-        if (strLen - offset < maxWidth - abbrevMarkerLength) {
-            offset = strLen - (maxWidth - abbrevMarkerLength);
+        if (offset <= minAbbrevWidth) {
+            int headEnd = widthWithoutMarker;
+            if (splitsSurrogatePair(str, headEnd)) {
+                headEnd--;
+            }
+            return str.substring(0, headEnd) + abbrevMarker;
         }
-        if (offset <= abbrevMarkerLength + 1) {
-            return str.substring(0, maxWidth - abbrevMarkerLength) + abbrevMarker;
+        int from = offset;
+        if (splitsSurrogatePair(str, from)) {
+            from++;
         }
+        // Skipping a surrogate pair can make the remaining text fit without a trailing marker.
+        if (strLen - from <= widthWithoutMarker) {
+            return abbrevMarker + str.substring(from);
+        }
+        final long minAbbrevWidthOffset = 2L * abbrevMarkerLength + 1;
         if (maxWidth < minAbbrevWidthOffset) {
             throw new IllegalArgumentException(String.format("Minimum abbreviation width with offset is %d", minAbbrevWidthOffset));
         }
-        if (offset + maxWidth - abbrevMarkerLength < strLen) {
-            return abbrevMarker + abbreviate(str.substring(offset), abbrevMarker, maxWidth - abbrevMarkerLength);
+        final int contentWidth = widthWithoutMarker - abbrevMarkerLength;
+        int to = from + contentWidth;
+        if (splitsSurrogatePair(str, to)) {
+            to--;
         }
-        return abbrevMarker + str.substring(strLen - (maxWidth - abbrevMarkerLength));
+        return abbrevMarker + str.substring(from, to) + abbrevMarker;
     }
 
     /**
-     * Abbreviates a String to the length passed, replacing the middle characters with the supplied replacement String.
+     * Abbreviates a String, when possible, to at most the specified length by replacing its middle characters with the supplied replacement String.
      *
      * <p>
-     * This abbreviation only occurs if the following criteria is met:
+     * Abbreviation occurs only when all of the following conditions hold:
      * </p>
      * <ul>
      * <li>Neither the String for abbreviation nor the replacement String are null or empty</li>
      * <li>The length to truncate to is less than the length of the supplied String</li>
-     * <li>The length to truncate to is greater than 0</li>
-     * <li>The abbreviated String will have enough room for the length supplied replacement String and the first and last characters of the supplied String for
-     * abbreviation</li>
+     * <li>The requested length exceeds the replacement String's length by at least two UTF-16 code units</li>
      * </ul>
      * <p>
      * Otherwise, the returned String will be the same as the supplied String for abbreviation.
+     * </p>
+     * <p>
+     * If a cut would split a surrogate pair, the entire pair is omitted. The result can therefore be shorter than the requested length,
+     * even when the pair represents the first or last character.
      * </p>
      *
      * <pre>
@@ -409,21 +467,29 @@ public class StringUtils {
      * StringUtils.abbreviateMiddle("abc", ".", 0)    = "abc"
      * StringUtils.abbreviateMiddle("abc", ".", 3)    = "abc"
      * StringUtils.abbreviateMiddle("abcdef", ".", 4) = "ab.f"
+     * StringUtils.abbreviateMiddle("😀abc😀", "..", 5) = "😀.."
      * </pre>
      *
-     * @param str    the String to abbreviate, may be null.
-     * @param middle the String to replace the middle characters with, may be null.
-     * @param length the length to abbreviate {@code str} to.
-     * @return the abbreviated String if the above criteria is met, or the original String supplied for abbreviation.
+     * @param str    The String to abbreviate, may be null.
+     * @param middle The String to replace the middle characters with, may be null.
+     * @param length The requested length in UTF-16 code units.
+     * @return The abbreviated String if the above criteria is met, or the original String supplied for abbreviation.
      * @since 2.5
      */
     public static String abbreviateMiddle(final String str, final String middle, final int length) {
         if (isAnyEmpty(str, middle) || length >= str.length() || length < middle.length() + 2) {
             return str;
         }
-        final int targetSting = length - middle.length();
-        final int startOffset = targetSting / 2 + targetSting % 2;
-        final int endOffset = str.length() - targetSting / 2;
+        final int targetString = length - middle.length();
+        int startOffset = targetString / 2 + targetString % 2;
+        int endOffset = str.length() - targetString / 2;
+        // keep both cuts off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, startOffset)) {
+            startOffset--;
+        }
+        if (splitsSurrogatePair(str, endOffset)) {
+            endOffset++;
+        }
         return str.substring(0, startOffset) + middle + str.substring(endOffset);
     }
 
@@ -433,7 +499,7 @@ public class StringUtils {
      * <pre>
      * StringUtils.appendIfMissing(null, null)      = null
      * StringUtils.appendIfMissing("abc", null)     = "abc"
-     * StringUtils.appendIfMissing("", "xyz"        = "xyz"
+     * StringUtils.appendIfMissing("", "xyz")       = "xyz"
      * StringUtils.appendIfMissing("abc", "xyz")    = "abcxyz"
      * StringUtils.appendIfMissing("abcxyz", "xyz") = "abcxyz"
      * StringUtils.appendIfMissing("abcXYZ", "xyz") = "abcXYZxyz"
@@ -460,7 +526,7 @@ public class StringUtils {
      * @param suffixes Additional suffixes that are valid terminators.
      * @return A new String if suffix was appended, the same string otherwise.
      * @since 3.2
-     * @deprecated Use {@link Strings#appendIfMissing(String, CharSequence, CharSequence...) Strings.CS.appendIfMissing(String, CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#appendIfMissing(String, CharSequence, CharSequence...) Strings.CS.appendIfMissing(String, CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static String appendIfMissing(final String str, final CharSequence suffix, final CharSequence... suffixes) {
@@ -479,7 +545,9 @@ public class StringUtils {
      * StringUtils.appendIfMissingIgnoreCase("abcxyz", "xyz") = "abcxyz"
      * StringUtils.appendIfMissingIgnoreCase("abcXYZ", "xyz") = "abcXYZ"
      * </pre>
-     * <p>With additional suffixes,</p>
+     * <p>
+     * With additional suffixes,
+     * </p>
      * <pre>
      * StringUtils.appendIfMissingIgnoreCase(null, null, null)       = null
      * StringUtils.appendIfMissingIgnoreCase("abc", null, null)      = "abc"
@@ -498,7 +566,7 @@ public class StringUtils {
      * @param suffixes Additional suffixes that are valid terminators.
      * @return A new String if suffix was appended, the same string otherwise.
      * @since 3.2
-     * @deprecated Use {@link Strings#appendIfMissing(String, CharSequence, CharSequence...) Strings.CI.appendIfMissing(String, CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#appendIfMissing(String, CharSequence, CharSequence...) Strings.CI.appendIfMissing(String, CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static String appendIfMissingIgnoreCase(final String str, final CharSequence suffix, final CharSequence... suffixes) {
@@ -506,7 +574,22 @@ public class StringUtils {
     }
 
     /**
-     * Capitalizes a String changing the first character to title case as per {@link Character#toTitleCase(int)}. No other characters are changed.
+     * Creates a StringBuilder using an estimated capacity for {@code count} items of at most {@code maxElementChars} characters plus one-character separators.
+     *
+     * <p>
+     * If the estimate exceeds the safe array length, uses the default initial capacity and lets the builder grow to fit the actual values.
+     * </p>
+     *
+     * @param count           The number of items.
+     * @param maxElementChars The maximum number of characters per item.
+     * @return A StringBuilder with the appropriate capacity.
+     */
+    private static StringBuilder capacity(final int count, final byte maxElementChars) {
+        return newStringBuilder((long) count * maxElementChars + count - 1);
+    }
+
+    /**
+     * Capitalizes a String by converting only its first Unicode code point to title case using {@link Character#toTitleCase(int)}.
      *
      * <p>
      * For a word based algorithm, see {@link org.apache.commons.text.WordUtils#capitalize(String)}. A {@code null} input String returns {@code null}.
@@ -520,8 +603,8 @@ public class StringUtils {
      * StringUtils.capitalize("'cat'") = "'cat'"
      * </pre>
      *
-     * @param str the String to capitalize, may be null.
-     * @return the capitalized String, {@code null} if null String input.
+     * @param str The String to capitalize, may be null.
+     * @return The capitalized String, {@code null} if null String input.
      * @see org.apache.commons.text.WordUtils#capitalize(String)
      * @see #uncapitalize(String)
      * @since 2.0
@@ -530,15 +613,8 @@ public class StringUtils {
         if (isEmpty(str)) {
             return str;
         }
-        final int firstCodepoint = str.codePointAt(0);
-        final int newCodePoint = Character.toTitleCase(firstCodepoint);
-        if (firstCodepoint == newCodePoint) {
-            // already capitalized
-            return str;
-        }
-        final int[] newCodePoints = str.codePoints().toArray();
-        newCodePoints[0] = newCodePoint; // copy the first code point
-        return new String(newCodePoints, 0, newCodePoints.length);
+        final int firstCodePoint = str.codePointAt(0);
+        return replaceFirstCodePoint(str, firstCodePoint, Character.toTitleCase(firstCodePoint));
     }
 
     /**
@@ -562,8 +638,8 @@ public class StringUtils {
      * StringUtils.center("a", 4)    = " a  "
      * </pre>
      *
-     * @param str  the String to center, may be null.
-     * @param size the int size of new String, negative treated as zero.
+     * @param str  The String to center, may be null.
+     * @param size The int size of new String, negative treated as zero.
      * @return centered String, {@code null} if null String input.
      */
     public static String center(final String str, final int size) {
@@ -587,9 +663,9 @@ public class StringUtils {
      * StringUtils.center("a", 4, 'y')    = "yayy"
      * </pre>
      *
-     * @param str     the String to center, may be null.
-     * @param size    the int size of new String, negative treated as zero.
-     * @param padChar the character to pad the new String with.
+     * @param str     The String to center, may be null.
+     * @param size    The int size of new String, negative treated as zero.
+     * @param padChar The character to pad the new String with.
      * @return centered String, {@code null} if null String input.
      * @since 2.0
      */
@@ -611,6 +687,9 @@ public class StringUtils {
      *
      * <p>
      * If the size is less than the String length, the String is returned. A {@code null} String returns {@code null}. A negative size is treated as zero.
+     * If the requested padding length on either side would split a Unicode surrogate pair in {@code padStr}, the padding is shortened by one {@code char}
+     * (via delegation to {@link #leftPad(String, int, String)} and {@link #rightPad(String, int, String)}) to avoid introducing an unpaired
+     * surrogate by splitting the pair. In that case, the returned String may be shorter than {@code size}, but by no more than one {@code char}.
      * </p>
      *
      * <pre>
@@ -623,13 +702,14 @@ public class StringUtils {
      * StringUtils.center("a", 4, "yz")   = "yayz"
      * StringUtils.center("abc", 7, null) = "  abc  "
      * StringUtils.center("abc", 7, "")   = "  abc  "
+     * StringUtils.center("a", 2, "\uD83D\uDE00")   = "a"
+     * StringUtils.center("a", 3, "\uD83D\uDE00")   = "a\uD83D\uDE00"
      * </pre>
      *
-     * @param str    the String to center, may be null.
-     * @param size   the int size of new String, negative treated as zero.
-     * @param padStr the String to pad the new String with, must not be null or empty.
+     * @param str    The String to center, may be null.
+     * @param size   The int size of new String, negative treated as zero.
+     * @param padStr The String to pad the new String with, null or empty treated as a single space.
      * @return centered String, {@code null} if null String input.
-     * @throws IllegalArgumentException if padStr is {@code null} or empty.
      */
     public static String center(String str, final int size, String padStr) {
         if (str == null || size <= 0) {
@@ -645,6 +725,27 @@ public class StringUtils {
         }
         str = leftPad(str, strLen + pads / 2, padStr);
         return rightPad(str, size, padStr);
+    }
+
+    /**
+     * Checks the range for joining a primitive array.
+     *
+     * <p>
+     * Unlike {@code Objects.checkFromToIndex(int, int, int)} in Java 9 and later, this method accepts reversed ranges and empty ranges beyond the end of the
+     * array when {@code startIndex >= 0}. In both cases, {@code join} returns the empty string without accessing any elements.
+     * </p>
+     *
+     * @param startIndex The first index to join, inclusive.
+     * @param endIndex The index at which to stop joining, exclusive.
+     * @param length The array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if {@code startIndex < 0} or {@code endIndex > startIndex && endIndex > length}.
+     */
+    private static void checkJoinRange(final int startIndex, final int endIndex, final int length) {
+        final boolean invalidStart = startIndex < 0;
+        final boolean invalidEnd = endIndex > startIndex && endIndex > length;
+        if (invalidStart || invalidEnd) {
+            throw new ArrayIndexOutOfBoundsException(invalidStart ? startIndex : endIndex);
+        }
     }
 
     /**
@@ -669,7 +770,7 @@ public class StringUtils {
      * StringUtils.chomp("\r\n")        = ""
      * </pre>
      *
-     * @param str the String to chomp a newline from, may be null.
+     * @param str The String to chomp a newline from, may be null.
      * @return String without newline, {@code null} if null String input.
      */
     public static String chomp(final String str) {
@@ -716,7 +817,7 @@ public class StringUtils {
      * StringUtils.chomp("foo", null)     = "foo"
      * </pre>
      *
-     * @param str       the String to chomp from, may be null.
+     * @param str       The String to chomp from, may be null.
      * @param separator separator String, may be null.
      * @return String without trailing separator, {@code null} if null String input.
      * @deprecated This feature will be removed in Lang 4, use {@link StringUtils#removeEnd(String, String)} instead.
@@ -727,10 +828,10 @@ public class StringUtils {
     }
 
     /**
-     * Removes the last character from a String.
+     * Removes the last Unicode code point from a String.
      *
      * <p>
-     * If the String ends in {@code \r\n}, then remove both of them.
+     * If the String ends in {@code \r\n}, both characters are removed.
      * </p>
      *
      * <pre>
@@ -739,7 +840,9 @@ public class StringUtils {
      * StringUtils.chop("abc \r")      = "abc "
      * StringUtils.chop("abc\n")       = "abc"
      * StringUtils.chop("abc\r\n")     = "abc"
+     * StringUtils.chop("a\r\n\r\n")   = "a\r\n"
      * StringUtils.chop("abc")         = "ab"
+     * StringUtils.chop("a😀")         = "a"
      * StringUtils.chop("abc\nabc")    = "abc\nab"
      * StringUtils.chop("a")           = ""
      * StringUtils.chop("\r")          = ""
@@ -747,8 +850,8 @@ public class StringUtils {
      * StringUtils.chop("\r\n")        = ""
      * </pre>
      *
-     * @param str the String to chop last character from, may be null.
-     * @return String without last character, {@code null} if null String input.
+     * @param str The String to chop, may be {@code null}.
+     * @return The shortened String, or {@code null} if the input is {@code null}.
      */
     public static String chop(final String str) {
         if (str == null) {
@@ -758,13 +861,12 @@ public class StringUtils {
         if (strLen < 2) {
             return EMPTY;
         }
-        final int lastIdx = strLen - 1;
-        final String ret = str.substring(0, lastIdx);
-        final char last = str.charAt(lastIdx);
-        if (last == CharUtils.LF && ret.charAt(lastIdx - 1) == CharUtils.CR) {
-            return ret.substring(0, lastIdx - 1);
+        int end = strLen - 1;
+        final boolean endsWithCrLf = str.charAt(end) == CharUtils.LF && str.charAt(end - 1) == CharUtils.CR;
+        if (endsWithCrLf || splitsSurrogatePair(str, end)) {
+            end--;
         }
-        return ret;
+        return str.substring(0, end);
     }
 
     /**
@@ -798,13 +900,13 @@ public class StringUtils {
      * StringUtils.compare("ab", "abc")  < 0
      * }</pre>
      *
-     * @param str1 the String to compare from.
-     * @param str2 the String to compare to
-     * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal or greater than {@code str2}
+     * @param str1 The String to compare from.
+     * @param str2 The String to compare to.
+     * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal or greater than {@code str2}.
      * @see #compare(String, String, boolean)
      * @see String#compareTo(String)
      * @since 3.5
-     * @deprecated Use {@link Strings#compare(String, String) Strings.CS.compare(String, String)}
+     * @deprecated Use {@link Strings#compare(String, String) Strings.CS.compare(String, String)}.
      */
     @Deprecated
     public static int compare(final String str1, final String str2) {
@@ -844,8 +946,8 @@ public class StringUtils {
      * StringUtils.compare("ab", "abc", *)    < 0
      * }</pre>
      *
-     * @param str1       the String to compare from.
-     * @param str2       the String to compare to.
+     * @param str1       The String to compare from.
+     * @param str2       The String to compare to.
      * @param nullIsLess whether consider {@code null} value less than non-{@code null} value.
      * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal ou greater than {@code str2}.
      * @see String#compareTo(String)
@@ -897,13 +999,13 @@ public class StringUtils {
      * StringUtils.compareIgnoreCase("ab", "ABC")  < 0
      * }</pre>
      *
-     * @param str1 the String to compare from.
-     * @param str2 the String to compare to.
+     * @param str1 The String to compare from.
+     * @param str2 The String to compare to.
      * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal ou greater than {@code str2}, ignoring case differences.
      * @see #compareIgnoreCase(String, String, boolean)
      * @see String#compareToIgnoreCase(String)
      * @since 3.5
-     * @deprecated Use {@link Strings#compare(String, String) Strings.CI.compare(String, String)}
+     * @deprecated Use {@link Strings#compare(String, String) Strings.CI.compare(String, String)}.
      */
     @Deprecated
     public static int compareIgnoreCase(final String str1, final String str2) {
@@ -945,8 +1047,8 @@ public class StringUtils {
      * StringUtils.compareIgnoreCase("ab", "abc", *)    < 0
      * }</pre>
      *
-     * @param str1       the String to compare from.
-     * @param str2       the String to compare to.
+     * @param str1       The String to compare from.
+     * @param str2       The String to compare to.
      * @param nullIsLess whether consider {@code null} value less than non-{@code null} value.
      * @return &lt; 0, 0, &gt; 0, if {@code str1} is respectively less, equal ou greater than {@code str2}, ignoring case differences.
      * @see String#compareToIgnoreCase(String)
@@ -969,7 +1071,9 @@ public class StringUtils {
      * Tests if CharSequence contains a search CharSequence, handling {@code null}.
      * This method uses {@link String#indexOf(String)} if possible.
      *
-     * <p>A {@code null} CharSequence will return {@code false}.</p>
+     * <p>
+     * A {@code null} CharSequence will return {@code false}.
+     * </p>
      *
      * <pre>
      * StringUtils.contains(null, *)     = false
@@ -980,13 +1084,13 @@ public class StringUtils {
      * StringUtils.contains("abc", "z")  = false
      * </pre>
      *
-     * @param seq  the CharSequence to check, may be null
-     * @param searchSeq  the CharSequence to find, may be null
+     * @param seq  The CharSequence to check, may be null
+     * @param searchSeq  The CharSequence to find, may be null
      * @return true if the CharSequence contains the search CharSequence,
      *  false if not or {@code null} string input
      * @since 2.0
      * @since 3.0 Changed signature from contains(String, String) to contains(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#contains(CharSequence, CharSequence) Strings.CS.contains(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#contains(CharSequence, CharSequence) Strings.CS.contains(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean contains(final CharSequence seq, final CharSequence searchSeq) {
@@ -1007,8 +1111,8 @@ public class StringUtils {
      * StringUtils.contains("abc", 'z') = false
      * </pre>
      *
-     * @param seq        the CharSequence to check, may be null
-     * @param searchChar the character to find
+     * @param seq        The CharSequence to check, may be null
+     * @param searchChar The character to find
      * @return true if the CharSequence contains the search character, false if not or {@code null} string input
      * @since 2.0
      * @since 3.0 Changed signature from contains(String, int) to contains(CharSequence, int)
@@ -1028,41 +1132,24 @@ public class StringUtils {
      * </p>
      *
      * <pre>
-     * StringUtils.containsAny(null, *)                  = false
-     * StringUtils.containsAny("", *)                    = false
-     * StringUtils.containsAny(*, null)                  = false
-     * StringUtils.containsAny(*, [])                    = false
-     * StringUtils.containsAny("zzabyycdxx", ['z', 'a']) = true
-     * StringUtils.containsAny("zzabyycdxx", ['b', 'y']) = true
-     * StringUtils.containsAny("zzabyycdxx", ['z', 'y']) = true
-     * StringUtils.containsAny("aba", ['z'])             = false
+     * StringUtils.containsAny(null, 'a')              = false
+     * StringUtils.containsAny("", 'a')                = false
+     * StringUtils.containsAny("ab", (char[]) null)    = false
+     * StringUtils.containsAny("ab", new char[0])      = false
+     * StringUtils.containsAny("zzabyycdxx", 'z', 'a') = true
+     * StringUtils.containsAny("zzabyycdxx", 'b', 'y') = true
+     * StringUtils.containsAny("zzabyycdxx", 'z', 'y') = true
+     * StringUtils.containsAny("aba", 'z')             = false
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the {@code true} if any of the chars are found, {@code false} if no match or null input.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return {@code true} if any of the search characters are found, {@code false} otherwise.
      * @since 2.4
      * @since 3.0 Changed signature from containsAny(String, char[]) to containsAny(CharSequence, char...)
      */
     public static boolean containsAny(final CharSequence cs, final char... searchChars) {
-        if (isEmpty(cs) || ArrayUtils.isEmpty(searchChars)) {
-            return false;
-        }
-        final int csLength = cs.length();
-        final int searchLength = searchChars.length;
-        final int csLast = csLength - 1;
-        final int searchLast = searchLength - 1;
-        for (int i = 0; i < csLength; i++) {
-            final char ch = cs.charAt(i);
-            for (int j = 0; j < searchLength; j++) {
-                if (searchChars[j] == ch) {
-                    if (!Character.isHighSurrogate(ch) || j == searchLast || i < csLast && searchChars[j + 1] == cs.charAt(i + 1)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return indexOfAny(cs, searchChars) != INDEX_NOT_FOUND;
     }
 
     /**
@@ -1085,14 +1172,14 @@ public class StringUtils {
      * StringUtils.containsAny("aba", "z")            = false
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the {@code true} if any of the chars are found, {@code false} if no match or null input.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return The {@code true} if any of the chars are found, {@code false} if no match or null input.
      * @since 2.4
      * @since 3.0 Changed signature from containsAny(String, String) to containsAny(CharSequence, CharSequence)
      */
     public static boolean containsAny(final CharSequence cs, final CharSequence searchChars) {
-        if (searchChars == null) {
+        if (searchChars == null || isEmpty(cs)) {
             return false;
         }
         return containsAny(cs, CharSequenceUtils.toCharArray(searchChars));
@@ -1121,7 +1208,7 @@ public class StringUtils {
      *        null as well.
      * @return {@code true} if any of the search CharSequences are found, {@code false} otherwise.
      * @since 3.4
-     * @deprecated Use {@link Strings#containsAny(CharSequence, CharSequence...) Strings.CS.containsAny(CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#containsAny(CharSequence, CharSequence...) Strings.CS.containsAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean containsAny(final CharSequence cs, final CharSequence... searchCharSequences) {
@@ -1137,15 +1224,15 @@ public class StringUtils {
      * </p>
      *
      * <pre>
-     * StringUtils.containsAny(null, *)            = false
-     * StringUtils.containsAny("", *)              = false
-     * StringUtils.containsAny(*, null)            = false
-     * StringUtils.containsAny(*, [])              = false
-     * StringUtils.containsAny("abcd", "ab", null) = true
-     * StringUtils.containsAny("abcd", "ab", "cd") = true
-     * StringUtils.containsAny("abc", "d", "abc")  = true
-     * StringUtils.containsAny("abc", "D", "ABC")  = true
-     * StringUtils.containsAny("ABC", "d", "abc")  = true
+     * StringUtils.containsAnyIgnoreCase(null, *)            = false
+     * StringUtils.containsAnyIgnoreCase("", *)              = false
+     * StringUtils.containsAnyIgnoreCase(*, null)            = false
+     * StringUtils.containsAnyIgnoreCase(*, [])              = false
+     * StringUtils.containsAnyIgnoreCase("abcd", "ab", null) = true
+     * StringUtils.containsAnyIgnoreCase("abcd", "ab", "cd") = true
+     * StringUtils.containsAnyIgnoreCase("abc", "d", "abc")  = true
+     * StringUtils.containsAnyIgnoreCase("abc", "D", "ABC")  = true
+     * StringUtils.containsAnyIgnoreCase("ABC", "d", "abc")  = true
      * </pre>
      *
      * @param cs The CharSequence to check, may be null.
@@ -1153,7 +1240,7 @@ public class StringUtils {
      *        null as well.
      * @return {@code true} if any of the search CharSequences are found, {@code false} otherwise
      * @since 3.12.0
-     * @deprecated Use {@link Strings#containsAny(CharSequence, CharSequence...) Strings.CI.containsAny(CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#containsAny(CharSequence, CharSequence...) Strings.CI.containsAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean containsAnyIgnoreCase(final CharSequence cs, final CharSequence... searchCharSequences) {
@@ -1166,6 +1253,7 @@ public class StringUtils {
      *
      * <p>
      * A {@code null} CharSequence will return {@code false}.
+     * </p>
      *
      * <pre>
      * StringUtils.containsIgnoreCase(null, *)    = false
@@ -1178,11 +1266,11 @@ public class StringUtils {
      * StringUtils.containsIgnoreCase("abc", "Z") = false
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
      * @return true if the CharSequence contains the search CharSequence irrespective of case or false if not or {@code null} string input.
      * @since 3.0 Changed signature from containsIgnoreCase(String, String) to containsIgnoreCase(CharSequence, CharSequence).
-     * @deprecated Use {@link Strings#contains(CharSequence, CharSequence) Strings.CI.contains(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#contains(CharSequence, CharSequence) Strings.CI.contains(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean containsIgnoreCase(final CharSequence str, final CharSequence searchStr) {
@@ -1193,45 +1281,27 @@ public class StringUtils {
      * Tests that the CharSequence does not contain certain characters.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code true}. A {@code null} invalid character array will return {@code true}. An empty CharSequence (length()=0)
-     * always returns true.
+     * Returns {@code true} if either input is {@code null} or empty.
      * </p>
      *
      * <pre>
-     * StringUtils.containsNone(null, *)       = true
-     * StringUtils.containsNone(*, null)       = true
-     * StringUtils.containsNone("", *)         = true
-     * StringUtils.containsNone("ab", '')      = true
-     * StringUtils.containsNone("abab", 'xyz') = true
-     * StringUtils.containsNone("ab1", 'xyz')  = true
-     * StringUtils.containsNone("abz", 'xyz')  = false
+     * StringUtils.containsNone(null, 'x')             = true
+     * StringUtils.containsNone("ab", (char[]) null)   = true
+     * StringUtils.containsNone("", 'x')               = true
+     * StringUtils.containsNone("ab", new char[0])     = true
+     * StringUtils.containsNone("abab", 'x', 'y', 'z') = true
+     * StringUtils.containsNone("ab1", 'x', 'y', 'z')  = true
+     * StringUtils.containsNone("abz", 'x', 'y', 'z')  = false
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars an array of invalid chars, may be null.
-     * @return true if it contains none of the invalid chars, or is null.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars An array of invalid chars, may be null.
+     * @return {@code true} if either input is {@code null} or no invalid character is found, {@code false} otherwise.
      * @since 2.0
      * @since 3.0 Changed signature from containsNone(String, char[]) to containsNone(CharSequence, char...)
      */
     public static boolean containsNone(final CharSequence cs, final char... searchChars) {
-        if (cs == null || searchChars == null) {
-            return true;
-        }
-        final int csLen = cs.length();
-        final int csLast = csLen - 1;
-        final int searchLen = searchChars.length;
-        final int searchLast = searchLen - 1;
-        for (int i = 0; i < csLen; i++) {
-            final char ch = cs.charAt(i);
-            for (int j = 0; j < searchLen; j++) {
-                if (searchChars[j] == ch) {
-                    if (!Character.isHighSurrogate(ch) || j == searchLast || i < csLast && searchChars[j + 1] == cs.charAt(i + 1)) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+        return indexOfAny(cs, searchChars) == INDEX_NOT_FOUND;
     }
 
     /**
@@ -1252,40 +1322,36 @@ public class StringUtils {
      * StringUtils.containsNone("abz", "xyz")  = false
      * </pre>
      *
-     * @param cs           the CharSequence to check, may be null.
-     * @param invalidChars a String of invalid chars, may be null.
+     * @param cs           The CharSequence to check, may be null.
+     * @param invalidChars A String of invalid chars, may be null.
      * @return true if it contains none of the invalid chars, or is null.
      * @since 2.0
      * @since 3.0 Changed signature from containsNone(String, String) to containsNone(CharSequence, String)
      */
     public static boolean containsNone(final CharSequence cs, final String invalidChars) {
-        if (invalidChars == null) {
-            return true;
-        }
-        return containsNone(cs, invalidChars.toCharArray());
+        return indexOfAny(cs, invalidChars) == INDEX_NOT_FOUND;
     }
 
     /**
      * Tests if the CharSequence contains only certain characters.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code false}. A {@code null} valid character array will return {@code false}. An empty CharSequence (length()=0)
-     * always returns {@code true}.
+     * Returns {@code false} if either input is {@code null}. Otherwise, returns {@code true} if {@code cs} is empty.
      * </p>
      *
      * <pre>
-     * StringUtils.containsOnly(null, *)       = false
-     * StringUtils.containsOnly(*, null)       = false
-     * StringUtils.containsOnly("", *)         = true
-     * StringUtils.containsOnly("ab", '')      = false
-     * StringUtils.containsOnly("abab", 'abc') = true
-     * StringUtils.containsOnly("ab1", 'abc')  = false
-     * StringUtils.containsOnly("abz", 'abc')  = false
+     * StringUtils.containsOnly(null, 'a')             = false
+     * StringUtils.containsOnly("", (char[]) null)     = false
+     * StringUtils.containsOnly("", new char[0])       = true
+     * StringUtils.containsOnly("ab", new char[0])     = false
+     * StringUtils.containsOnly("abab", 'a', 'b', 'c') = true
+     * StringUtils.containsOnly("ab1", 'a', 'b', 'c')  = false
+     * StringUtils.containsOnly("abz", 'a', 'b', 'c')  = false
      * </pre>
      *
-     * @param cs    the String to check, may be null.
-     * @param valid an array of valid chars, may be null.
-     * @return true if it only contains valid chars and is non-null.
+     * @param cs    The CharSequence to check, may be null.
+     * @param valid An array of valid chars, may be null.
+     * @return {@code true} if both inputs are non-null and {@code cs} contains only valid characters, {@code false} otherwise.
      * @since 3.0 Changed signature from containsOnly(String, char[]) to containsOnly(CharSequence, char...)
      */
     public static boolean containsOnly(final CharSequence cs, final char... valid) {
@@ -1293,7 +1359,7 @@ public class StringUtils {
         if (valid == null || cs == null) {
             return false;
         }
-        if (cs.length() == 0) {
+        if (isEmpty(cs)) {
             return true;
         }
         if (valid.length == 0) {
@@ -1306,23 +1372,22 @@ public class StringUtils {
      * Tests if the CharSequence contains only certain characters.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code false}. A {@code null} valid character String will return {@code false}. An empty String (length()=0)
-     * always returns {@code true}.
+     * Returns {@code false} if either input is {@code null}. Otherwise, returns {@code true} if {@code cs} is empty.
      * </p>
      *
      * <pre>
-     * StringUtils.containsOnly(null, *)       = false
-     * StringUtils.containsOnly(*, null)       = false
-     * StringUtils.containsOnly("", *)         = true
-     * StringUtils.containsOnly("ab", "")      = false
-     * StringUtils.containsOnly("abab", "abc") = true
-     * StringUtils.containsOnly("ab1", "abc")  = false
-     * StringUtils.containsOnly("abz", "abc")  = false
+     * StringUtils.containsOnly(null, "a")         = false
+     * StringUtils.containsOnly("", (String) null) = false
+     * StringUtils.containsOnly("", "")            = true
+     * StringUtils.containsOnly("ab", "")          = false
+     * StringUtils.containsOnly("abab", "abc")     = true
+     * StringUtils.containsOnly("ab1", "abc")      = false
+     * StringUtils.containsOnly("abz", "abc")      = false
      * </pre>
      *
-     * @param cs         the CharSequence to check, may be null.
-     * @param validChars a String of valid chars, may be null.
-     * @return true if it only contains valid chars and is non-null.
+     * @param cs         The CharSequence to check, may be null.
+     * @param validChars A String of valid chars, may be null.
+     * @return {@code true} if both inputs are non-null and {@code cs} contains only valid characters, {@code false} otherwise.
      * @since 2.0
      * @since 3.0 Changed signature from containsOnly(String, String) to containsOnly(CharSequence, String)
      */
@@ -1330,7 +1395,10 @@ public class StringUtils {
         if (cs == null || validChars == null) {
             return false;
         }
-        return containsOnly(cs, validChars.toCharArray());
+        if (isEmpty(cs)) {
+            return true;
+        }
+        return !validChars.isEmpty() && indexOfAnyBut(cs, validChars) == INDEX_NOT_FOUND;
     }
 
     /**
@@ -1349,7 +1417,7 @@ public class StringUtils {
      * StringUtils.containsWhitespace("ab ")      = true
      * </pre>
      *
-     * @param seq the CharSequence to check (may be {@code null}).
+     * @param seq The CharSequence to check (may be {@code null}).
      * @return {@code true} if the CharSequence is not empty and contains at least 1 (breaking) whitespace character.
      * @since 3.0
      */
@@ -1441,17 +1509,17 @@ public class StringUtils {
      * </p>
      *
      * <pre>
-     * StringUtils.countMatches(null, *)     = 0
-     * StringUtils.countMatches("", *)       = 0
-     * StringUtils.countMatches("abba", 0)   = 0
-     * StringUtils.countMatches("abba", 'a') = 2
-     * StringUtils.countMatches("abba", 'b') = 2
-     * StringUtils.countMatches("abba", 'x') = 0
+     * StringUtils.countMatches(null, *)      = 0
+     * StringUtils.countMatches("", *)        = 0
+     * StringUtils.countMatches("abba", '\0') = 0
+     * StringUtils.countMatches("abba", 'a')  = 2
+     * StringUtils.countMatches("abba", 'b')  = 2
+     * StringUtils.countMatches("abba", 'x')  = 0
      * </pre>
      *
-     * @param str the CharSequence to check, may be null.
-     * @param ch  the char to count.
-     * @return the number of occurrences, 0 if the CharSequence is {@code null}.
+     * @param str The CharSequence to check, may be null.
+     * @param ch  The char to count.
+     * @return The number of occurrences, 0 if the CharSequence is {@code null}.
      * @since 3.4
      */
     public static int countMatches(final CharSequence str, final char ch) {
@@ -1486,9 +1554,9 @@ public class StringUtils {
      * StringUtils.countMatches("ababa", "aba") = 1
      * </pre>
      *
-     * @param str the CharSequence to check, may be null.
-     * @param sub the substring to count, may be null.
-     * @return the number of occurrences, 0 if either CharSequence is {@code null}.
+     * @param str The CharSequence to check, may be null.
+     * @param sub The substring to count, may be null.
+     * @return The number of occurrences, 0 if either CharSequence is {@code null}.
      * @since 3.0 Changed signature from countMatches(String, String) to countMatches(CharSequence, CharSequence)
      */
     public static int countMatches(final CharSequence str, final CharSequence sub) {
@@ -1505,7 +1573,7 @@ public class StringUtils {
     }
 
     /**
-     * Returns either the passed in CharSequence, or if the CharSequence is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or
+     * Returns either the passed in CharSequence, or if the CharSequence is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or
      * {@code null}), the value of {@code defaultStr}.
      *
      * <p>
@@ -1521,10 +1589,10 @@ public class StringUtils {
      * </pre>
      *
      * @param <T>        the specific kind of CharSequence.
-     * @param str        the CharSequence to check, may be null.
-     * @param defaultStr the default CharSequence to return if {@code str} is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code""}) or
+     * @param str        The CharSequence to check, may be null.
+     * @param defaultStr The default CharSequence to return if {@code str} is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or
      *                   {@code null}); may be null.
-     * @return the passed in CharSequence, or the default.
+     * @return The passed in CharSequence, or the default.
      * @see StringUtils#defaultString(String, String)
      * @see #isBlank(CharSequence)
      */
@@ -1544,9 +1612,9 @@ public class StringUtils {
      * </pre>
      *
      * @param <T>        the specific kind of CharSequence.
-     * @param str        the CharSequence to check, may be null.
-     * @param defaultStr the default CharSequence to return if the input is empty ("") or {@code null}, may be null.
-     * @return the passed in CharSequence, or the default.
+     * @param str        The CharSequence to check, may be null.
+     * @param defaultStr The default CharSequence to return if the input is empty ("") or {@code null}, may be null.
+     * @return The passed in CharSequence, or the default.
      * @see StringUtils#defaultString(String, String)
      */
     public static <T extends CharSequence> T defaultIfEmpty(final T str, final T defaultStr) {
@@ -1562,8 +1630,8 @@ public class StringUtils {
      * StringUtils.defaultString("bat") = "bat"
      * </pre>
      *
-     * @param str the String to check, may be null.
-     * @return the passed in String, or the empty String if it was {@code null}.
+     * @param str The String to check, may be null.
+     * @return The passed in String, or the empty String if it was {@code null}.
      * @see Objects#toString(Object, String)
      * @see String#valueOf(Object)
      */
@@ -1589,12 +1657,12 @@ public class StringUtils {
      * Objects.toString("bat", "NULL") = "bat"
      * </pre>
      *
-     * @param str         the String to check, may be null.
-     * @param nullDefault the default String to return if the input is {@code null}, may be null.
-     * @return the passed in String, or the default if it was {@code null}.
+     * @param str         The String to check, may be null.
+     * @param nullDefault The default String to return if the input is {@code null}, may be null.
+     * @return The passed in String, or the default if it was {@code null}.
      * @see Objects#toString(Object, String)
      * @see String#valueOf(Object)
-     * @deprecated Use {@link Objects#toString(Object, String)}
+     * @deprecated Use {@link Objects#toString(Object, String)}.
      */
     @Deprecated
     public static String defaultString(final String str, final String nullDefault) {
@@ -1611,33 +1679,38 @@ public class StringUtils {
      * StringUtils.deleteWhitespace("   ab  c  ") = "abc"
      * </pre>
      *
-     * @param str the String to delete whitespace from, may be null.
-     * @return the String without whitespaces, {@code null} if null String input.
+     * @param str The String to delete whitespace from, may be null.
+     * @return The String without whitespaces, {@code null} if null String input.
      */
     public static String deleteWhitespace(final String str) {
-        if (isEmpty(str)) {
+        final int length = length(str);
+        int firstWhitespace = 0;
+        while (firstWhitespace < length && !Character.isWhitespace(str.charAt(firstWhitespace))) {
+            firstWhitespace++;
+        }
+        if (firstWhitespace == length) {
             return str;
         }
-        final int sz = str.length();
-        final char[] chs = new char[sz];
-        int count = 0;
-        for (int i = 0; i < sz; i++) {
+        final char[] chars = new char[length - 1];
+        if (firstWhitespace > 0) {
+            str.getChars(0, firstWhitespace, chars, 0);
+        }
+        int count = firstWhitespace;
+        for (int i = firstWhitespace + 1; i < length; i++) {
             if (!Character.isWhitespace(str.charAt(i))) {
-                chs[count++] = str.charAt(i);
+                chars[count++] = str.charAt(i);
             }
         }
-        if (count == sz) {
-            return str;
-        }
-        if (count == 0) {
-            return EMPTY;
-        }
-        return new String(chs, 0, count);
+        return count == 0 ? EMPTY : new String(chars, 0, count);
     }
 
     /**
-     * Compares two Strings, and returns the portion where they differ. More precisely, return the remainder of the second String, starting from where it's
-     * different from the first. This means that the difference between "abc" and "ab" is the empty String and not "c".
+     * Returns the remainder of the second String starting at the first Unicode code point where the two Strings differ.
+     *
+     * <p>
+     * The comparison keeps surrogate pairs intact. An unpaired surrogate matches only the same unpaired surrogate.
+     * If all code points in the second String match the start of the first, as in {@code difference("abc", "ab")}, the result is the empty String.
+     * </p>
      *
      * <p>
      * For example, {@code difference("i am a machine", "i am a robot") -> "robot"}.
@@ -1653,13 +1726,14 @@ public class StringUtils {
      * StringUtils.difference("ab", "abxyz")    = "xyz"
      * StringUtils.difference("abcde", "abxyz") = "xyz"
      * StringUtils.difference("abcde", "xyz")   = "xyz"
+     * StringUtils.difference("a😀", "a😁")     = "😁"
      * </pre>
      *
-     * @param str1 the first String, may be null.
-     * @param str2 the second String, may be null.
-     * @return the portion of str2 where it differs from str1; returns the empty String if they are equal.
-     * @see #indexOfDifference(CharSequence,CharSequence)
+     * @param str1 The first String, may be null.
+     * @param str2 The second String, may be null.
+     * @return The differing suffix of {@code str2}, the empty String if the Strings are equal, or the other String if either input is {@code null}.
      * @since 2.0
+     * @see #indexOfDifference(CharSequence, CharSequence)
      */
     public static String difference(final String str1, final String str2) {
         if (str1 == null) {
@@ -1692,13 +1766,13 @@ public class StringUtils {
      * StringUtils.endsWith("ABCDEF", "")    = true
      * </pre>
      *
-     * @param str    the CharSequence to check, may be null.
-     * @param suffix the suffix to find, may be null.
+     * @param str    The CharSequence to check, may be null.
+     * @param suffix The suffix to find, may be null.
      * @return {@code true} if the CharSequence ends with the suffix, case-sensitive, or both {@code null}.
      * @see String#endsWith(String)
      * @since 2.4
      * @since 3.0 Changed signature from endsWith(String, String) to endsWith(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#endsWith(CharSequence, CharSequence) Strings.CS.endsWith(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#endsWith(CharSequence, CharSequence) Strings.CS.endsWith(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean endsWith(final CharSequence str, final CharSequence suffix) {
@@ -1709,9 +1783,11 @@ public class StringUtils {
      * Tests if a CharSequence ends with any of the provided case-sensitive suffixes.
      *
      * <pre>
-     * StringUtils.endsWithAny(null, null)                  = false
+     * StringUtils.endsWithAny(null)                        = false
+     * StringUtils.endsWithAny(null, (String[]) null)       = false
      * StringUtils.endsWithAny(null, new String[] {"abc"})  = false
-     * StringUtils.endsWithAny("abcxyz", null)              = false
+     * StringUtils.endsWithAny("", "")                      = false
+     * StringUtils.endsWithAny("abcxyz", (String[]) null)   = false
      * StringUtils.endsWithAny("abcxyz", new String[] {""}) = true
      * StringUtils.endsWithAny("abcxyz", new String[] {"xyz"}) = true
      * StringUtils.endsWithAny("abcxyz", new String[] {null, "xyz", "abc"}) = true
@@ -1719,13 +1795,13 @@ public class StringUtils {
      * StringUtils.endsWithAny("abcXYZ", "def", "xyz")      = false
      * </pre>
      *
-     * @param sequence      the CharSequence to check, may be null.
-     * @param searchStrings the case-sensitive CharSequences to find, may be empty or contain {@code null}.
-     * @return {@code true} if the input {@code sequence} is {@code null} AND no {@code searchStrings} are provided, or the input {@code sequence} ends in any
-     *         of the provided case-sensitive {@code searchStrings}.
-     * @see StringUtils#endsWith(CharSequence, CharSequence)
+     * @param sequence      The CharSequence to check, may be null.
+     * @param searchStrings The case-sensitive suffixes to find, may be {@code null}, empty, or contain {@code null}.
+     * @return {@code true} if the nonempty input ends with any provided suffix. Returns {@code false} if the input or search array is {@code null} or empty,
+     *         or if no suffix matches.
      * @since 3.0
-     * @deprecated Use {@link Strings#endsWithAny(CharSequence, CharSequence...) Strings.CS.endsWithAny(CharSequence, CharSequence...)}
+     * @see StringUtils#endsWith(CharSequence, CharSequence)
+     * @deprecated Use {@link Strings#endsWithAny(CharSequence, CharSequence...) Strings.CS.endsWithAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean endsWithAny(final CharSequence sequence, final CharSequence... searchStrings) {
@@ -1748,13 +1824,13 @@ public class StringUtils {
      * StringUtils.endsWithIgnoreCase("ABCDEF", "cde") = false
      * </pre>
      *
-     * @param str    the CharSequence to check, may be null
-     * @param suffix the suffix to find, may be null
+     * @param str    The CharSequence to check, may be null
+     * @param suffix The suffix to find, may be null
      * @return {@code true} if the CharSequence ends with the suffix, case-insensitive, or both {@code null}
      * @see String#endsWith(String)
      * @since 2.4
      * @since 3.0 Changed signature from endsWithIgnoreCase(String, String) to endsWithIgnoreCase(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#endsWith(CharSequence, CharSequence) Strings.CI.endsWith(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#endsWith(CharSequence, CharSequence) Strings.CI.endsWith(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean endsWithIgnoreCase(final CharSequence str, final CharSequence suffix) {
@@ -1776,13 +1852,13 @@ public class StringUtils {
      * StringUtils.equals("abc", "ABC") = false
      * </pre>
      *
-     * @param cs1 the first CharSequence, may be {@code null}.
-     * @param cs2 the second CharSequence, may be {@code null}.
+     * @param cs1 The first CharSequence, may be {@code null}.
+     * @param cs2 The second CharSequence, may be {@code null}.
      * @return {@code true} if the CharSequences are equal (case-sensitive), or both {@code null}.
      * @since 3.0 Changed signature from equals(String, String) to equals(CharSequence, CharSequence)
      * @see Object#equals(Object)
      * @see #equalsIgnoreCase(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#equals(CharSequence, CharSequence) Strings.CS.equals(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#equals(CharSequence, CharSequence) Strings.CS.equals(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean equals(final CharSequence cs1, final CharSequence cs2) {
@@ -1803,11 +1879,11 @@ public class StringUtils {
      * </pre>
      *
      * @param string        to compare, may be {@code null}.
-     * @param searchStrings a vararg of strings, may be {@code null}.
+     * @param searchStrings A vararg of strings, may be {@code null}.
      * @return {@code true} if the string is equal (case-sensitive) to any other element of {@code searchStrings}; {@code false} if {@code searchStrings} is
      *         null or contains no matches.
      * @since 3.5
-     * @deprecated Use {@link Strings#equalsAny(CharSequence, CharSequence...) Strings.CS.equalsAny(CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#equalsAny(CharSequence, CharSequence...) Strings.CS.equalsAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean equalsAny(final CharSequence string, final CharSequence... searchStrings) {
@@ -1828,11 +1904,11 @@ public class StringUtils {
      * </pre>
      *
      * @param string to compare, may be {@code null}.
-     * @param searchStrings a vararg of strings, may be {@code null}.
+     * @param searchStrings A vararg of strings, may be {@code null}.
      * @return {@code true} if the string is equal (case-insensitive) to any other element of {@code searchStrings};
      * {@code false} if {@code searchStrings} is null or contains no matches.
      * @since 3.5
-     * @deprecated Use {@link Strings#equalsAny(CharSequence, CharSequence...) Strings.CI-.equalsAny(CharSequence, CharSequence...)}
+     * @deprecated Use {@link Strings#equalsAny(CharSequence, CharSequence...) Strings.CI.equalsAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean equalsAnyIgnoreCase(final CharSequence string, final CharSequence... searchStrings) {
@@ -1854,12 +1930,12 @@ public class StringUtils {
      * StringUtils.equalsIgnoreCase("abc", "ABC") = true
      * </pre>
      *
-     * @param cs1 the first CharSequence, may be {@code null}.
-     * @param cs2 the second CharSequence, may be {@code null}.
+     * @param cs1 The first CharSequence, may be {@code null}.
+     * @param cs2 The second CharSequence, may be {@code null}.
      * @return {@code true} if the CharSequences are equal (case-insensitive), or both {@code null}.
      * @since 3.0 Changed signature from equalsIgnoreCase(String, String) to equalsIgnoreCase(CharSequence, CharSequence)
      * @see #equals(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#equals(CharSequence, CharSequence) Strings.CI.equals(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#equals(CharSequence, CharSequence) Strings.CI.equals(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean equalsIgnoreCase(final CharSequence cs1, final CharSequence cs2) {
@@ -1888,8 +1964,8 @@ public class StringUtils {
      * </pre>
      *
      * @param <T>    the specific kind of CharSequence.
-     * @param values the values to test, may be {@code null} or empty.
-     * @return the first value from {@code values} which is not blank, or {@code null} if there are no non-blank values.
+     * @param values The values to test, may be {@code null} or empty.
+     * @return The first value from {@code values} which is not blank, or {@code null} if there are no non-blank values.
      * @since 3.8
      */
     @SafeVarargs
@@ -1923,8 +1999,8 @@ public class StringUtils {
      * </pre>
      *
      * @param <T>    the specific kind of CharSequence.
-     * @param values the values to test, may be {@code null} or empty.
-     * @return the first value from {@code values} which is not empty, or {@code null} if there are no non-empty values.
+     * @param values The values to test, may be {@code null} or empty.
+     * @return The first value from {@code values} which is not empty, or {@code null} if there are no non-empty values.
      * @since 3.8
      */
     @SafeVarargs
@@ -1940,7 +2016,7 @@ public class StringUtils {
     }
 
     /**
-     * Calls {@link String#getBytes(Charset)} in a null-safe manner.
+     * Gets the bytes of the string using {@link String#getBytes(Charset)}, handling {@code null} safely.
      *
      * @param string input string.
      * @param charset The {@link Charset} to encode the {@link String}. If null, then use the default Charset.
@@ -1953,7 +2029,7 @@ public class StringUtils {
     }
 
     /**
-     * Calls {@link String#getBytes(String)} in a null-safe manner.
+     * Gets the bytes of the string using {@link String#getBytes(String)}, handling {@code null} safely.
      *
      * @param string input string.
      * @param charset The {@link Charset} name to encode the {@link String}. If null, then use the default Charset.
@@ -1967,7 +2043,11 @@ public class StringUtils {
     }
 
     /**
-     * Compares all Strings in an array and returns the initial sequence of characters that is common to all of them.
+     * Gets the initial sequence of Unicode code points common to all Strings in the array.
+     *
+     * <p>
+     * The common prefix never splits a surrogate pair in any input. An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
      *
      * <p>
      * For example, {@code getCommonPrefix("i am a machine", "i am a robot") -&gt; "i am a "}
@@ -1990,11 +2070,12 @@ public class StringUtils {
      * StringUtils.getCommonPrefix(new String[] {"abcde", "abxyz"})  = "ab"
      * StringUtils.getCommonPrefix(new String[] {"abcde", "xyz"})    = ""
      * StringUtils.getCommonPrefix(new String[] {"xyz", "abcde"})    = ""
+     * StringUtils.getCommonPrefix(new String[] {"a😀", "a😁"})      = "a"
      * StringUtils.getCommonPrefix(new String[] {"i am a machine", "i am a robot"}) = "i am a "
      * </pre>
      *
      * @param strs array of String objects, entries may be null.
-     * @return the initial sequence of characters that are common to all Strings in the array; empty String if the array is null, the elements are all null or
+     * @return The initial sequence of characters that are common to all Strings in the array; empty String if the array is null, the elements are all null or
      *         if there is no common prefix.
      * @since 2.4
      */
@@ -2019,10 +2100,10 @@ public class StringUtils {
     }
 
     /**
-     * Checks if a String {@code str} contains Unicode digits, if yes then concatenate all the digits in {@code str} and return it as a String.
+     * Gets the Unicode digits in {@code str}, concatenated in their original order.
      *
      * <p>
-     * An empty ("") String will be returned if no digits found in {@code str}.
+     * Digits are identified by {@link Character#isDigit(int)}, including those represented by surrogate pairs.
      * </p>
      *
      * <pre>
@@ -2032,26 +2113,30 @@ public class StringUtils {
      * StringUtils.getDigits("1000$")              = "1000"
      * StringUtils.getDigits("1123~45")            = "112345"
      * StringUtils.getDigits("(541) 754-3010")     = "5417543010"
-     * StringUtils.getDigits("\u0967\u0968\u0969") = "\u0967\u0968\u0969"
+     * StringUtils.getDigits("१२३")                = "१२३"
+     * StringUtils.getDigits("1a𝟏")                = "1𝟏"
      * </pre>
      *
-     * @param str the String to extract digits from, may be null.
-     * @return String with only digits, or an empty ("") String if no digits found, or {@code null} String if {@code str} is null.
+     * @param str The String to extract digits from, may be null.
+     * @return The extracted digits, the empty String if no digits are found, or {@code null} if {@code str} is {@code null}.
      * @since 3.6
      */
     public static String getDigits(final String str) {
         if (isEmpty(str)) {
             return str;
         }
-        final int sz = str.length();
-        final StringBuilder strDigits = new StringBuilder(sz);
-        for (int i = 0; i < sz; i++) {
-            final char tempChar = str.charAt(i);
-            if (Character.isDigit(tempChar)) {
-                strDigits.append(tempChar);
+        final int len = str.length();
+        final char[] buffer = new char[len];
+        int count = 0;
+
+        for (int i = 0; i < len;) {
+            final int codePoint = str.codePointAt(i);
+            if (Character.isDigit(codePoint)) {
+                count += Character.toChars(codePoint, buffer, count);
             }
+            i += Character.charCount(codePoint);
         }
-        return strDigits.toString();
+        return new String(buffer, 0, count);
     }
 
     /**
@@ -2063,7 +2148,7 @@ public class StringUtils {
      * </p>
      *
      * <pre>
-     * StringUtils.getFuzzyDistance(null, null, null)                                    = IllegalArgumentException
+     * StringUtils.getFuzzyDistance(null, null, null)                                    = Throws {@link IllegalArgumentException}
      * StringUtils.getFuzzyDistance("", "", Locale.ENGLISH)                              = 0
      * StringUtils.getFuzzyDistance("Workshop", "b", Locale.ENGLISH)                     = 0
      * StringUtils.getFuzzyDistance("Room", "o", Locale.ENGLISH)                         = 1
@@ -2073,15 +2158,16 @@ public class StringUtils {
      * StringUtils.getFuzzyDistance("Apache Software Foundation", "asf", Locale.ENGLISH) = 3
      * </pre>
      *
-     * @param term   a full term that should be matched against, must not be null.
-     * @param query  the query that will be matched against a term, must not be null.
+     * @param term   A full term that should be matched against, must not be null.
+     * @param query  The query that will be matched against a term, must not be null.
      * @param locale This string matching logic is case-insensitive. A locale is necessary to normalize both Strings to lower case.
      * @return result score.
-     * @throws IllegalArgumentException if either String input {@code null} or Locale input {@code null}.
+     * @throws IllegalArgumentException Thrown if either String input {@code null} or Locale input {@code null}.
+     * @throws ArithmeticException Thrown if the score exceeds {@link Integer#MAX_VALUE}.
      * @since 3.4
      * @deprecated As of 3.6, use Apache Commons Text
      *             <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/similarity/FuzzyScore.html">
-     *             FuzzyScore</a> instead
+     *             FuzzyScore</a> instead.
      */
     @Deprecated
     public static int getFuzzyDistance(final CharSequence term, final CharSequence query, final Locale locale) {
@@ -2098,7 +2184,7 @@ public class StringUtils {
         final String termLowerCase = term.toString().toLowerCase(locale);
         final String queryLowerCase = query.toString().toLowerCase(locale);
         // the resulting score
-        int score = 0;
+        long score = 0;
         // the position in the term which will be scanned next for potential
         // query character matches
         int termIndex = 0;
@@ -2124,11 +2210,11 @@ public class StringUtils {
                 }
             }
         }
-        return score;
+        return Math.toIntExact(score);
     }
 
     /**
-     * Returns either the passed in CharSequence, or if the CharSequence is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or
+     * Gets either the passed in CharSequence, or if the CharSequence is {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or
      * {@code null}), the value supplied by {@code defaultStrSupplier}.
      *
      * <p>
@@ -2136,7 +2222,7 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * Caller responsible for thread-safety and exception handling of default value supplier
+     * The caller is responsible for thread safety and exception handling for the default value supplier.
      * </p>
      *
      * <pre>
@@ -2150,10 +2236,10 @@ public class StringUtils {
      * }</pre>
      *
      * @param <T>             the specific kind of CharSequence.
-     * @param str             the CharSequence to check, may be null.
-     * @param defaultSupplier the supplier of default CharSequence to return if the input is {@link #isBlank(CharSequence) blank} (whitespaces, empty
-     *                        ({@code ""}) or {@code null}); may be null.
-     * @return the passed in CharSequence, or the default
+     * @param str             The CharSequence to check, may be null.
+     * @param defaultSupplier The supplier of default CharSequence to return if the input is {@link #isBlank(CharSequence) blank} (whitespaces, empty
+     *                        ({@code ""}), or {@code null}); may be null.
+     * @return The passed in CharSequence, or the default
      * @see StringUtils#defaultString(String, String)
      * @see #isBlank(CharSequence)
      * @since 3.10
@@ -2163,10 +2249,10 @@ public class StringUtils {
     }
 
     /**
-     * Returns either the passed in CharSequence, or if the CharSequence is empty or {@code null}, the value supplied by {@code defaultStrSupplier}.
+     * Gets either the passed in CharSequence, or if the CharSequence is empty or {@code null}, the value supplied by {@code defaultStrSupplier}.
      *
      * <p>
-     * Caller responsible for thread-safety and exception handling of default value supplier
+     * The caller is responsible for thread safety and exception handling for the default value supplier.
      * </p>
      *
      * <pre>
@@ -2181,9 +2267,9 @@ public class StringUtils {
      * </pre>
      *
      * @param <T>             the specific kind of CharSequence.
-     * @param str             the CharSequence to check, may be null.
-     * @param defaultSupplier the supplier of default CharSequence to return if the input is empty ("") or {@code null}, may be null.
-     * @return the passed in CharSequence, or the default.
+     * @param str             The CharSequence to check, may be null.
+     * @param defaultSupplier The supplier of default CharSequence to return if the input is empty ("") or {@code null}, may be null.
+     * @return The passed in CharSequence, or the default.
      * @see StringUtils#defaultString(String, String)
      * @since 3.10
      */
@@ -2192,20 +2278,20 @@ public class StringUtils {
     }
 
     /**
-     * Gets the Jaro Winkler Distance which indicates the similarity score between two Strings.
+     * Gets the Jaro-Winkler similarity score between two character sequences.
      *
      * <p>
-     * The Jaro measure is the weighted sum of percentage of matched characters from each file and transposed characters. Winkler increased this measure for
-     * matching initial characters.
+     * Higher scores indicate greater similarity. Identical non-empty sequences score {@code 1.0}. If either sequence is empty, the score is {@code 0.0},
+     * even when both are empty.
      * </p>
      *
      * <p>
-     * This implementation is based on the Jaro Winkler similarity algorithm from
-     * <a href="https://en.wikipedia.org/wiki/Jaro%E2%80%93Winkler_distance">https://en.wikipedia.org/wiki/Jaro%E2%80%93Winkler_distance</a>.
+     * The <a href="https://en.wikipedia.org/wiki/Jaro%E2%80%93Winkler_distance">Jaro-Winkler algorithm</a> computes the Jaro score from matching characters
+     * and transpositions. If this score is at least {@code 0.7}, this method adjusts it using the full length of the common prefix.
      * </p>
      *
      * <pre>
-     * StringUtils.getJaroWinklerDistance(null, null)          = IllegalArgumentException
+     * StringUtils.getJaroWinklerDistance(null, null)          = Throws {@link IllegalArgumentException}
      * StringUtils.getJaroWinklerDistance("", "")              = 0.0
      * StringUtils.getJaroWinklerDistance("", "a")             = 0.0
      * StringUtils.getJaroWinklerDistance("aaapppp", "")       = 0.0
@@ -2221,14 +2307,15 @@ public class StringUtils {
      * StringUtils.getJaroWinklerDistance("PENNSYLVANIA", "PENNCISYLVNIA") = 0.88
      * </pre>
      *
-     * @param first  the first String, must not be null.
-     * @param second the second String, must not be null.
-     * @return result distance.
-     * @throws IllegalArgumentException if either String input {@code null}.
+     * @param first  The first character sequence, must not be {@code null}.
+     * @param second The second character sequence, must not be {@code null}.
+     * @return The similarity score from {@code 0.0} to {@code 1.0} inclusive, rounded to two decimal places.
+     * @throws IllegalArgumentException Thrown if either input is {@code null}.
      * @since 3.3
      * @deprecated As of 3.6, use Apache Commons Text
-     *             <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/similarity/JaroWinklerDistance.html">
-     *             JaroWinklerDistance</a> instead
+     *             <a href="https://commons.apache.org/proper/commons-text/apidocs/org/apache/commons/text/similarity/JaroWinklerSimilarity.html">
+     *             JaroWinklerSimilarity</a>. It returns {@code 1.0} for two empty strings, leaves scores unrounded, and uses at most four characters of the
+     *             common prefix. Since Commons Text 1.10.0, {@code JaroWinklerDistance} returns one minus the similarity score.
      */
     @Deprecated
     public static double getJaroWinklerDistance(final CharSequence first, final CharSequence second) {
@@ -2249,7 +2336,7 @@ public class StringUtils {
     }
 
     /**
-     * Gets the Levenshtein distance between two Strings.
+     * Gets the Levenshtein distance between two character sequences.
      *
      * <p>
      * This is the number of changes needed to change one String into another, where each change is a single character modification (deletion, insertion or
@@ -2257,14 +2344,15 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * The implementation uses a single-dimensional array of length s.length() + 1. See
+     * Passing the same object for both inputs returns zero without allocating a cost array.
+     * The implementation uses a single-dimensional array whose length is one greater than that of the shorter input. See
      * <a href="https://blog.softwx.net/2014/12/optimizing-levenshtein-algorithm-in-c.html">
      * https://blog.softwx.net/2014/12/optimizing-levenshtein-algorithm-in-c.html</a> for details.
      * </p>
      *
      * <pre>
-     * StringUtils.getLevenshteinDistance(null, *)             = IllegalArgumentException
-     * StringUtils.getLevenshteinDistance(*, null)             = IllegalArgumentException
+     * StringUtils.getLevenshteinDistance(null, *)             = Throws {@link IllegalArgumentException}
+     * StringUtils.getLevenshteinDistance(*, null)             = Throws {@link IllegalArgumentException}
      * StringUtils.getLevenshteinDistance("", "")              = 0
      * StringUtils.getLevenshteinDistance("", "a")             = 1
      * StringUtils.getLevenshteinDistance("aaapppp", "")       = 7
@@ -2276,19 +2364,22 @@ public class StringUtils {
      * StringUtils.getLevenshteinDistance("hello", "hallo")    = 1
      * </pre>
      *
-     * @param s the first String, must not be null.
-     * @param t the second String, must not be null.
-     * @return result distance.
-     * @throws IllegalArgumentException if either String input {@code null}.
+     * @param s The first character sequence, must not be {@code null}.
+     * @param t The second character sequence, must not be {@code null}.
+     * @return The Levenshtein distance.
+     * @throws IllegalArgumentException Thrown if either input is {@code null} or if both inputs are distinct objects of length {@link Integer#MAX_VALUE}.
      * @since 3.0 Changed signature from getLevenshteinDistance(String, String) to getLevenshteinDistance(CharSequence, CharSequence)
      * @deprecated As of 3.6, use Apache Commons Text
      *             <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/similarity/LevenshteinDistance.html">
-     *             LevenshteinDistance</a> instead
+     *             LevenshteinDistance</a> instead.
      */
     @Deprecated
     public static int getLevenshteinDistance(CharSequence s, CharSequence t) {
         if (s == null || t == null) {
             throw new IllegalArgumentException("Strings must not be null");
+        }
+        if (s == t) {
+            return 0;
         }
 
         int n = s.length();
@@ -2310,7 +2401,7 @@ public class StringUtils {
             m = t.length();
         }
 
-        final int[] p = new int[n + 1];
+        final int[] p = newLevenshteinRow(n);
         // indexes into strings s and t
         int i; // iterates through s
         int j; // iterates through t
@@ -2324,16 +2415,16 @@ public class StringUtils {
             p[i] = i;
         }
 
-        for (j = 1; j <= m; j++) {
+        for (j = 0; j < m; j++) {
             upperleft = p[0];
-            jOfT = t.charAt(j - 1);
-            p[0] = j;
+            jOfT = t.charAt(j);
+            p[0] = j + 1;
 
             for (i = 1; i <= n; i++) {
                 upper = p[i];
                 cost = s.charAt(i - 1) == jOfT ? 0 : 1;
-                // minimum of cell to the left+1, to the top+1, diagonally left and up +cost
-                p[i] = Math.min(Math.min(p[i - 1] + 1, p[i] + 1), upperleft + cost);
+                // Take the minimum before adding one: the left cell can be Integer.MAX_VALUE on the final row.
+                p[i] = Math.min(Math.min(p[i - 1], p[i]) + 1, upperleft + cost);
                 upperleft = upper;
             }
         }
@@ -2342,7 +2433,7 @@ public class StringUtils {
     }
 
     /**
-     * Gets the Levenshtein distance between two Strings if it's less than or equal to a given threshold.
+     * Gets the Levenshtein distance between two character sequences if the distance is less than or equal to a given threshold.
      *
      * <p>
      * This is the number of changes needed to change one String into another, where each change is a single character modification (deletion, insertion or
@@ -2350,32 +2441,38 @@ public class StringUtils {
      * </p>
      *
      * <p>
+     * Passing the same object for both inputs with a non-negative threshold returns zero without allocating cost arrays.
+     * The implementation uses two arrays, each one element longer than the shorter input.
+     * </p>
+     *
+     * <p>
      * This implementation follows from Algorithms on Strings, Trees and Sequences by Dan Gusfield and Chas Emerick's implementation of the Levenshtein distance
-     * algorithm from <a href="https://web.archive.org/web/20120212021906/http%3A//www.merriampark.com/ld.htm">http://www.merriampark.com/ld.htm</a>
+     * algorithm.
      * </p>
      *
      * <pre>
-     * StringUtils.getLevenshteinDistance(null, *, *)             = IllegalArgumentException
-     * StringUtils.getLevenshteinDistance(*, null, *)             = IllegalArgumentException
-     * StringUtils.getLevenshteinDistance(*, *, -1)               = IllegalArgumentException
+     * StringUtils.getLevenshteinDistance(null, *, *)             = Throws {@link IllegalArgumentException}
+     * StringUtils.getLevenshteinDistance(*, null, *)             = Throws {@link IllegalArgumentException}
+     * StringUtils.getLevenshteinDistance(*, *, -1)               = Throws {@link IllegalArgumentException}
      * StringUtils.getLevenshteinDistance("", "", 0)              = 0
      * StringUtils.getLevenshteinDistance("aaapppp", "", 8)       = 7
      * StringUtils.getLevenshteinDistance("aaapppp", "", 7)       = 7
-     * StringUtils.getLevenshteinDistance("aaapppp", "", 6))      = -1
+     * StringUtils.getLevenshteinDistance("aaapppp", "", 6)       = -1
      * StringUtils.getLevenshteinDistance("elephant", "hippo", 7) = 7
      * StringUtils.getLevenshteinDistance("elephant", "hippo", 6) = -1
      * StringUtils.getLevenshteinDistance("hippo", "elephant", 7) = 7
      * StringUtils.getLevenshteinDistance("hippo", "elephant", 6) = -1
      * </pre>
      *
-     * @param s         the first String, must not be null.
-     * @param t         the second String, must not be null.
-     * @param threshold the target threshold, must not be negative.
-     * @return result distance, or {@code -1} if the distance would be greater than the threshold.
-     * @throws IllegalArgumentException if either String input {@code null} or negative threshold.
+     * @param s         The first character sequence, must not be {@code null}.
+     * @param t         The second character sequence, must not be {@code null}.
+     * @param threshold The target threshold, must not be negative.
+     * @return The Levenshtein distance, or {@code -1} if the distance exceeds the threshold.
+     * @throws IllegalArgumentException Thrown if either input is {@code null}, if the threshold is negative, or if both inputs are distinct objects of length
+     *         {@link Integer#MAX_VALUE}.
      * @deprecated As of 3.6, use Apache Commons Text
      *             <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/similarity/LevenshteinDistance.html">
-     *             LevenshteinDistance</a> instead
+     *             LevenshteinDistance</a> instead.
      */
     @Deprecated
     public static int getLevenshteinDistance(CharSequence s, CharSequence t, final int threshold) {
@@ -2384,6 +2481,9 @@ public class StringUtils {
         }
         if (threshold < 0) {
             throw new IllegalArgumentException("Threshold must not be negative");
+        }
+        if (s == t) {
+            return 0;
         }
 
         /*
@@ -2396,7 +2496,7 @@ public class StringUtils {
         d is the distance.
 
         One subtlety comes from needing to ignore entries on the border of our stripe
-        eg.
+        for example,
         p[] = |#|#|#|*
         d[] =  *|#|#|#|
         We must ignore the entry to the left of the leftmost member
@@ -2454,8 +2554,8 @@ public class StringUtils {
             m = t.length();
         }
 
-        int[] p = new int[n + 1]; // 'previous' cost array, horizontally
-        int[] d = new int[n + 1]; // cost array, horizontally
+        int[] p = newLevenshteinRow(n); // 'previous' cost array, horizontally
+        int[] d = new int[p.length]; // cost array, horizontally
         int[] tmp; // placeholder to assist in swapping p and d
 
         // fill in starting table values
@@ -2469,13 +2569,14 @@ public class StringUtils {
         Arrays.fill(d, Integer.MAX_VALUE);
 
         // iterates through t
-        for (int j = 1; j <= m; j++) {
-            final char jOfT = t.charAt(j - 1); // jth character of t
-            d[0] = j;
+        for (int j = 0; j < m; j++) {
+            final char jOfT = t.charAt(j); // jth character of t
+            final int row = j + 1;
+            d[0] = row;
 
             // compute stripe indices, constrain to array size
-            final int min = Math.max(1, j - threshold);
-            final int max = j > Integer.MAX_VALUE - threshold ? n : Math.min(n, j + threshold);
+            final int min = Math.max(1, row - threshold);
+            final int max = row > Integer.MAX_VALUE - threshold ? n : Math.min(n, row + threshold);
 
             // the stripe may lead off of the table if s and t are of different sizes
             if (min > max) {
@@ -2530,12 +2631,12 @@ public class StringUtils {
      * StringUtils.indexOf("aabaabaa", "")   = 0
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null.
-     * @param searchSeq the CharSequence to find, may be null.
-     * @return the first index of the search CharSequence, -1 if no match or {@code null} string input.
+     * @param seq       The CharSequence to check, may be null.
+     * @param searchSeq The CharSequence to find, may be null.
+     * @return The first index of the search CharSequence, -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from indexOf(String, String) to indexOf(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence) Strings.CS.indexOf(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence) Strings.CS.indexOf(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static int indexOf(final CharSequence seq, final CharSequence searchSeq) {
@@ -2543,11 +2644,11 @@ public class StringUtils {
     }
 
     /**
-     * Finds the first index within a CharSequence, handling {@code null}. This method uses {@link String#indexOf(String, int)} if possible.
+     * Finds the first occurrence of {@code searchSeq} in {@code seq} from the specified start position.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position is treated as zero. An empty ("") search CharSequence always matches. A
-     * start position greater than the string length only matches an empty search CharSequence.
+     * A negative start position is treated as zero. As in {@link String#indexOf(String, int)}, an empty search sequence matches at the start position,
+     * capped at {@code seq.length()}. A non-empty search sequence cannot match at or past the end of {@code seq}.
      * </p>
      *
      * <pre>
@@ -2562,16 +2663,18 @@ public class StringUtils {
      * StringUtils.indexOf("aabaabaa", "b", 9)  = -1
      * StringUtils.indexOf("aabaabaa", "b", -1) = 2
      * StringUtils.indexOf("aabaabaa", "", 2)   = 2
+     * StringUtils.indexOf("abc", "", -1)       = 0
+     * StringUtils.indexOf("abc", "", 3)        = 3
      * StringUtils.indexOf("abc", "", 9)        = 3
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null.
-     * @param searchSeq the CharSequence to find, may be null.
-     * @param startPos  the start position, negative treated as zero.
-     * @return the first index of the search CharSequence (always &ge; startPos), -1 if no match or {@code null} string input.
+     * @param seq       The CharSequence to check, may be null.
+     * @param searchSeq The CharSequence to find, may be null.
+     * @param startPos  The start position, negative treated as zero.
+     * @return The first matching index, or {@code -1} if there is no match or either input is {@code null}.
      * @since 2.0
      * @since 3.0 Changed signature from indexOf(String, String, int) to indexOf(CharSequence, CharSequence, int)
-     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence, int) Strings.CS.indexOf(CharSequence, CharSequence, int)}
+     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence, int) Strings.CS.indexOf(CharSequence, CharSequence, int)}.
      */
     @Deprecated
     public static int indexOf(final CharSequence seq, final CharSequence searchSeq, final int startPos) {
@@ -2611,9 +2714,9 @@ public class StringUtils {
      * StringUtils.indexOf("aaaaaaaa", 'Z') = -1
      * </pre>
      *
-     * @param seq        the CharSequence to check, may be null.
-     * @param searchChar the character to find.
-     * @return the first index of the search character, -1 if no match or {@code null} string input.
+     * @param seq        The CharSequence to check, may be null.
+     * @param searchChar The character to find.
+     * @return The first index of the search character, -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from indexOf(String, int) to indexOf(CharSequence, int)
      * @since 3.6 Updated {@link CharSequenceUtils} call to behave more like {@link String}
@@ -2656,6 +2759,7 @@ public class StringUtils {
      * </p>
      * <p>
      * All indices are specified in {@code char} values (Unicode code units).
+     * </p>
      *
      * <pre>
      * StringUtils.indexOf(null, *, *)          = -1
@@ -2666,10 +2770,10 @@ public class StringUtils {
      * StringUtils.indexOf("aabaabaa", 'b', -1) = 2
      * </pre>
      *
-     * @param seq        the CharSequence to check, may be null.
-     * @param searchChar the character to find.
-     * @param startPos   the start position, negative treated as zero.
-     * @return the first index of the search character (always &ge; startPos), -1 if no match or {@code null} string input.
+     * @param seq        The CharSequence to check, may be null.
+     * @param searchChar The character to find.
+     * @param startPos   The start position, negative treated as zero.
+     * @return The first index of the search character (always &ge; startPos), -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from indexOf(String, int, int) to indexOf(CharSequence, int, int)
      * @since 3.6 Updated {@link CharSequenceUtils} call to behave more like {@link String}
@@ -2682,7 +2786,7 @@ public class StringUtils {
     }
 
     /**
-     * Search a CharSequence to find the first index of any character in the given set of characters.
+     * Searches a CharSequence to find the first index of any character in the given set of characters.
      *
      * <p>
      * A {@code null} String will return {@code -1}. A {@code null} or zero length search array will return {@code -1}.
@@ -2693,14 +2797,14 @@ public class StringUtils {
      * StringUtils.indexOfAny("", *)                    = -1
      * StringUtils.indexOfAny(*, null)                  = -1
      * StringUtils.indexOfAny(*, [])                    = -1
-     * StringUtils.indexOfAny("zzabyycdxx", ['z', 'a']) = 0
-     * StringUtils.indexOfAny("zzabyycdxx", ['b', 'y']) = 3
-     * StringUtils.indexOfAny("aba", ['z'])             = -1
+     * StringUtils.indexOfAny("zzabyycdxx", 'z', 'a')   = 0
+     * StringUtils.indexOfAny("zzabyycdxx", 'b', 'y')   = 3
+     * StringUtils.indexOfAny("aba", 'z')               = -1
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the index of any of the chars, -1 if no match or null input.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return The index of any of the chars, -1 if no match or null input.
      * @since 2.0
      * @since 3.0 Changed signature from indexOfAny(String, char[]) to indexOfAny(CharSequence, char...)
      */
@@ -2709,96 +2813,106 @@ public class StringUtils {
     }
 
     /**
-     * Find the first index of any of a set of potential substrings.
+     * Finds the earliest index of any substring in a set of potential substrings.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A {@code null} or zero length search array will return {@code -1}. A {@code null} search array entry
-     * will be ignored, but a search array containing "" will return {@code 0} if {@code str} is not null. This method uses {@link String#indexOf(String)} if
-     * possible.
+     * Returns {@code -1} if {@code str} is {@code null} or the search array is {@code null} or empty. Ignores {@code null} entries.
+     * The search stops at the first match at index zero. An empty substring always matches there.
      * </p>
      *
      * <pre>
-     * StringUtils.indexOfAny(null, *)                      = -1
-     * StringUtils.indexOfAny(*, null)                      = -1
-     * StringUtils.indexOfAny(*, [])                        = -1
-     * StringUtils.indexOfAny("zzabyycdxx", ["ab", "cd"])   = 2
-     * StringUtils.indexOfAny("zzabyycdxx", ["cd", "ab"])   = 2
-     * StringUtils.indexOfAny("zzabyycdxx", ["mn", "op"])   = -1
-     * StringUtils.indexOfAny("zzabyycdxx", ["zab", "aby"]) = 1
-     * StringUtils.indexOfAny("zzabyycdxx", [""])           = 0
-     * StringUtils.indexOfAny("", [""])                     = 0
-     * StringUtils.indexOfAny("", ["a"])                    = -1
+     * StringUtils.indexOfAny(null, *)                    = -1
+     * StringUtils.indexOfAny(*, null)                    = -1
+     * StringUtils.indexOfAny(*, [])                      = -1
+     * StringUtils.indexOfAny("zzabyycdxx", "ab", "cd")   = 2
+     * StringUtils.indexOfAny("zzabyycdxx", "cd", "ab")   = 2
+     * StringUtils.indexOfAny("zzabyycdxx", "mn", "op")   = -1
+     * StringUtils.indexOfAny("zzabyycdxx", "zab", "aby") = 1
+     * StringUtils.indexOfAny("zzabyycdxx", new CharSequence[] { "" }) = 0
+     * StringUtils.indexOfAny("", new CharSequence[] { "" })           = 0
+     * StringUtils.indexOfAny("", new CharSequence[] { "a" })          = -1
      * </pre>
      *
-     * @param str        the CharSequence to check, may be null.
-     * @param searchStrs the CharSequences to search for, may be null.
-     * @return the first index of any of the searchStrs in str, -1 if no match.
+     * <p>
+     * Use an explicit array when searching for a single substring. Passing a single {@link String} as the second argument instead selects
+     * {@link #indexOfAny(CharSequence, String)}, which searches for individual characters.
+     * </p>
+     *
+     * @param str        The CharSequence to check, may be null.
+     * @param searchStrs The CharSequences to search for, may be null.
+     * @return The first index of any of the searchStrs in str, -1 if no match.
      * @since 3.0 Changed signature from indexOfAny(String, String[]) to indexOfAny(CharSequence, CharSequence...)
      */
     public static int indexOfAny(final CharSequence str, final CharSequence... searchStrs) {
         if (str == null || searchStrs == null) {
             return INDEX_NOT_FOUND;
         }
-        // String's can't have a MAX_VALUEth index.
-        int ret = Integer.MAX_VALUE;
-        int tmp;
+        int earliest = Integer.MAX_VALUE;
         for (final CharSequence search : searchStrs) {
             if (search == null) {
                 continue;
             }
-            tmp = CharSequenceUtils.indexOf(str, search, 0);
-            if (tmp == INDEX_NOT_FOUND) {
-                continue;
+            final int index = CharSequenceUtils.indexOf(str, search, 0);
+            if (index == 0) {
+                return 0;
             }
-            if (tmp < ret) {
-                ret = tmp;
+            if (index != INDEX_NOT_FOUND) {
+                earliest = Math.min(earliest, index);
             }
         }
-        return ret == Integer.MAX_VALUE ? INDEX_NOT_FOUND : ret;
+        return earliest == Integer.MAX_VALUE ? INDEX_NOT_FOUND : earliest;
     }
 
     /**
-     * Search a CharSequence to find the first index of any character in the given set of characters.
+     * Searches a CharSequence to find the first index of any character in the given set of characters.
      *
      * <p>
      * A {@code null} String will return {@code -1}. A {@code null} or zero length search array will return {@code -1}.
      * </p>
+     *
      * <p>
-     * The following is the same as {@code indexOfAny(cs, 0, searchChars)}.
+     * A surrogate pair in {@code searchChars} matches only at its high surrogate. If {@code csStart} points to the low surrogate of a pair in {@code cs},
+     * that pair cannot match. An unpaired high or low surrogate in {@code searchChars} matches the same {@code char} in {@code cs}, even within a pair.
      * </p>
+     *
      * <pre>
      * StringUtils.indexOfAny(null, 0, *)                  = -1
      * StringUtils.indexOfAny("", 0, *)                    = -1
      * StringUtils.indexOfAny(*, 0, null)                  = -1
      * StringUtils.indexOfAny(*, 0, [])                    = -1
-     * StringUtils.indexOfAny("zzabyycdxx", 0, ['z', 'a']) = 0
-     * StringUtils.indexOfAny("zzabyycdxx", 0, ['b', 'y']) = 3
-     * StringUtils.indexOfAny("aba", 0, ['z'])             = -1
+     * StringUtils.indexOfAny("zzabyycdxx", 0, 'z', 'a')   = 0
+     * StringUtils.indexOfAny("zzabyycdxx", 0, 'b', 'y')   = 3
+     * StringUtils.indexOfAny("aba", 0, 'z')               = -1
+     * StringUtils.indexOfAny("😀😀", 1, "😀".toCharArray()) = 2
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param csStart Start searching the input {@code cs} at this index.
-     * @param searchChars the chars to search for, may be null.
-     * @return the index of any of the chars, -1 if no match or null input.
-     * @since 2.0
-     * @since 3.0 Changed signature from indexOfAny(String, char[]) to indexOfAny(CharSequence, char...)
+     * @param cs          The CharSequence to check, may be null.
+     * @param csStart     The start index, inclusive. Negative values are treated as zero.
+     * @param searchChars The chars to search for, may be null.
+     * @return The index of any of the chars, -1 if no match or null input.
+     * @since 3.19.0
      */
     public static int indexOfAny(final CharSequence cs, final int csStart, final char... searchChars) {
-        if (isEmpty(cs) || ArrayUtils.isEmpty(searchChars)) {
+        if (cs == null || ArrayUtils.isEmpty(searchChars)) {
             return INDEX_NOT_FOUND;
         }
         final int csLen = cs.length();
         final int csLast = csLen - 1;
         final int searchLen = searchChars.length;
         final int searchLast = searchLen - 1;
-        for (int i = csStart; i < csLen; i++) {
+        for (int i = Math.max(csStart, 0); i < csLen; i++) {
             final char ch = cs.charAt(i);
             for (int j = 0; j < searchLen; j++) {
                 if (searchChars[j] == ch) {
-                    // ch is a supplementary character
-                    if (i >= csLast || j >= searchLast || !Character.isHighSurrogate(ch) || searchChars[j + 1] == cs.charAt(i + 1)) {
-                        return i;
+                    if (Character.isHighSurrogate(ch) && j < searchLast && Character.isLowSurrogate(searchChars[j + 1])
+                            && (i == csLast || searchChars[j + 1] != cs.charAt(i + 1))) {
+                        continue;
                     }
+                    // A pair in the search set is matched at its high surrogate, never at its low surrogate.
+                    if (Character.isLowSurrogate(ch) && j > 0 && Character.isHighSurrogate(searchChars[j - 1])) {
+                        continue;
+                    }
+                    return i;
                 }
             }
         }
@@ -2806,7 +2920,7 @@ public class StringUtils {
     }
 
     /**
-     * Search a CharSequence to find the first index of any character in the given set of characters.
+     * Searches a CharSequence to find the first index of any character in the given set of characters.
      *
      * <p>
      * A {@code null} String will return {@code -1}. A {@code null} search string will return {@code -1}.
@@ -2822,9 +2936,9 @@ public class StringUtils {
      * StringUtils.indexOfAny("aba", "z")         = -1
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the index of any of the chars, -1 if no match or null input.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return The index of any of the chars, -1 if no match or null input.
      * @since 2.0
      * @since 3.0 Changed signature from indexOfAny(String, String) to indexOfAny(CharSequence, String)
      */
@@ -2836,26 +2950,27 @@ public class StringUtils {
     }
 
     /**
-     * Searches a CharSequence to find the first index of any character not in the given set of characters, i.e., find index i of first char in cs such that
-     * (cs.codePointAt(i) ∉ { x ∈ codepoints(searchChars) })
+     * Finds the index of the first Unicode code point in {@code cs} that is absent from {@code searchChars}.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A {@code null} or zero length search array will return {@code -1}.
+     * Surrogate pairs are compared as single code points. An unpaired surrogate matches only the same unpaired surrogate.
      * </p>
      *
      * <pre>
-     * StringUtils.indexOfAnyBut(null, *)                              = -1
-     * StringUtils.indexOfAnyBut("", *)                                = -1
-     * StringUtils.indexOfAnyBut(*, null)                              = -1
-     * StringUtils.indexOfAnyBut(*, [])                                = -1
-     * StringUtils.indexOfAnyBut("zzabyycdxx", new char[] {'z', 'a'} ) = 3
-     * StringUtils.indexOfAnyBut("aba", new char[] {'z'} )             = 0
-     * StringUtils.indexOfAnyBut("aba", new char[] {'a', 'b'} )        = -1
+     * StringUtils.indexOfAnyBut(null, 'a')                 = -1
+     * StringUtils.indexOfAnyBut("", 'a')                   = -1
+     * StringUtils.indexOfAnyBut("ab", (char[]) null)       = -1
+     * StringUtils.indexOfAnyBut("ab", new char[0])         = -1
+     * StringUtils.indexOfAnyBut("zzabyycdxx", 'z', 'a')    = 3
+     * StringUtils.indexOfAnyBut("aba", 'z')                = 0
+     * StringUtils.indexOfAnyBut("aba", 'a', 'b')           = -1
+     * StringUtils.indexOfAnyBut("😀x", "😀".toCharArray()) = 2
      * </pre>
      *
-     * @param cs          the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the index of any of the chars, -1 if no match or null input.
+     * @param cs          The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return The UTF-16 index of the first code point in {@code cs} absent from {@code searchChars}, or {@code -1} if there is no such code point or
+     *         either input is {@code null} or empty.
      * @since 2.0
      * @since 3.0 Changed signature from indexOfAnyBut(String, char[]) to indexOfAnyBut(CharSequence, char...)
      */
@@ -2867,26 +2982,26 @@ public class StringUtils {
     }
 
     /**
-     * Search a CharSequence to find the first index of any character not in the given set of characters, i.e., find index i of first char in seq such that
-     * (seq.codePointAt(i) ∉ { x ∈ codepoints(searchChars) })
+     * Finds the index of the first Unicode code point in {@code seq} that is absent from {@code searchChars}.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A {@code null} or empty search string will return {@code -1}.
+     * Surrogate pairs are compared as single code points. An unpaired surrogate matches only the same unpaired surrogate.
      * </p>
      *
      * <pre>
-     * StringUtils.indexOfAnyBut(null, *)            = -1
-     * StringUtils.indexOfAnyBut("", *)              = -1
-     * StringUtils.indexOfAnyBut(*, null)            = -1
-     * StringUtils.indexOfAnyBut(*, "")              = -1
-     * StringUtils.indexOfAnyBut("zzabyycdxx", "za") = 3
-     * StringUtils.indexOfAnyBut("zzabyycdxx", "")   = -1
-     * StringUtils.indexOfAnyBut("aba", "ab")        = -1
+     * StringUtils.indexOfAnyBut(null, "a")                 = -1
+     * StringUtils.indexOfAnyBut("", "a")                   = -1
+     * StringUtils.indexOfAnyBut("ab", (CharSequence) null) = -1
+     * StringUtils.indexOfAnyBut("ab", "")                  = -1
+     * StringUtils.indexOfAnyBut("zzabyycdxx", "za")        = 3
+     * StringUtils.indexOfAnyBut("aba", "ab")               = -1
+     * StringUtils.indexOfAnyBut("😀x", "😀")               = 2
      * </pre>
      *
-     * @param seq         the CharSequence to check, may be null.
-     * @param searchChars the chars to search for, may be null.
-     * @return the index of any of the chars, -1 if no match or null input.
+     * @param seq         The CharSequence to check, may be null.
+     * @param searchChars The chars to search for, may be null.
+     * @return The UTF-16 index of the first code point in {@code seq} absent from {@code searchChars}, or {@code -1} if there is no such code point or
+     *         either input is {@code null} or empty.
      * @since 2.0
      * @since 3.0 Changed signature from indexOfAnyBut(String, String) to indexOfAnyBut(CharSequence, CharSequence)
      */
@@ -2908,7 +3023,30 @@ public class StringUtils {
     }
 
     /**
-     * Compares all CharSequences in an array and returns the index at which the CharSequences begin to differ.
+     * Finds the first occurrence of a code point, matching an unpaired surrogate only against the same unpaired surrogate.
+     *
+     * @param str       The String to search.
+     * @param codePoint The code point to find.
+     * @return The index in {@code char} units, or {@code -1} if the code point is absent.
+     */
+    private static int indexOfCodePoint(final String str, final int codePoint) {
+        int index = str.indexOf(codePoint);
+        if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+            // String.indexOf(int) can also find a surrogate inside a pair.
+            while (index >= 0 && (splitsSurrogatePair(str, index) || splitsSurrogatePair(str, index + 1))) {
+                index = str.indexOf(codePoint, index + 1);
+            }
+        }
+        return index;
+    }
+
+    /**
+     * Compares all CharSequences in an array and returns the index of the first differing Unicode code point.
+     *
+     * <p>
+     * The index is measured in UTF-16 {@code char} units and never falls inside a surrogate pair in any input.
+     * An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
      *
      * <p>
      * For example, {@code indexOfDifference(new String[] {"i am a machine", "i am a robot"}) -> 7}
@@ -2931,11 +3069,13 @@ public class StringUtils {
      * StringUtils.indexOfDifference(new String[] {"abcde", "abxyz"})  = 2
      * StringUtils.indexOfDifference(new String[] {"abcde", "xyz"})    = 0
      * StringUtils.indexOfDifference(new String[] {"xyz", "abcde"})    = 0
+     * StringUtils.indexOfDifference(new String[] {"a😀", "a😁"})      = 1
+     * StringUtils.indexOfDifference(new String[] {"😀x", "😀y"})      = 2
      * StringUtils.indexOfDifference(new String[] {"i am a machine", "i am a robot"}) = 7
      * </pre>
      *
      * @param css array of CharSequences, entries may be null.
-     * @return the index where the strings begin to differ; -1 if they are all equal.
+     * @return The index where the strings begin to differ; -1 if they are all equal.
      * @since 2.4
      * @since 3.0 Changed signature from indexOfDifference(String...) to indexOfDifference(CharSequence...)
      */
@@ -2969,8 +3109,8 @@ public class StringUtils {
         if (shortestStrLen == 0) {
             return 0;
         }
-        // find the position with the first difference across all strings
-        int firstDiff = -1;
+        // Find the position with the first difference across all strings.
+        int firstDiff = INDEX_NOT_FOUND;
         for (int stringPos = 0; stringPos < shortestStrLen; stringPos++) {
             final char comparisonChar = css[0].charAt(stringPos);
             for (int arrayPos = 1; arrayPos < arrayLen; arrayPos++) {
@@ -2979,21 +3119,31 @@ public class StringUtils {
                     break;
                 }
             }
-            if (firstDiff != -1) {
+            if (firstDiff != INDEX_NOT_FOUND) {
                 break;
             }
         }
-        if (firstDiff == -1 && shortestStrLen != longestStrLen) {
-            // we compared all of the characters up to the length of the
-            // shortest string and didn't find a match, but the string lengths
-            // vary, so return the length of the shortest string.
-            return shortestStrLen;
+        if (firstDiff == INDEX_NOT_FOUND && shortestStrLen != longestStrLen) {
+            firstDiff = shortestStrLen;
+        }
+        // Only a shared high surrogate can start a pair, but any input can supply the low surrogate.
+        if (firstDiff > 0 && Character.isHighSurrogate(css[0].charAt(firstDiff - 1))) {
+            for (final CharSequence cs : css) {
+                if (splitsSurrogatePair(cs, firstDiff)) {
+                    return firstDiff - 1;
+                }
+            }
         }
         return firstDiff;
     }
 
     /**
-     * Compares two CharSequences, and returns the index at which the CharSequences begin to differ.
+     * Compares two CharSequences and returns the index of the first differing Unicode code point.
+     *
+     * <p>
+     * The index is measured in UTF-16 {@code char} units and never falls inside a surrogate pair in either input.
+     * An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
      *
      * <p>
      * For example, {@code indexOfDifference("i am a machine", "i am a robot") -> 7}
@@ -3008,11 +3158,13 @@ public class StringUtils {
      * StringUtils.indexOfDifference("ab", "abxyz")    = 2
      * StringUtils.indexOfDifference("abcde", "abxyz") = 2
      * StringUtils.indexOfDifference("abcde", "xyz")   = 0
+     * StringUtils.indexOfDifference("a😀", "a😁")     = 1
+     * StringUtils.indexOfDifference("😀x", "😀y")     = 2
      * </pre>
      *
-     * @param cs1 the first CharSequence, may be null.
-     * @param cs2 the second CharSequence, may be null.
-     * @return the index where cs1 and cs2 begin to differ; -1 if they are equal.
+     * @param cs1 The first CharSequence, may be null.
+     * @param cs2 The second CharSequence, may be null.
+     * @return The index where cs1 and cs2 begin to differ; -1 if they are equal.
      * @since 2.0
      * @since 3.0 Changed signature from indexOfDifference(String, String) to indexOfDifference(CharSequence, CharSequence)
      */
@@ -3023,42 +3175,43 @@ public class StringUtils {
         if (cs1 == null || cs2 == null) {
             return 0;
         }
-        int i;
-        for (i = 0; i < cs1.length() && i < cs2.length(); ++i) {
-            if (cs1.charAt(i) != cs2.charAt(i)) {
-                break;
-            }
+        final int length1 = cs1.length();
+        final int length2 = cs2.length();
+        final int minLength = Math.min(length1, length2);
+        int i = 0;
+        while (i < minLength && cs1.charAt(i) == cs2.charAt(i)) {
+            i++;
         }
-        if (i < cs2.length() || i < cs1.length()) {
-            return i;
+        if (i == length1 && i == length2) {
+            return INDEX_NOT_FOUND;
         }
-        return INDEX_NOT_FOUND;
+        return splitsSurrogatePair(cs1, i) || splitsSurrogatePair(cs2, i) ? i - 1 : i;
     }
 
     /**
-     * Case in-sensitive find of the first index within a CharSequence.
+     * Finds the first occurrence of {@code searchStr} in {@code str}, ignoring case.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position is treated as zero. An empty ("") search CharSequence always matches. A
-     * start position greater than the string length only matches an empty search CharSequence.
+     * An empty search sequence matches at index zero in any non-null input.
      * </p>
      *
      * <pre>
      * StringUtils.indexOfIgnoreCase(null, *)          = -1
      * StringUtils.indexOfIgnoreCase(*, null)          = -1
      * StringUtils.indexOfIgnoreCase("", "")           = 0
+     * StringUtils.indexOfIgnoreCase("abc", "")        = 0
      * StringUtils.indexOfIgnoreCase(" ", " ")         = 0
      * StringUtils.indexOfIgnoreCase("aabaabaa", "a")  = 0
      * StringUtils.indexOfIgnoreCase("aabaabaa", "b")  = 2
      * StringUtils.indexOfIgnoreCase("aabaabaa", "ab") = 1
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @return the first index of the search CharSequence, -1 if no match or {@code null} string input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @return The first matching index, or {@code -1} if there is no match or either input is {@code null}.
      * @since 2.5
      * @since 3.0 Changed signature from indexOfIgnoreCase(String, String) to indexOfIgnoreCase(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence) Strings.CI.indexOf(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence) Strings.CI.indexOf(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static int indexOfIgnoreCase(final CharSequence str, final CharSequence searchStr) {
@@ -3066,11 +3219,11 @@ public class StringUtils {
     }
 
     /**
-     * Case in-sensitive find of the first index within a CharSequence from the specified position.
+     * Finds the first occurrence of {@code searchStr} in {@code str} from the specified start position, ignoring case.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position is treated as zero. An empty ("") search CharSequence always matches. A
-     * start position greater than the string length only matches an empty search CharSequence.
+     * A negative start position is treated as zero. An empty search sequence matches at the start position, including at the end of {@code str}.
+     * A start position past the end returns {@code -1}, even for an empty search sequence.
      * </p>
      *
      * <pre>
@@ -3084,16 +3237,18 @@ public class StringUtils {
      * StringUtils.indexOfIgnoreCase("aabaabaa", "B", 9)  = -1
      * StringUtils.indexOfIgnoreCase("aabaabaa", "B", -1) = 2
      * StringUtils.indexOfIgnoreCase("aabaabaa", "", 2)   = 2
+     * StringUtils.indexOfIgnoreCase("abc", "", -1)       = 0
+     * StringUtils.indexOfIgnoreCase("abc", "", 3)        = 3
      * StringUtils.indexOfIgnoreCase("abc", "", 9)        = -1
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @param startPos  the start position, negative treated as zero.
-     * @return the first index of the search CharSequence (always &ge; startPos), -1 if no match or {@code null} string input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @param startPos  The start position, negative treated as zero.
+     * @return The first matching index, or {@code -1} if there is no match or either input is {@code null}.
      * @since 2.5
      * @since 3.0 Changed signature from indexOfIgnoreCase(String, String, int) to indexOfIgnoreCase(CharSequence, CharSequence, int)
-     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence, int) Strings.CI.indexOf(CharSequence, CharSequence, int)}
+     * @deprecated Use {@link Strings#indexOf(CharSequence, CharSequence, int) Strings.CI.indexOf(CharSequence, CharSequence, int)}.
      */
     @Deprecated
     public static int indexOfIgnoreCase(final CharSequence str, final CharSequence searchStr, final int startPos) {
@@ -3119,7 +3274,7 @@ public class StringUtils {
      * StringUtils.isAllBlank(new String[] {})  = true
      * </pre>
      *
-     * @param css the CharSequences to check, may be null or empty.
+     * @param css The CharSequences to check, may be null or empty.
      * @return {@code true} if all of the CharSequences are empty or null or whitespace only.
      * @since 3.6
      */
@@ -3129,7 +3284,7 @@ public class StringUtils {
         }
         for (final CharSequence cs : css) {
             if (isNotBlank(cs)) {
-               return false;
+                return false;
             }
         }
         return true;
@@ -3150,7 +3305,7 @@ public class StringUtils {
      * StringUtils.isAllEmpty("foo", "bar")     = false
      * </pre>
      *
-     * @param css the CharSequences to check, may be null or empty.
+     * @param css The CharSequences to check, may be null or empty.
      * @return {@code true} if all of the CharSequences are empty or null.
      * @since 3.6
      */
@@ -3184,7 +3339,7 @@ public class StringUtils {
      * StringUtils.isAllLowerCase("ab/c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains lowercase characters, and is non-null.
      * @since 2.5
      * @since 3.0 Changed signature from isAllLowerCase(String) to isAllLowerCase(CharSequence)
@@ -3194,10 +3349,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            if (!Character.isLowerCase(cs.charAt(i))) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (!Character.isLowerCase(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3205,8 +3362,10 @@ public class StringUtils {
     /**
      * Tests if the CharSequence contains only uppercase characters.
      *
-     * <p>{@code null} will return {@code false}.
-     * An empty String (length()=0) will return {@code false}.</p>
+     * <p>
+     * {@code null} will return {@code false}.
+     * An empty String (length()=0) will return {@code false}.
+     * </p>
      *
      * <pre>
      * StringUtils.isAllUpperCase(null)   = false
@@ -3219,7 +3378,7 @@ public class StringUtils {
      * StringUtils.isAllUpperCase("A/C")  = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains uppercase characters, and is non-null.
      * @since 2.5
      * @since 3.0 Changed signature from isAllUpperCase(String) to isAllUpperCase(CharSequence)
@@ -3229,10 +3388,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            if (!Character.isUpperCase(cs.charAt(i))) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (!Character.isUpperCase(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3253,7 +3414,7 @@ public class StringUtils {
      * StringUtils.isAlpha("ab-c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains letters, and is non-null.
      * @since 3.0 Changed signature from isAlpha(String) to isAlpha(CharSequence)
      * @since 3.0 Changed "" to return false and not true
@@ -3263,10 +3424,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            if (!Character.isLetter(cs.charAt(i))) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (!Character.isLetter(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3288,7 +3451,7 @@ public class StringUtils {
      * StringUtils.isAlphanumeric("ab-c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains letters or digits, and is non-null.
      * @since 3.0 Changed signature from isAlphanumeric(String) to isAlphanumeric(CharSequence)
      * @since 3.0 Changed "" to return false and not true
@@ -3298,10 +3461,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            if (!Character.isLetterOrDigit(cs.charAt(i))) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (!Character.isLetterOrDigit(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3323,7 +3488,7 @@ public class StringUtils {
      * StringUtils.isAlphanumericSpace("ab-c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains letters, digits or space, and is non-null.
      * @since 3.0 Changed signature from isAlphanumericSpace(String) to isAlphanumericSpace(CharSequence)
      */
@@ -3332,11 +3497,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            final char nowChar = cs.charAt(i);
-            if (nowChar != ' ' && !Character.isLetterOrDigit(nowChar)) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (codePoint != ' ' && !Character.isLetterOrDigit(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3358,7 +3524,7 @@ public class StringUtils {
      * StringUtils.isAlphaSpace("ab-c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains letters and space, and is non-null.
      * @since 3.0 Changed signature from isAlphaSpace(String) to isAlphaSpace(CharSequence)
      */
@@ -3367,17 +3533,18 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            final char nowChar = cs.charAt(i);
-            if (nowChar != ' ' && !Character.isLetter(nowChar)) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (codePoint != ' ' && !Character.isLetter(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
 
     /**
-     * Tests if any of the CharSequences are {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or {@code null}).
+     * Tests if any of the CharSequences are {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or {@code null}).
      *
      * <p>
      * Whitespace is defined by {@link Character#isWhitespace(char)}.
@@ -3397,8 +3564,8 @@ public class StringUtils {
      * StringUtils.isAnyBlank("foo", "bar")     = false
      * </pre>
      *
-     * @param css the CharSequences to check, may be null or empty.
-     * @return {@code true} if any of the CharSequences are {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or {@code null}).
+     * @param css The CharSequences to check, may be null or empty.
+     * @return {@code true} if any of the CharSequences are {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or {@code null}).
      * @see #isBlank(CharSequence)
      * @since 3.2
      */
@@ -3430,7 +3597,7 @@ public class StringUtils {
      * StringUtils.isAnyEmpty(new String[]{""}) = true
      * </pre>
      *
-     * @param css  the CharSequences to check, may be null or empty.
+     * @param css  The CharSequences to check, may be null or empty.
      * @return {@code true} if any of the CharSequences are empty or null.
      * @since 3.2
      */
@@ -3460,14 +3627,14 @@ public class StringUtils {
      * StringUtils.isAsciiPrintable("Ceki")   = true
      * StringUtils.isAsciiPrintable("ab2c")   = true
      * StringUtils.isAsciiPrintable("!ab-c~") = true
-     * StringUtils.isAsciiPrintable("\u0020") = true
-     * StringUtils.isAsciiPrintable("\u0021") = true
-     * StringUtils.isAsciiPrintable("\u007e") = true
-     * StringUtils.isAsciiPrintable("\u007f") = false
+     * StringUtils.isAsciiPrintable("&#92;u0020") = true
+     * StringUtils.isAsciiPrintable("&#92;u0021") = true
+     * StringUtils.isAsciiPrintable("&#92;u007e") = true
+     * StringUtils.isAsciiPrintable("&#92;u007f") = false
      * StringUtils.isAsciiPrintable("Ceki G\u00fclc\u00fc") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if every character is in the range 32 through 126.
      * @since 2.1
      * @since 3.0 Changed signature from isAsciiPrintable(String) to isAsciiPrintable(CharSequence)
@@ -3496,16 +3663,13 @@ public class StringUtils {
      * StringUtils.isBlank("  bob  ") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if the CharSequence is null, empty or whitespace only.
      * @since 2.0
      * @since 3.0 Changed signature from isBlank(String) to isBlank(CharSequence)
      */
     public static boolean isBlank(final CharSequence cs) {
         final int strLen = length(cs);
-        if (strLen == 0) {
-            return true;
-        }
         for (int i = 0; i < strLen; i++) {
             if (!Character.isWhitespace(cs.charAt(i))) {
                 return false;
@@ -3529,7 +3693,7 @@ public class StringUtils {
      * NOTE: This method changed in Lang version 2.0. It no longer trims the CharSequence. That functionality is available in isBlank().
      * </p>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if the CharSequence is empty or null.
      * @since 3.0 Changed signature from isEmpty(String) to isEmpty(CharSequence)
      */
@@ -3557,7 +3721,7 @@ public class StringUtils {
      * StringUtils.isMixedCase("aC\t")  = true
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if the CharSequence contains both uppercase and lowercase characters.
      * @since 3.5
      */
@@ -3568,16 +3732,17 @@ public class StringUtils {
         boolean containsUppercase = false;
         boolean containsLowercase = false;
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            final char nowChar = cs.charAt(i);
-            if (Character.isUpperCase(nowChar)) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (Character.isUpperCase(codePoint)) {
                 containsUppercase = true;
-            } else if (Character.isLowerCase(nowChar)) {
+            } else if (Character.isLowerCase(codePoint)) {
                 containsLowercase = true;
             }
             if (containsUppercase && containsLowercase) {
                 return true;
             }
+            i += Character.charCount(codePoint);
         }
         return false;
     }
@@ -3603,12 +3768,12 @@ public class StringUtils {
      * StringUtils.isNoneBlank("foo", "bar")     = true
      * </pre>
      *
-     * @param css the CharSequences to check, may be null or empty.
+     * @param css The CharSequences to check, may be null or empty.
      * @return {@code true} if none of the CharSequences are empty or null or whitespace only.
      * @since 3.2
      */
     public static boolean isNoneBlank(final CharSequence... css) {
-      return !isAnyBlank(css);
+        return !isAnyBlank(css);
     }
 
     /**
@@ -3627,16 +3792,16 @@ public class StringUtils {
      * StringUtils.isNoneEmpty("foo", "bar")     = true
      * </pre>
      *
-     * @param css  the CharSequences to check, may be null or empty.
+     * @param css  The CharSequences to check, may be null or empty.
      * @return {@code true} if none of the CharSequences are empty or null.
      * @since 3.2
      */
     public static boolean isNoneEmpty(final CharSequence... css) {
-      return !isAnyEmpty(css);
+        return !isAnyEmpty(css);
     }
 
     /**
-     * Tests if a CharSequence is not {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or {@code null}).
+     * Tests if a CharSequence is not {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or {@code null}).
      *
      * <p>
      * Whitespace is defined by {@link Character#isWhitespace(char)}.
@@ -3650,8 +3815,8 @@ public class StringUtils {
      * StringUtils.isNotBlank("  bob  ") = true
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
-     * @return {@code true} if the CharSequence is not {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}) or {@code null}).
+     * @param cs The CharSequence to check, may be null.
+     * @return {@code true} if the CharSequence is not {@link #isBlank(CharSequence) blank} (whitespaces, empty ({@code ""}), or {@code null}).
      * @see #isBlank(CharSequence)
      * @since 2.0
      * @since 3.0 Changed signature from isNotBlank(String) to isNotBlank(CharSequence)
@@ -3671,7 +3836,7 @@ public class StringUtils {
      * StringUtils.isNotEmpty("  bob  ") = true
      * </pre>
      *
-     * @param cs  the CharSequence to check, may be null.
+     * @param cs  The CharSequence to check, may be null.
      * @return {@code true} if the CharSequence is not empty and not null.
      * @since 3.0 Changed signature from isNotEmpty(String) to isNotEmpty(CharSequence)
      */
@@ -3688,7 +3853,7 @@ public class StringUtils {
      *
      * <p>
      * Note that the method does not allow for a leading sign, either positive or negative. Also, if a String passes the numeric test, it may still generate a
-     * NumberFormatException when parsed by Integer.parseInt or Long.parseLong, e.g. if the value is outside the range for int or long respectively.
+     * NumberFormatException when parsed by Integer.parseInt or Long.parseLong, for example, if the value is outside the range for int or long respectively.
      * </p>
      *
      * <pre>
@@ -3705,7 +3870,7 @@ public class StringUtils {
      * StringUtils.isNumeric("+123") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains digits, and is non-null.
      * @since 3.0 Changed signature from isNumeric(String) to isNumeric(CharSequence)
      * @since 3.0 Changed "" to return false and not true
@@ -3715,10 +3880,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            if (!Character.isDigit(cs.charAt(i))) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (!Character.isDigit(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3743,7 +3910,7 @@ public class StringUtils {
      * StringUtils.isNumericSpace("12.3") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains digits or space, and is non-null.
      * @since 3.0 Changed signature from isNumericSpace(String) to isNumericSpace(CharSequence)
      */
@@ -3752,11 +3919,12 @@ public class StringUtils {
             return false;
         }
         final int sz = cs.length();
-        for (int i = 0; i < sz; i++) {
-            final char nowChar = cs.charAt(i);
-            if (nowChar != ' ' && !Character.isDigit(nowChar)) {
+        for (int i = 0; i < sz;) {
+            final int codePoint = Character.codePointAt(cs, i);
+            if (codePoint != ' ' && !Character.isDigit(codePoint)) {
                 return false;
             }
+            i += Character.charCount(codePoint);
         }
         return true;
     }
@@ -3781,7 +3949,7 @@ public class StringUtils {
      * StringUtils.isWhitespace("ab-c") = false
      * </pre>
      *
-     * @param cs the CharSequence to check, may be null.
+     * @param cs The CharSequence to check, may be null.
      * @return {@code true} if only contains whitespace, and is non-null.
      * @since 2.0
      * @since 3.0 Changed signature from isWhitespace(String) to isWhitespace(CharSequence)
@@ -3803,19 +3971,18 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)             = null
-     * StringUtils.join([], *)               = ""
-     * StringUtils.join([null], *)           = ""
-     * StringUtils.join([false, false], ';') = "false;false"
+     * StringUtils.join((boolean[]) null, ';')                    = null
+     * StringUtils.join(new boolean[0], ';')                      = ""
+     * StringUtils.join(new boolean[] { true, false, true }, ';') = "true;false;true"
      * </pre>
      *
-     * @param array     the array of values to join together, may be null.
-     * @param delimiter the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @param array     The array of values to join together, may be null.
+     * @param delimiter The separator character to use.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.12.0
      */
     public static String join(final boolean[] array, final char delimiter) {
@@ -3829,15 +3996,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)                  = null
-     * StringUtils.join([], *)                    = ""
-     * StringUtils.join([null], *)                = ""
-     * StringUtils.join([true, false, true], ';') = "true;false;true"
+     * StringUtils.join((boolean[]) null, ';', 0, 0)                    = null
+     * StringUtils.join(new boolean[0], ';', 0, 0)                      = ""
+     * StringUtils.join(new boolean[] { true, false, true }, ';', 0, 3) = "true;false;true"
+     * StringUtils.join(new boolean[] { true, false, true }, ';', 1, 3) = "false;true"
+     * StringUtils.join(new boolean[] { true, false, true }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -3845,51 +4012,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.12.0
      */
     public static String join(final boolean[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder(array.length * 5 + array.length - 1);
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 5; // "false"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)         = null
-     * StringUtils.join([], *)           = ""
-     * StringUtils.join([null], *)       = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((byte[]) null, ';')          = null
+     * StringUtils.join(new byte[0], ';')            = ""
+     * StringUtils.join(new byte[] { 1, 2, 3 }, ';') = "1;2;3"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param delimiter
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final byte[] array, final char delimiter) {
@@ -3903,16 +4071,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)         = null
-     * StringUtils.join([], *)           = ""
-     * StringUtils.join([null], *)       = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((byte[]) null, ';', 0, 0)          = null
+     * StringUtils.join(new byte[0], ';', 0, 0)            = ""
+     * StringUtils.join(new byte[] { 1, 2, 3 }, ';', 0, 3) = "1;2;3"
+     * StringUtils.join(new byte[] { 1, 2, 3 }, ';', 1, 3) = "2;3"
+     * StringUtils.join(new byte[] { 1, 2, 3 }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -3920,51 +4087,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final byte[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 4; // "-128"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)         = null
-     * StringUtils.join([], *)           = ""
-     * StringUtils.join([null], *)       = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((char[]) null, ';')                = null
+     * StringUtils.join(new char[0], ';')                  = ""
+     * StringUtils.join(new char[] { 'a', 'b', 'c' }, ';') = "a;b;c"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param delimiter
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final char[] array, final char delimiter) {
@@ -3978,16 +4146,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)         = null
-     * StringUtils.join([], *)           = ""
-     * StringUtils.join([null], *)       = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((char[]) null, ';', 0, 0)                = null
+     * StringUtils.join(new char[0], ';', 0, 0)                  = ""
+     * StringUtils.join(new char[] { 'a', 'b', 'c' }, ';', 0, 3) = "a;b;c"
+     * StringUtils.join(new char[] { 'a', 'b', 'c' }, ';', 1, 3) = "b;c"
+     * StringUtils.join(new char[] { 'a', 'b', 'c' }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -3995,51 +4162,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final char[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder(array.length * 2 - 1);
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 1;
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((double[]) null, ';')                = null
+     * StringUtils.join(new double[0], ';')                  = ""
+     * StringUtils.join(new double[] { 1.0, 2.0, 3.0 }, ';') = "1.0;2.0;3.0"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param delimiter
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final double[] array, final char delimiter) {
@@ -4053,16 +4221,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((double[]) null, ';', 0, 0)                = null
+     * StringUtils.join(new double[0], ';', 0, 0)                  = ""
+     * StringUtils.join(new double[] { 1.0, 2.0, 3.0 }, ';', 0, 3) = "1.0;2.0;3.0"
+     * StringUtils.join(new double[] { 1.0, 2.0, 3.0 }, ';', 1, 3) = "2.0;3.0"
+     * StringUtils.join(new double[] { 1.0, 2.0, 3.0 }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -4070,51 +4237,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final double[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 22; // "1.7976931348623157E308"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((float[]) null, ';')                   = null
+     * StringUtils.join(new float[0], ';')                     = ""
+     * StringUtils.join(new float[] { 1.0f, 2.0f, 3.0f }, ';') = "1.0;2.0;3.0"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param delimiter
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input
+     * @return The joined String, {@code null} if null array input
      * @since 3.2
      */
     public static String join(final float[] array, final char delimiter) {
@@ -4128,16 +4296,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((float[]) null, ';', 0, 0)                   = null
+     * StringUtils.join(new float[0], ';', 0, 0)                     = ""
+     * StringUtils.join(new float[] { 1.0f, 2.0f, 3.0f }, ';', 0, 3) = "1.0;2.0;3.0"
+     * StringUtils.join(new float[] { 1.0f, 2.0f, 3.0f }, ';', 1, 3) = "2.0;3.0"
+     * StringUtils.join(new float[] { 1.0f, 2.0f, 3.0f }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -4145,51 +4312,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final float[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 12; // "3.4028235E38"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((int[]) null, ';')          = null
+     * StringUtils.join(new int[0], ';')            = ""
+     * StringUtils.join(new int[] { 1, 2, 3 }, ';') = "1;2;3"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param separator
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final int[] array, final char separator) {
@@ -4203,16 +4371,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((int[]) null, ';', 0, 0)          = null
+     * StringUtils.join(new int[0], ';', 0, 0)            = ""
+     * StringUtils.join(new int[] { 1, 2, 3 }, ';', 0, 3) = "1;2;3"
+     * StringUtils.join(new int[] { 1, 2, 3 }, ';', 1, 3) = "2;3"
+     * StringUtils.join(new int[] { 1, 2, 3 }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -4220,44 +4387,48 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final int[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 11; // "-2147483648"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
-     * Joins the elements of the provided {@link Iterable} into a single String containing the provided elements.
+     * Joins the elements of an {@link Iterable} into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the iteration are represented by empty strings.
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
      * </p>
      *
      * <p>
-     * See the examples here: {@link #join(Object[],char)}.
+     * For examples, see {@link #join(Object[], char)}.
      * </p>
      *
-     * @param iterable  the {@link Iterable} providing the values to join together, may be null.
-     * @param separator the separator character to use.
-     * @return the joined String, {@code null} if null iterator input.
+     * @param iterable  The {@link Iterable} providing the values to join together, may be null.
+     * @param separator The separator character to use.
+     * @return The joined String, {@code null} if the iterable is {@code null}, or the empty String if it has no elements.
      * @since 2.3
      */
     public static String join(final Iterable<?> iterable, final char separator) {
@@ -4265,19 +4436,20 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided {@link Iterable} into a single String containing the provided elements.
+     * Joins the elements of an {@link Iterable} into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. A {@code null} separator is the same as an empty String ("").
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
+     * A {@code null} separator is treated as an empty String.
      * </p>
      *
      * <p>
-     * See the examples here: {@link #join(Object[],String)}.
+     * For examples, see {@link #join(Object[], String)}.
      * </p>
      *
-     * @param iterable  the {@link Iterable} providing the values to join together, may be null.
-     * @param separator the separator character to use, null treated as "".
-     * @return the joined String, {@code null} if null iterator input.
+     * @param iterable  The {@link Iterable} providing the values to join together, may be null.
+     * @param separator The separator String, with {@code null} treated as an empty String.
+     * @return The joined String, {@code null} if the iterable is {@code null}, or the empty String if it has no elements.
      * @since 2.3
      */
     public static String join(final Iterable<?> iterable, final String separator) {
@@ -4285,19 +4457,19 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided {@link Iterator} into a single String containing the provided elements.
+     * Joins the remaining elements of an {@link Iterator} into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the iteration are represented by empty strings.
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
      * </p>
      *
      * <p>
-     * See the examples here: {@link #join(Object[],char)}.
+     * For examples, see {@link #join(Object[], char)}.
      * </p>
      *
-     * @param iterator  the {@link Iterator} of values to join together, may be null.
-     * @param separator the separator character to use.
-     * @return the joined String, {@code null} if null iterator input.
+     * @param iterator  The {@link Iterator} of values to join together, may be null.
+     * @param separator The separator character to use.
+     * @return The joined String, {@code null} if the iterator is {@code null}, or the empty String if it has no remaining elements.
      * @since 2.0
      */
     public static String join(final Iterator<?> iterator, final char separator) {
@@ -4312,19 +4484,20 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided {@link Iterator} into a single String containing the provided elements.
+     * Joins the remaining elements of an {@link Iterator} into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. A {@code null} separator is the same as an empty String ("").
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
+     * A {@code null} separator is treated as an empty String.
      * </p>
      *
      * <p>
-     * See the examples here: {@link #join(Object[],String)}.
+     * For examples, see {@link #join(Object[], String)}.
      * </p>
      *
-     * @param iterator  the {@link Iterator} of values to join together, may be null.
-     * @param separator the separator character to use, null treated as "".
-     * @return the joined String, {@code null} if null iterator input.
+     * @param iterator  The {@link Iterator} of values to join together, may be null.
+     * @param separator The separator String, with {@code null} treated as an empty String.
+     * @return The joined String, {@code null} if the iterator is {@code null}, or the empty String if it has no remaining elements.
      */
     public static String join(final Iterator<?> iterator, final String separator) {
         // handle null, zero and one elements before building a buffer
@@ -4338,34 +4511,37 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided {@link List} into a single String containing the provided list of elements.
+     * Joins the elements in the specified range of the list into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented by empty strings.
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join(["a", "b", "c"], ';')  = "a;b;c"
-     * StringUtils.join(["a", "b", "c"], null) = "abc"
-     * StringUtils.join([null, "", "a"], ';')  = ";;a"
+     * StringUtils.join((List&lt;?&gt;) null, ';', 0, 0)                  = null
+     * StringUtils.join(Collections.emptyList(), ';', 0, 0)         = ""
+     * StringUtils.join(Collections.singletonList(null), ';', 0, 1) = ""
+     * StringUtils.join(Arrays.asList("a", "b", "c"), ';', 0, 3)    = "a;b;c"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), ';', 1, 3)    = "b;c"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), ';', 1, 2)    = "b"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), ';', 2, 2)    = ""
+     * StringUtils.join(Arrays.asList(null, "", "a"), ';', 0, 3)    = ";;a"
      * </pre>
      *
-     * @param list       the {@link List} of values to join together, may be null.
-     * @param separator  the separator character to use.
-     * @param startIndex the first index to start joining from. It is an error to pass in a start index past the end of the list.
-     * @param endIndex   the index to stop joining from (exclusive). It is an error to pass in an end index past the end of the list.
-     * @return the joined String, {@code null} if null list input.
+     * @param list       The {@link List} of values to join together, may be null.
+     * @param separator  The separator character to use.
+     * @param startIndex The start index, inclusive.
+     * @param endIndex   The end index, exclusive.
+     * @return The joined String, {@code null} if the list is {@code null}, or the empty String if {@code endIndex <= startIndex}.
+     * @throws IndexOutOfBoundsException Thrown if the list is non-null, {@code endIndex > startIndex}, and
+     *         either {@code startIndex < 0} or {@code endIndex > list.size()}.
      * @since 3.8
      */
     public static String join(final List<?> list, final char separator, final int startIndex, final int endIndex) {
         if (list == null) {
             return null;
         }
-        final int noOfItems = endIndex - startIndex;
-        if (noOfItems <= 0) {
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
         final List<?> subList = list.subList(startIndex, endIndex);
@@ -4373,34 +4549,40 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided {@link List} into a single String containing the provided list of elements.
+     * Joins the elements in the specified range of the list into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented by empty strings.
+     * The separator appears only between elements. Null elements and empty strings are represented by empty strings.
+     * A {@code null} separator is treated as an empty String.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join(["a", "b", "c"], ';')  = "a;b;c"
-     * StringUtils.join(["a", "b", "c"], null) = "abc"
-     * StringUtils.join([null, "", "a"], ';')  = ";;a"
+     * StringUtils.join((List&lt;?&gt;) null, "--", 0, 0)                  = null
+     * StringUtils.join(Collections.emptyList(), "--", 0, 0)         = ""
+     * StringUtils.join(Collections.singletonList(null), "--", 0, 1) = ""
+     * StringUtils.join(Arrays.asList("a", "b", "c"), "--", 0, 3)    = "a--b--c"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), "--", 1, 3)    = "b--c"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), "--", 1, 2)    = "b"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), "--", 2, 2)    = ""
+     * StringUtils.join(Arrays.asList("a", "b", "c"), null, 0, 3)    = "abc"
+     * StringUtils.join(Arrays.asList("a", "b", "c"), "", 0, 3)      = "abc"
+     * StringUtils.join(Arrays.asList(null, "", "a"), ",", 0, 3)     = ",,a"
      * </pre>
      *
-     * @param list       the {@link List} of values to join together, may be null.
-     * @param separator  the separator character to use.
-     * @param startIndex the first index to start joining from. It is an error to pass in a start index past the end of the list.
-     * @param endIndex   the index to stop joining from (exclusive). It is an error to pass in an end index past the end of the list.
-     * @return the joined String, {@code null} if null list input.
+     * @param list       The {@link List} of values to join together, may be null.
+     * @param separator  The separator String, with {@code null} treated as an empty String.
+     * @param startIndex The start index, inclusive.
+     * @param endIndex   The end index, exclusive.
+     * @return The joined String, {@code null} if the list is {@code null}, or the empty String if {@code endIndex <= startIndex}.
+     * @throws IndexOutOfBoundsException Thrown if the list is non-null, {@code endIndex > startIndex}, and
+     *         either {@code startIndex < 0} or {@code endIndex > list.size()}.
      * @since 3.8
      */
     public static String join(final List<?> list, final String separator, final int startIndex, final int endIndex) {
         if (list == null) {
             return null;
         }
-        final int noOfItems = endIndex - startIndex;
-        if (noOfItems <= 0) {
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
         final List<?> subList = list.subList(startIndex, endIndex);
@@ -4411,23 +4593,20 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((long[]) null, ';')          = null
+     * StringUtils.join(new long[0], ';')            = ""
+     * StringUtils.join(new long[] { 1, 2, 3 }, ';') = "1;2;3"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param separator
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final long[] array, final char separator) {
@@ -4441,16 +4620,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join([1, 2, 3], ';')  = "1;2;3"
-     * StringUtils.join([1, 2, 3], null) = "123"
+     * StringUtils.join((long[]) null, ';', 0, 0)          = null
+     * StringUtils.join(new long[0], ';', 0, 0)            = ""
+     * StringUtils.join(new long[] { 1, 2, 3 }, ';', 0, 3) = "1;2;3"
+     * StringUtils.join(new long[] { 1, 2, 3 }, ';', 1, 3) = "2;3"
+     * StringUtils.join(new long[] { 1, 2, 3 }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -4458,49 +4636,52 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final long[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 20; // "-9223372036854775808"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
-     * Joins the elements of the provided array into a single String containing the provided list of elements.
+     * Joins the elements of the array into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented by empty strings.
+     * The delimiter appears only between elements. Null elements and empty strings are represented by empty strings.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join(["a", "b", "c"], ';')  = "a;b;c"
-     * StringUtils.join(["a", "b", "c"], null) = "abc"
-     * StringUtils.join([null, "", "a"], ';')  = ";;a"
+     * StringUtils.join((Object[]) null, ';')                = null
+     * StringUtils.join(new Object[0], ';')                  = ""
+     * StringUtils.join(new Object[] { null }, ';')          = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';') = "a;b;c"
+     * StringUtils.join(new Object[] { null, "", "a" }, ';') = ";;a"
      * </pre>
      *
-     * @param array     the array of values to join together, may be null.
-     * @param delimiter the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @param array     The array of values to join together, may be null.
+     * @param delimiter The separator character to use.
+     * @return The joined String, {@code null} if null array input.
      * @since 2.0
      */
     public static String join(final Object[] array, final char delimiter) {
@@ -4511,26 +4692,31 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided array into a single String containing the provided list of elements.
+     * Joins the elements in the specified range of the array into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented by empty strings.
+     * The delimiter appears only between elements. Null elements and empty strings are represented by empty strings.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)               = null
-     * StringUtils.join([], *)                 = ""
-     * StringUtils.join([null], *)             = ""
-     * StringUtils.join(["a", "b", "c"], ';')  = "a;b;c"
-     * StringUtils.join(["a", "b", "c"], null) = "abc"
-     * StringUtils.join([null, "", "a"], ';')  = ";;a"
+     * StringUtils.join((Object[]) null, ';', 0, 0)                = null
+     * StringUtils.join(new Object[0], ';', 0, 0)                  = ""
+     * StringUtils.join(new Object[] { null }, ';', 0, 1)          = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';', 0, 3) = "a;b;c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';', 1, 3) = "b;c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';', 1, 2) = "b"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';', 2, 2) = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, ';', 1, 5) = "b;c"
+     * StringUtils.join(new Object[] { null, "", "a" }, ';', 0, 3) = ";;a"
      * </pre>
      *
-     * @param array      the array of values to join together, may be null.
-     * @param delimiter  the separator character to use.
-     * @param startIndex the first index to start joining from. It is an error to pass in a start index past the end of the array.
-     * @param endIndex   the index to stop joining from (exclusive). It is an error to pass in an end index past the end of the array.
-     * @return the joined String, {@code null} if null array input.
+     * @param array      The array of values to join together, may be null.
+     * @param delimiter  The separator character to use.
+     * @param startIndex The start index, inclusive.
+     * @param endIndex   The end index, exclusive.
+     * @return The joined String, {@code null} if the array is {@code null}, or the empty String if {@code startIndex >= 0} and {@code endIndex <= startIndex}.
+     *         If the end index exceeds the array length, only the remaining elements are joined.
+     * @throws IllegalArgumentException Thrown if the array is non-null and {@code startIndex < 0}.
      * @since 2.0
      */
     public static String join(final Object[] array, final char delimiter, final int startIndex, final int endIndex) {
@@ -4538,90 +4724,84 @@ public class StringUtils {
     }
 
     /**
-     * Joins the elements of the provided array into a single String containing the provided list of elements.
+     * Joins the elements of the array into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. A {@code null} separator is the same as an empty String (""). Null objects or empty strings within the
-     * array are represented by empty strings.
+     * The delimiter appears only between elements. Null elements and empty strings are represented by empty strings.
+     * A {@code null} delimiter is treated as an empty String.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)                = null
-     * StringUtils.join([], *)                  = ""
-     * StringUtils.join([null], *)              = ""
-     * StringUtils.join(["a", "b", "c"], "--")  = "a--b--c"
-     * StringUtils.join(["a", "b", "c"], null)  = "abc"
-     * StringUtils.join(["a", "b", "c"], "")    = "abc"
-     * StringUtils.join([null, "", "a"], ',')   = ",,a"
+     * StringUtils.join((Object[]) null, "--")                = null
+     * StringUtils.join(new Object[0], "--")                  = ""
+     * StringUtils.join(new Object[] { null }, "--")          = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--") = "a--b--c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, null) = "abc"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "")   = "abc"
+     * StringUtils.join(new Object[] { null, "", "a" }, ",")  = ",,a"
      * </pre>
      *
-     * @param array     the array of values to join together, may be null.
-     * @param delimiter the separator character to use, null treated as "".
-     * @return the joined String, {@code null} if null array input.
+     * @param array     The array of values to join together, may be null.
+     * @param delimiter The separator String, with {@code null} treated as an empty String.
+     * @return The joined String, {@code null} if null array input.
      */
     public static String join(final Object[] array, final String delimiter) {
         return array != null ? join(array, ObjectUtils.toString(delimiter), 0, array.length) : null;
     }
 
     /**
-     * Joins the elements of the provided array into a single String containing the provided list of elements.
+     * Joins the elements in the specified range of the array into a single String.
      *
      * <p>
-     * No delimiter is added before or after the list. A {@code null} separator is the same as an empty String (""). Null objects or empty strings within the
-     * array are represented by empty strings.
+     * The delimiter appears only between elements. Null elements and empty strings are represented by empty strings.
+     * A {@code null} delimiter is treated as an empty String.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *, *, *)                = null
-     * StringUtils.join([], *, *, *)                  = ""
-     * StringUtils.join([null], *, *, *)              = ""
-     * StringUtils.join(["a", "b", "c"], "--", 0, 3)  = "a--b--c"
-     * StringUtils.join(["a", "b", "c"], "--", 1, 3)  = "b--c"
-     * StringUtils.join(["a", "b", "c"], "--", 2, 3)  = "c"
-     * StringUtils.join(["a", "b", "c"], "--", 2, 2)  = ""
-     * StringUtils.join(["a", "b", "c"], null, 0, 3)  = "abc"
-     * StringUtils.join(["a", "b", "c"], "", 0, 3)    = "abc"
-     * StringUtils.join([null, "", "a"], ',', 0, 3)   = ",,a"
+     * StringUtils.join((Object[]) null, "--", 0, 0)                = null
+     * StringUtils.join(new Object[0], "--", 0, 0)                  = ""
+     * StringUtils.join(new Object[] { null }, "--", 0, 1)          = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--", 0, 3) = "a--b--c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--", 1, 3) = "b--c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--", 1, 2) = "b"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--", 2, 2) = ""
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "--", 1, 5) = "b--c"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, null, 0, 3) = "abc"
+     * StringUtils.join(new Object[] { "a", "b", "c" }, "", 0, 3)   = "abc"
+     * StringUtils.join(new Object[] { null, "", "a" }, ",", 0, 3)  = ",,a"
      * </pre>
      *
-     * @param array      the array of values to join together, may be null.
-     * @param delimiter  the separator character to use, null treated as "".
-     * @param startIndex the first index to start joining from.
-     * @param endIndex   the index to stop joining from (exclusive).
-     * @return the joined String, {@code null} if null array input; or the empty string if {@code endIndex - startIndex <= 0}. The number of joined entries is
-     *         given by {@code endIndex - startIndex}.
-     * @throws ArrayIndexOutOfBoundsException ife<br>
-     *                                        {@code startIndex < 0} or <br>
-     *                                        {@code startIndex >= array.length()} or <br>
-     *                                        {@code endIndex < 0} or <br>
-     *                                        {@code endIndex > array.length()}
+     * @param array      The array of values to join together, may be null.
+     * @param delimiter  The separator String, with {@code null} treated as an empty String.
+     * @param startIndex The start index, inclusive.
+     * @param endIndex   The end index, exclusive.
+     * @return The joined String, {@code null} if the array is {@code null}, or the empty String if {@code startIndex >= 0} and {@code endIndex <= startIndex}.
+     *         If the end index exceeds the array length, only the remaining elements are joined.
+     * @throws IllegalArgumentException Thrown if the array is non-null and {@code startIndex < 0}.
      */
     public static String join(final Object[] array, final String delimiter, final int startIndex, final int endIndex) {
-        return array != null ? Streams.of(array).skip(startIndex).limit(Math.max(0, endIndex - startIndex))
-                .collect(LangCollectors.joining(delimiter, EMPTY, EMPTY, ObjectUtils::toString)) : null;
+        return array != null ? Streams.of(array).skip(startIndex).limit(Math.max(0L, (long) endIndex - startIndex))
+                .collect(LangCollectors.joining(ObjectUtils.toString(delimiter), EMPTY, EMPTY, ObjectUtils::toString)) : null;
     }
 
     /**
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((short[]) null, ';')          = null
+     * StringUtils.join(new short[0], ';')            = ""
+     * StringUtils.join(new short[] { 1, 2, 3 }, ';') = "1;2;3"
      * </pre>
      *
      * @param array
      *            the array of values to join together, may be null.
      * @param delimiter
      *            the separator character to use.
-     * @return the joined String, {@code null} if null array input.
+     * @return The joined String, {@code null} if null array input.
      * @since 3.2
      */
     public static String join(final short[] array, final char delimiter) {
@@ -4635,16 +4815,15 @@ public class StringUtils {
      * Joins the elements of the provided array into a single String containing the provided list of elements.
      *
      * <p>
-     * No delimiter is added before or after the list. Null objects or empty strings within the array are represented
-     * by empty strings.
+     * No delimiter is added before or after the list.
      * </p>
      *
      * <pre>
-     * StringUtils.join(null, *)          = null
-     * StringUtils.join([], *)            = ""
-     * StringUtils.join([null], *)        = ""
-     * StringUtils.join([1, 2, 3], ';')   = "1;2;3"
-     * StringUtils.join([1, 2, 3], null)  = "123"
+     * StringUtils.join((short[]) null, ';', 0, 0)          = null
+     * StringUtils.join(new short[0], ';', 0, 0)            = ""
+     * StringUtils.join(new short[] { 1, 2, 3 }, ';', 0, 3) = "1;2;3"
+     * StringUtils.join(new short[] { 1, 2, 3 }, ';', 1, 3) = "2;3"
+     * StringUtils.join(new short[] { 1, 2, 3 }, ';', 5, 5) = ""
      * </pre>
      *
      * @param array
@@ -4652,28 +4831,32 @@ public class StringUtils {
      * @param delimiter
      *            the separator character to use.
      * @param startIndex
-     *            the first index to start joining from. It is an error to pass in a start index past the end of the
-     *            array.
+     *            the first index to start joining from.
      * @param endIndex
-     *            the index to stop joining from (exclusive). It is an error to pass in an end index past the end of
-     *            the array.
-     * @return the joined String, {@code null} if null array input.
+     *            the index to stop joining from (exclusive).
+     * @return The joined String, {@code null} if the array is null, or the empty string if {@code startIndex >= 0} and {@code endIndex <= startIndex},
+     *         even if both indexes exceed the array length.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the array is non-null and either {@code startIndex < 0} or
+     *         {@code endIndex > startIndex && endIndex > array.length}.
      * @since 3.2
      */
     public static String join(final short[] array, final char delimiter, final int startIndex, final int endIndex) {
+        // See StringUtilsJoinBenchmark
         if (array == null) {
             return null;
         }
-        if (endIndex - startIndex <= 0) {
+        checkJoinRange(startIndex, endIndex, array.length);
+        if (endIndex <= startIndex) {
             return EMPTY;
         }
-        final StringBuilder stringBuilder = new StringBuilder();
-        for (int i = startIndex; i < endIndex; i++) {
-            stringBuilder
-                    .append(array[i])
-                    .append(delimiter);
+        final int count = endIndex - startIndex;
+        final byte maxElementChars = 6; // "-32768"
+        final StringBuilder stringBuilder = capacity(count, maxElementChars);
+        stringBuilder.append(array[startIndex]);
+        for (int i = startIndex + 1; i < endIndex; i++) {
+            stringBuilder.append(delimiter).append(array[i]);
         }
-        return stringBuilder.substring(0, stringBuilder.length() - 1);
+        return stringBuilder.toString();
     }
 
     /**
@@ -4687,13 +4870,13 @@ public class StringUtils {
      * StringUtils.join(null)            = null
      * StringUtils.join([])              = ""
      * StringUtils.join([null])          = ""
-     * StringUtils.join(["a", "b", "c"]) = "abc"
-     * StringUtils.join([null, "", "a"]) = "a"
+     * StringUtils.join("a", "b", "c")   = "abc"
+     * StringUtils.join(null, "", "a")   = "a"
      * </pre>
      *
      * @param <T>      the specific type of values to join together.
-     * @param elements the values to join together, may be null.
-     * @return the joined String, {@code null} if null array input.
+     * @param elements The values to join together, may be null.
+     * @return The joined String, {@code null} if null array input.
      * @since 2.0
      * @since 3.0 Changed signature to use varargs
      */
@@ -4710,16 +4893,16 @@ public class StringUtils {
      * </p>
      *
      * <pre>
-     * StringUtils.joinWith(",", {"a", "b"})        = "a,b"
-     * StringUtils.joinWith(",", {"a", "b",""})     = "a,b,"
-     * StringUtils.joinWith(",", {"a", null, "b"})  = "a,,b"
-     * StringUtils.joinWith(null, {"a", "b"})       = "ab"
+     * StringUtils.joinWith(",", "a", "b")        = "a,b"
+     * StringUtils.joinWith(",", "a", "b","")     = "a,b,"
+     * StringUtils.joinWith(",", "a", null, "b")  = "a,,b"
+     * StringUtils.joinWith(null, "a", "b")       = "ab"
      * </pre>
      *
-     * @param delimiter the separator character to use, null treated as "".
-     * @param array     the varargs providing the values to join together. {@code null} elements are treated as "".
-     * @return the joined String.
-     * @throws IllegalArgumentException if a null varargs is provided.
+     * @param delimiter The separator character to use, null treated as "".
+     * @param array     The varargs providing the values to join together. {@code null} elements are treated as "".
+     * @return The joined String.
+     * @throws IllegalArgumentException Thrown if a null varargs is provided.
      * @since 3.5
      */
     public static String joinWith(final String delimiter, final Object... array) {
@@ -4746,12 +4929,12 @@ public class StringUtils {
      * StringUtils.lastIndexOf("aabaabaa", "")   = 8
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null.
-     * @param searchSeq the CharSequence to find, may be null.
-     * @return the last index of the search String, -1 if no match or {@code null} string input.
+     * @param seq       The CharSequence to check, may be null.
+     * @param searchSeq The CharSequence to find, may be null.
+     * @return The last index of the search String, -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from lastIndexOf(String, String) to lastIndexOf(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence) Strings.CS.lastIndexOf(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence) Strings.CS.lastIndexOf(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static int lastIndexOf(final CharSequence seq, final CharSequence searchSeq) {
@@ -4759,12 +4942,13 @@ public class StringUtils {
     }
 
     /**
-     * Finds the last index within a CharSequence, handling {@code null}. This method uses {@link String#lastIndexOf(String, int)} if possible.
+     * Finds the last occurrence of {@code searchSeq} in {@code seq} that starts at or before {@code startPos}.
+     * This method uses {@link String#lastIndexOf(String, int)} if possible.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position returns {@code -1}. An empty ("") search CharSequence always matches unless
-     * the start position is negative. A start position greater than the string length searches the whole string. The search starts at the startPos and works
-     * backwards; matches starting after the start position are ignored.
+     * Returns {@code -1} if either input is {@code null} or the start position is negative.
+     * A start position beyond the end of {@code seq} is treated as {@code seq.length()}.
+     * An empty search sequence matches at the resulting start position.
      * </p>
      *
      * <pre>
@@ -4774,21 +4958,22 @@ public class StringUtils {
      * StringUtils.lastIndexOf("aabaabaa", "b", 8)  = 5
      * StringUtils.lastIndexOf("aabaabaa", "ab", 8) = 4
      * StringUtils.lastIndexOf("aabaabaa", "b", 9)  = 5
-     * StringUtils.lastIndexOf("aabaabaa", "b", -1) = -1
+     * StringUtils.lastIndexOf("aabaabaa", "", 9)   = 8
+     * StringUtils.lastIndexOf("aabaabaa", "a", -1) = -1
      * StringUtils.lastIndexOf("aabaabaa", "a", 0)  = 0
      * StringUtils.lastIndexOf("aabaabaa", "b", 0)  = -1
      * StringUtils.lastIndexOf("aabaabaa", "b", 1)  = -1
      * StringUtils.lastIndexOf("aabaabaa", "b", 2)  = 2
-     * StringUtils.lastIndexOf("aabaabaa", "ba", 2)  = 2
+     * StringUtils.lastIndexOf("aabaabaa", "ba", 2) = 2
      * </pre>
      *
-     * @param seq       the CharSequence to check, may be null.
-     * @param searchSeq the CharSequence to find, may be null.
-     * @param startPos  the start position, negative treated as zero.
-     * @return the last index of the search CharSequence (always &le; startPos), -1 if no match or {@code null} string input.
+     * @param seq       The CharSequence to check, may be null.
+     * @param searchSeq The CharSequence to find, may be null.
+     * @param startPos  The inclusive start position for the backward search. A negative value returns {@code -1}.
+     * @return The last matching index at or before {@code startPos}, or {@code -1} if there is no match or either input is {@code null}.
      * @since 2.0
      * @since 3.0 Changed signature from lastIndexOf(String, String, int) to lastIndexOf(CharSequence, CharSequence, int)
-     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence, int) Strings.CS.lastIndexOf(CharSequence, CharSequence, int)}
+     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence, int) Strings.CS.lastIndexOf(CharSequence, CharSequence, int)}.
      */
     @Deprecated
     public static int lastIndexOf(final CharSequence seq, final CharSequence searchSeq, final int startPos) {
@@ -4823,9 +5008,9 @@ public class StringUtils {
      * StringUtils.lastIndexOf("aabaabaa", 'b') = 5
      * </pre>
      *
-     * @param seq        the {@link CharSequence} to check, may be null.
-     * @param searchChar the character to find.
-     * @return the last index of the search character, -1 if no match or {@code null} string input.
+     * @param seq        The {@link CharSequence} to check, may be null.
+     * @param searchChar The character to find.
+     * @return The last index of the search character, -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from lastIndexOf(String, int) to lastIndexOf(CharSequence, int)
      * @since 3.6 Updated {@link CharSequenceUtils} call to behave more like {@link String}
@@ -4874,10 +5059,10 @@ public class StringUtils {
      * StringUtils.lastIndexOf("aabaabaa", 'a', 0)  = 0
      * </pre>
      *
-     * @param seq        the CharSequence to check, may be null.
-     * @param searchChar the character to find.
-     * @param startPos   the start position.
-     * @return the last index of the search character (always &le; startPos), -1 if no match or {@code null} string input.
+     * @param seq        The CharSequence to check, may be null.
+     * @param searchChar The character to find.
+     * @param startPos   The start position.
+     * @return The last index of the search character (always &le; startPos), -1 if no match or {@code null} string input.
      * @since 2.0
      * @since 3.0 Changed signature from lastIndexOf(String, int, int) to lastIndexOf(CharSequence, int, int)
      */
@@ -4892,9 +5077,8 @@ public class StringUtils {
      * Finds the latest index of any substring in a set of potential substrings.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A {@code null} search array will return {@code -1}. A {@code null} or zero length search array entry
-     * will be ignored, but a search array containing "" will return the length of {@code str} if {@code str} is not null. This method uses
-     * {@link String#indexOf(String)} if possible
+     * Returns {@code -1} if {@code str} is {@code null} or the search array is {@code null} or empty. Ignores {@code null} entries.
+     * An empty substring matches at {@code str.length()}, the latest possible index, so the search stops there.
      * </p>
      *
      * <pre>
@@ -4905,55 +5089,56 @@ public class StringUtils {
      * StringUtils.lastIndexOfAny("zzabyycdxx", ["ab", "cd"]) = 6
      * StringUtils.lastIndexOfAny("zzabyycdxx", ["cd", "ab"]) = 6
      * StringUtils.lastIndexOfAny("zzabyycdxx", ["mn", "op"]) = -1
-     * StringUtils.lastIndexOfAny("zzabyycdxx", ["mn", "op"]) = -1
+     * StringUtils.lastIndexOfAny("zzabyycdxx", ["", "cd"])   = 10
      * StringUtils.lastIndexOfAny("zzabyycdxx", ["mn", ""])   = 10
      * </pre>
      *
-     * @param str        the CharSequence to check, may be null.
-     * @param searchStrs the CharSequences to search for, may be null.
-     * @return the last index of any of the CharSequences, -1 if no match.
+     * @param str        The CharSequence to check, may be null.
+     * @param searchStrs The CharSequences to search for, may be null.
+     * @return The last index of any of the CharSequences, -1 if no match.
      * @since 3.0 Changed signature from lastIndexOfAny(String, String[]) to lastIndexOfAny(CharSequence, CharSequence)
      */
     public static int lastIndexOfAny(final CharSequence str, final CharSequence... searchStrs) {
         if (str == null || searchStrs == null) {
             return INDEX_NOT_FOUND;
         }
-        int ret = INDEX_NOT_FOUND;
-        int tmp;
+        int latest = INDEX_NOT_FOUND;
         for (final CharSequence search : searchStrs) {
             if (search == null) {
                 continue;
             }
-            tmp = CharSequenceUtils.lastIndexOf(str, search, str.length());
-            if (tmp > ret) {
-                ret = tmp;
+            final int length = str.length();
+            final int index = CharSequenceUtils.lastIndexOf(str, search, length);
+            if (index == length) {
+                return length;
             }
+            latest = Math.max(latest, index);
         }
-        return ret;
+        return latest;
     }
 
     /**
-     * Case in-sensitive find of the last index within a CharSequence.
+     * Finds the last occurrence of {@code searchStr} in {@code str}, ignoring case.
      *
      * <p>
-     * A {@code null} CharSequence will return {@code -1}. A negative start position returns {@code -1}. An empty ("") search CharSequence always matches unless
-     * the start position is negative. A start position greater than the string length searches the whole string.
+     * Returns {@code -1} if either input is {@code null}. An empty search sequence matches at {@code str.length()}.
      * </p>
      *
      * <pre>
      * StringUtils.lastIndexOfIgnoreCase(null, *)          = -1
      * StringUtils.lastIndexOfIgnoreCase(*, null)          = -1
+     * StringUtils.lastIndexOfIgnoreCase("aabaabaa", "")   = 8
      * StringUtils.lastIndexOfIgnoreCase("aabaabaa", "A")  = 7
      * StringUtils.lastIndexOfIgnoreCase("aabaabaa", "B")  = 5
      * StringUtils.lastIndexOfIgnoreCase("aabaabaa", "AB") = 4
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @return the first index of the search CharSequence, -1 if no match or {@code null} string input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @return The last matching index, or {@code -1} if there is no match or either input is {@code null}.
      * @since 2.5
      * @since 3.0 Changed signature from lastIndexOfIgnoreCase(String, String) to lastIndexOfIgnoreCase(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence) Strings.CI.lastIndexOf(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence) Strings.CI.lastIndexOf(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static int lastIndexOfIgnoreCase(final CharSequence str, final CharSequence searchStr) {
@@ -4961,7 +5146,7 @@ public class StringUtils {
     }
 
     /**
-     * Case in-sensitive find of the last index within a CharSequence from the specified position.
+     * Case insensitive find of the last index within a CharSequence from the specified position.
      *
      * <p>
      * A {@code null} CharSequence will return {@code -1}. A negative start position returns {@code -1}. An empty ("") search CharSequence always matches unless
@@ -4981,13 +5166,13 @@ public class StringUtils {
      * StringUtils.lastIndexOfIgnoreCase("aabaabaa", "B", 0)  = -1
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @param startPos  the start position.
-     * @return the last index of the search CharSequence (always &le; startPos), -1 if no match or {@code null} input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @param startPos  The start position.
+     * @return The last index of the search CharSequence (always &le; startPos), -1 if no match or {@code null} input.
      * @since 2.5
      * @since 3.0 Changed signature from lastIndexOfIgnoreCase(String, String, int) to lastIndexOfIgnoreCase(CharSequence, CharSequence, int)
-     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence, int) Strings.CI.lastIndexOf(CharSequence, CharSequence, int)}
+     * @deprecated Use {@link Strings#lastIndexOf(CharSequence, CharSequence, int) Strings.CI.lastIndexOf(CharSequence, CharSequence, int)}.
      */
     @Deprecated
     public static int lastIndexOfIgnoreCase(final CharSequence str, final CharSequence searchStr, final int startPos) {
@@ -5016,17 +5201,19 @@ public class StringUtils {
      * </pre>
      *
      * <p>
-     * Note that 'tail(CharSequence str, int n)' may be implemented as:
+     * Note that {@code tail(String str, int n)} may be implemented as follows for a non-null {@link String} that does not end with a newline
+     * character ({@code '\n'}), where {@code n > 0}. The result contains up to the last {@code n} lines, using {@code '\n'} as the line separator.
+     * If fewer than {@code n} separators are present, the entire string is returned:
      * </p>
      *
      * <pre>
      * str.substring(lastOrdinalIndexOf(str, "\n", n) + 1)
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @param ordinal   the n-th last {@code searchStr} to find.
-     * @return the n-th last index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @param ordinal   The n-th last {@code searchStr} to find.
+     * @return The n-th last index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
      * @since 2.5
      * @since 3.0 Changed signature from lastOrdinalIndexOf(String, String, int) to lastOrdinalIndexOf(CharSequence, CharSequence, int)
      */
@@ -5035,11 +5222,16 @@ public class StringUtils {
     }
 
     /**
-     * Gets the leftmost {@code len} characters of a String.
+     * Gets up to {@code len} UTF-16 code units from the start of a String.
      *
      * <p>
-     * If {@code len} characters are not available, or the String is {@code null}, the String will be returned without an exception. An empty String is returned
-     * if len is negative.
+     * If {@code len} UTF-16 code units are not available, or the String is {@code null}, the String is returned unchanged. An empty String is returned
+     * if {@code len} is negative.
+     * </p>
+     *
+     * <p>
+     * If the requested boundary splits a surrogate pair, the entire pair is omitted. The result can therefore be shorter than {@code len},
+     * even when the input String contains enough UTF-16 code units.
      * </p>
      *
      * <pre>
@@ -5049,11 +5241,12 @@ public class StringUtils {
      * StringUtils.left("abc", 0)   = ""
      * StringUtils.left("abc", 2)   = "ab"
      * StringUtils.left("abc", 4)   = "abc"
+     * StringUtils.left("😀", 1)    = ""
      * </pre>
      *
-     * @param str the String to get the leftmost characters from, may be null.
-     * @param len the length of the required String.
-     * @return the leftmost characters, {@code null} if null String input.
+     * @param str The String to get the leftmost characters from, may be null.
+     * @param len The maximum number of UTF-16 code units to return.
+     * @return The leftmost characters, {@code null} if null String input.
      */
     public static String left(final String str, final int len) {
         if (str == null) {
@@ -5065,7 +5258,12 @@ public class StringUtils {
         if (str.length() <= len) {
             return str;
         }
-        return str.substring(0, len);
+        int cut = len;
+        // keep the cut off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, cut)) {
+            cut--;
+        }
+        return str.substring(0, cut);
     }
 
     /**
@@ -5084,8 +5282,8 @@ public class StringUtils {
      * StringUtils.leftPad("bat", -1) = "bat"
      * </pre>
      *
-     * @param str  the String to pad out, may be null.
-     * @param size the size to pad to.
+     * @param str  The String to pad out, may be null.
+     * @param size The size to pad to.
      * @return left padded String or original String if no padding is necessary, {@code null} if null String input.
      */
     public static String leftPad(final String str, final int size) {
@@ -5108,15 +5306,15 @@ public class StringUtils {
      * StringUtils.leftPad("bat", -1, 'z') = "bat"
      * </pre>
      *
-     * @param str     the String to pad out, may be null.
-     * @param size    the size to pad to.
-     * @param padChar the character to pad with.
+     * @param str     The String to pad out, may be null.
+     * @param size    The size to pad to.
+     * @param padChar The character to pad with.
      * @return left padded String or original String if no padding is necessary, {@code null} if null String input.
      * @since 2.0
      */
     public static String leftPad(final String str, final int size, final char padChar) {
-        if (str == null) {
-            return null;
+        if (str == null || size <= str.length()) {
+            return str;
         }
         final int pads = size - str.length();
         if (pads <= 0) {
@@ -5132,7 +5330,9 @@ public class StringUtils {
      * Left pad a String with a specified String.
      *
      * <p>
-     * Pad to a size of {@code size}.
+     * Pad to a size of {@code size}. If the requested padding length would split a Unicode surrogate pair in {@code padStr},
+     * the padding is shortened by one {@code char} to avoid introducing an unpaired surrogate by splitting the pair. In that case, the
+     * returned String has a length of {@code size - 1}.
      * </p>
      *
      * <pre>
@@ -5145,28 +5345,37 @@ public class StringUtils {
      * StringUtils.leftPad("bat", -1, "yz") = "bat"
      * StringUtils.leftPad("bat", 5, null)  = "  bat"
      * StringUtils.leftPad("bat", 5, "")    = "  bat"
+     * StringUtils.leftPad("a", 2, "\uD83D\uDE00")    = "a"
+     * StringUtils.leftPad("a", 3, "\uD83D\uDE00")    = "\uD83D\uDE00a"
      * </pre>
      *
-     * @param str    the String to pad out, may be null.
-     * @param size   the size to pad to.
-     * @param padStr the String to pad with, null or empty treated as single space.
+     * @param str    The String to pad out, may be null.
+     * @param size   The size to pad to.
+     * @param padStr The String to pad with, null or empty treated as single space.
      * @return left padded String or original String if no padding is necessary, {@code null} if null String input.
      */
     public static String leftPad(final String str, final int size, String padStr) {
-        if (str == null) {
-            return null;
+        if (str == null || size <= str.length()) {
+            return str;
         }
         if (isEmpty(padStr)) {
             padStr = SPACE;
         }
         final int padLen = padStr.length();
         final int strLen = str.length();
-        final int pads = size - strLen;
+        int pads = size - strLen;
         if (pads <= 0) {
             return str; // returns original String when possible
         }
         if (padLen == 1 && pads <= PAD_LIMIT) {
             return leftPad(str, size, padStr.charAt(0));
+        }
+        // Keep the padding boundary off the middle of a surrogate pair to avoid introducing a lone surrogate.
+        if (splitsSurrogatePair(padStr, pads % padLen)) {
+            pads--;
+        }
+        if (pads <= 0) {
+            return str;
         }
         if (pads == padLen) {
             return padStr.concat(str);
@@ -5185,7 +5394,7 @@ public class StringUtils {
     /**
      * Gets a CharSequence length or {@code 0} if the CharSequence is {@code null}.
      *
-     * @param cs a CharSequence or {@code null}.
+     * @param cs A CharSequence or {@code null}.
      * @return CharSequence length or {@code 0} if the CharSequence is {@code null}.
      * @since 2.4
      * @since 3.0 Changed signature from length(String) to length(CharSequence)
@@ -5209,12 +5418,12 @@ public class StringUtils {
      *
      * <p>
      * <strong>Note:</strong> As described in the documentation for {@link String#toLowerCase()}, the result of this method is affected by the current locale.
-     * For platform-independent case transformations, the method {@link #lowerCase(String, Locale)} should be used with a specific locale (e.g.
+     * For platform-independent case transformations, the method {@link #lowerCase(String, Locale)} should be used with a specific locale (for example,
      * {@link Locale#ENGLISH}).
      * </p>
      *
-     * @param str the String to lower case, may be null.
-     * @return the lower cased String, {@code null} if null String input.
+     * @param str The String to lower case, may be null.
+     * @return The lower cased String, {@code null} if null String input.
      */
     public static String lowerCase(final String str) {
         if (str == null) {
@@ -5236,9 +5445,9 @@ public class StringUtils {
      * StringUtils.lowerCase("aBc", Locale.ENGLISH) = "abc"
      * </pre>
      *
-     * @param str    the String to lower case, may be null.
-     * @param locale the locale that defines the case transformation rules, must not be null.
-     * @return the lower cased String, {@code null} if null String input.
+     * @param str    The String to lower case, may be null.
+     * @param locale The locale that defines the case transformation rules, or {@code null} to use {@link Locale#getDefault()}.
+     * @return The lower cased String, {@code null} if null String input.
      * @since 2.5
      */
     public static String lowerCase(final String str, final Locale locale) {
@@ -5304,11 +5513,16 @@ public class StringUtils {
     }
 
     /**
-     * Gets {@code len} characters from the middle of a String.
+     * Gets up to {@code len} UTF-16 code units from the middle of a String.
      *
      * <p>
-     * If {@code len} characters are not available, the remainder of the String will be returned without an exception. If the String is {@code null},
-     * {@code null} will be returned. An empty String is returned if len is negative or exceeds the length of {@code str}.
+     * A {@code null} String returns {@code null}. A negative {@code pos} is treated as zero. An empty String is returned if {@code len} is negative
+     * or {@code pos} is at or beyond the end of {@code str}. If the requested range extends past the end, it is limited to the remaining String.
+     * </p>
+     *
+     * <p>
+     * The position and length are measured in UTF-16 code units. If either boundary of the requested range splits a surrogate pair, the entire pair
+     * is omitted. The requested range is determined before adjusting either boundary, so the result can be shorter than {@code len}.
      * </p>
      *
      * <pre>
@@ -5320,12 +5534,13 @@ public class StringUtils {
      * StringUtils.mid("abc", 2, 4)   = "c"
      * StringUtils.mid("abc", 4, 2)   = ""
      * StringUtils.mid("abc", -2, 2)  = "ab"
+     * StringUtils.mid("a😀b", 2, 2)  = "b"
      * </pre>
      *
-     * @param str the String to get the characters from, may be null.
-     * @param pos the position to start from, negative treated as zero.
-     * @param len the length of the required String.
-     * @return the middle characters, {@code null} if null String input.
+     * @param str The String to get the characters from, may be null.
+     * @param pos The position to start from, in UTF-16 code units, negative treated as zero.
+     * @param len The maximum number of UTF-16 code units to return.
+     * @return The middle characters, {@code null} if null String input.
      */
     public static String mid(final String str, int pos, final int len) {
         if (str == null) {
@@ -5337,44 +5552,78 @@ public class StringUtils {
         if (pos < 0) {
             pos = 0;
         }
-        if (str.length() <= pos + len) {
-            return str.substring(pos);
+        int start = pos;
+        // keep the start off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, start)) {
+            start++;
         }
-        return str.substring(pos, pos + len);
+        if (str.length() - pos <= len) {
+            return str.substring(start);
+        }
+        int end = pos + len;
+        // keep both cuts off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, end)) {
+            end--;
+        }
+        return str.substring(start, Math.max(start, end));
     }
 
     /**
-     * Similar to <a href="https://www.w3.org/TR/xpath/#function-normalize-space">https://www.w3.org/TR/xpath/#function-normalize -space</a>
+     * Allocates a Levenshtein cost row with one extra entry for the empty prefix.
+     *
+     * @param shorterLength The length of the shorter input.
+     * @return A cost row.
+     * @throws IllegalArgumentException Thrown if the row length would exceed {@link Integer#MAX_VALUE}.
+     */
+    private static int[] newLevenshteinRow(final int shorterLength) {
+        if (shorterLength == Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Levenshtein distance row length exceeds Integer.MAX_VALUE");
+        }
+        return new int[shorterLength + 1];
+    }
+
+    /**
+     * Creates a StringBuilder with an estimated initial capacity.
      *
      * <p>
-     * The function returns the argument string with whitespace normalized by using {@code {@link #trim(String)}} to remove leading and trailing whitespace and
-     * then replacing sequences of whitespace characters by a single space.
-     * </p>
-     * In XML Whitespace characters are the same as those allowed by the <a href="https://www.w3.org/TR/REC-xml/#NT-S">S</a> production, which is S ::= (#x20 |
-     * #x9 | #xD | #xA)+
-     * <p>
-     * Java's regexp pattern \s defines whitespace as [ \t\n\x0B\f\r]
-     * </p>
-     * <p>
-     * For reference:
-     * </p>
-     * <ul>
-     * <li>\x0B = vertical tab</li>
-     * <li>\f = #xC = form feed</li>
-     * <li>#x20 = space</li>
-     * <li>#x9 = \t</li>
-     * <li>#xA = \n</li>
-     * <li>#xD = \r</li>
-     * </ul>
-     *
-     * <p>
-     * The difference is that Java's whitespace includes vertical tab and form feed, which this functional will also normalize. Additionally {@code {@link
-     * #trim(String)}} removes control characters (char &lt;= 32) from both ends of this String.
+     * An excessive estimate does not imply that the actual result is too large. Use the default capacity in that case and let the builder grow as needed.
      * </p>
      *
-     * @param str the source String to normalize whitespaces from, may be null.
-     * @return the modified string with whitespace normalized, {@code null} if null String input.
-     * @see Pattern
+     * @param estimatedCapacity The non-negative estimated capacity.
+     * @return A StringBuilder with the estimated or default capacity.
+     */
+    private static StringBuilder newStringBuilder(final long estimatedCapacity) {
+        return estimatedCapacity > ArrayUtils.SAFE_MAX_ARRAY_LENGTH ? new StringBuilder() : new StringBuilder((int) estimatedCapacity);
+    }
+
+    /**
+     * Normalizes whitespace in a String.
+     *
+     * <p>
+     * Removes leading and trailing whitespace and replaces each remaining sequence of characters recognized by {@link Character#isWhitespace(char)}
+     * with a single ordinary space ({@code U+0020}). This includes Unicode whitespace beyond the characters matched by the default regular expression
+     * {@code \s}, such as EM SPACE ({@code U+2003}).
+     * </p>
+     *
+     * <p>
+     * Additionally, converts each non-breaking space ({@code U+00A0}) to an ordinary space, even though {@link Character#isWhitespace(char)} excludes it.
+     * These conversions do not collapse adjacent spaces: for example, <code>"a&#92;u00A0&#92;u00A0b"</code> becomes {@code "a  b"}. Finally,
+     * {@link String#trim()} removes
+     * leading and trailing characters whose values are at most {@code U+0020}, including converted non-breaking spaces. Other non-breaking spaces, such as
+     * FIGURE SPACE ({@code U+2007}) and NARROW NO-BREAK SPACE ({@code U+202F}), are preserved.
+     * </p>
+     *
+     * <p>
+     * This method was inspired by XPath's
+     * <a href="https://www.w3.org/TR/xpath/#function-normalize-space">normalize-space</a> function, but does not reproduce its behavior.
+     * XPath normalizes only XML
+     * whitespace ({@code U+0020}, {@code U+0009}, {@code U+000D}, and {@code U+000A}) and preserves non-breaking spaces. This method additionally normalizes
+     * Java whitespace, converts {@code U+00A0}, and trims leading and trailing control characters as described above.
+     * </p>
+     *
+     * @param str The source String to normalize whitespaces from, may be null.
+     * @return The modified string with whitespace normalized, {@code null} if null String input.
+     * @see Character#isWhitespace(char)
      * @see #trim(String)
      * @see <a href="https://www.w3.org/TR/xpath/#function-normalize-space">https://www.w3.org/TR/xpath/#function-normalize-space</a>
      * @since 3.0
@@ -5414,7 +5663,7 @@ public class StringUtils {
      * Finds the n-th index within a CharSequence, handling {@code null}. This method uses {@link String#indexOf(String)} if possible.
      * <p>
      * <strong>Note:</strong> The code starts looking for a match at the start of the target, incrementing the starting index by one after each successful match
-     * (unless {@code searchStr} is an empty string in which case the position is never incremented and {@code 0} is returned immediately). This means that
+     * (unless {@code searchStr} is an empty string, in which case the position is never incremented and {@code 0} is returned immediately). This means that
      * matches may overlap.
      * </p>
      * <p>
@@ -5451,17 +5700,19 @@ public class StringUtils {
      * </pre>
      *
      * <p>
-     * Note that 'head(CharSequence str, int n)' may be implemented as:
+     * Note that {@code head(String str, int n)} may be implemented as follows for a non-null {@link String} containing at least {@code n} newline
+     * characters ({@code '\n'}), where {@code n > 0}. The result contains the first {@code n} lines, using {@code '\n'} as the line separator and
+     * excluding the final separator:
      * </p>
      *
      * <pre>
-     * str.substring(0, lastOrdinalIndexOf(str, "\n", n))
+     * str.substring(0, ordinalIndexOf(str, "\n", n))
      * </pre>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @param ordinal   the n-th {@code searchStr} to find.
-     * @return the n-th index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @param ordinal   The n-th {@code searchStr} to find.
+     * @return The n-th index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
      * @since 2.1
      * @since 3.0 Changed signature from ordinalIndexOf(String, String, int) to ordinalIndexOf(CharSequence, CharSequence, int)
      */
@@ -5471,26 +5722,27 @@ public class StringUtils {
 
     /**
      * Finds the n-th index within a String, handling {@code null}. This method uses {@link String#indexOf(String)} if possible.
+     *
      * <p>
-     * Note that matches may overlap
-     * <p>
+     * Note that matches may overlap.
+     * </p>
      *
      * <p>
      * A {@code null} CharSequence will return {@code -1}.
      * </p>
      *
-     * @param str       the CharSequence to check, may be null.
-     * @param searchStr the CharSequence to find, may be null.
-     * @param ordinal   the n-th {@code searchStr} to find, overlapping matches are allowed.
+     * @param str       The CharSequence to check, may be null.
+     * @param searchStr The CharSequence to find, may be null.
+     * @param ordinal   The n-th {@code searchStr} to find, overlapping matches are allowed.
      * @param lastIndex true if lastOrdinalIndexOf() otherwise false if ordinalIndexOf().
-     * @return the n-th index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
+     * @return The n-th index of the search CharSequence, {@code -1} ({@code INDEX_NOT_FOUND}) if no match or {@code null} string input.
      */
     // Shared code between ordinalIndexOf(String, String, int) and lastOrdinalIndexOf(String, String, int)
     private static int ordinalIndexOf(final CharSequence str, final CharSequence searchStr, final int ordinal, final boolean lastIndex) {
         if (str == null || searchStr == null || ordinal <= 0) {
             return INDEX_NOT_FOUND;
         }
-        if (searchStr.length() == 0) {
+        if (isEmpty(searchStr)) {
             return lastIndex ? str.length() : 0;
         }
         int found = 0;
@@ -5519,6 +5771,12 @@ public class StringUtils {
      * length. The start index is always the smaller of the two indices.
      * </p>
      *
+     * <p>
+     * Indices are measured in UTF-16 code units. After the indices are limited to the String length and ordered, a start index inside a surrogate pair
+     * is moved to the start of the pair, and an end index inside a surrogate pair is moved past the pair. Consequently, equal start and end indices
+     * inside a surrogate pair replace the entire pair.
+     * </p>
+     *
      * <pre>
      * StringUtils.overlay(null, *, *, *)            = null
      * StringUtils.overlay("", "abc", 0, 0)          = "abc"
@@ -5531,13 +5789,15 @@ public class StringUtils {
      * StringUtils.overlay("abcdef", "zzzz", 2, 8)   = "abzzzz"
      * StringUtils.overlay("abcdef", "zzzz", -2, -3) = "zzzzabcdef"
      * StringUtils.overlay("abcdef", "zzzz", 8, 10)  = "abcdefzzzz"
+     * StringUtils.overlay("a😀b", "X", 2, 2)       = "aXb"
+     * StringUtils.overlay("a😀b", "", 2, 2)        = "ab"
      * </pre>
      *
-     * @param str     the String to do overlaying in, may be null.
-     * @param overlay the String to overlay, may be null.
-     * @param start   the position to start overlaying at.
-     * @param end     the position to stop overlaying before.
-     * @return overlayed String, {@code null} if null String input.
+     * @param str     The String to do overlaying in, may be null.
+     * @param overlay The String to overlay, null treated as empty.
+     * @param start   The position to start overlaying at, in UTF-16 code units.
+     * @param end     The position to stop overlaying before, in UTF-16 code units.
+     * @return overlaid String, {@code null} if null String input.
      * @since 2.0
      */
     public static String overlay(final String str, String overlay, int start, int end) {
@@ -5564,6 +5824,13 @@ public class StringUtils {
             final int temp = start;
             start = end;
             end = temp;
+        }
+        // keep both cuts off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, start)) {
+            start--;
+        }
+        if (splitsSurrogatePair(str, end)) {
+            end++;
         }
         return str.substring(0, start) + overlay + str.substring(end);
     }
@@ -5602,7 +5869,7 @@ public class StringUtils {
      * @return A new String if prefix was prepended, the same string otherwise.
      * @since 3.2
      * @deprecated Use {@link Strings#prependIfMissing(String, CharSequence, CharSequence...) Strings.CS.prependIfMissing(String, CharSequence,
-     *             CharSequence...)}
+     *             CharSequence...)}.
      */
     @Deprecated
     public static String prependIfMissing(final String str, final CharSequence prefix, final CharSequence... prefixes) {
@@ -5643,7 +5910,7 @@ public class StringUtils {
      * @return A new String if prefix was prepended, the same string otherwise.
      * @since 3.2
      * @deprecated Use {@link Strings#prependIfMissing(String, CharSequence, CharSequence...) Strings.CI.prependIfMissing(String, CharSequence,
-     *             CharSequence...)}
+     *             CharSequence...)}.
      */
     @Deprecated
     public static String prependIfMissingIgnoreCase(final String str, final CharSequence prefix, final CharSequence... prefixes) {
@@ -5664,9 +5931,9 @@ public class StringUtils {
      * StringUtils.remove("queued", 'z') = "queued"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the char to search for and remove, may be null.
-     * @return the substring with the char removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The character to remove.
+     * @return The String without occurrences of {@code remove}, or {@code null} if {@code str} is {@code null}.
      * @since 2.1
      */
     public static String remove(final String str, final char remove) {
@@ -5700,11 +5967,11 @@ public class StringUtils {
      * StringUtils.remove("queued", "zz") = "queued"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 2.1
-     * @deprecated Use {@link Strings#remove(String, String) Strings.CS.remove(String, String)}
+     * @deprecated Use {@link Strings#remove(String, String) Strings.CS.remove(String, String)}.
      */
     @Deprecated
     public static String remove(final String str, final String remove) {
@@ -5742,16 +6009,16 @@ public class StringUtils {
      * }</pre>
      *
      * @param text  text to remove from, may be null.
-     * @param regex the regular expression to which this string is to be matched.
-     * @return the text with any removes processed, {@code null} if null String input.
-     * @throws java.util.regex.PatternSyntaxException if the regular expression's syntax is invalid.
+     * @param regex The regular expression to which this string is to be matched.
+     * @return The text with any removes processed, {@code null} if null String input.
+     * @throws java.util.regex.PatternSyntaxException Thrown if the regular expression's syntax is invalid.
      * @see #replaceAll(String, String, String)
      * @see #removePattern(String, String)
      * @see String#replaceAll(String, String)
      * @see java.util.regex.Pattern
      * @see java.util.regex.Pattern#DOTALL
      * @since 3.5
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#removeAll(String, String)}.
      */
     @Deprecated
     public static String removeAll(final String text, final String regex) {
@@ -5776,11 +6043,11 @@ public class StringUtils {
      * StringUtils.removeEnd("abc", "")    = "abc"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 2.1
-     * @deprecated Use {@link Strings#removeEnd(String, CharSequence) Strings.CS.removeEnd(String, CharSequence)}
+     * @deprecated Use {@link Strings#removeEnd(String, CharSequence) Strings.CS.removeEnd(String, CharSequence)}.
      */
     @Deprecated
     public static String removeEnd(final String str, final String remove) {
@@ -5803,15 +6070,15 @@ public class StringUtils {
      * StringUtils.removeEndIgnoreCase("www.domain.com", ".com")   = "www.domain"
      * StringUtils.removeEndIgnoreCase("www.domain.com", "domain") = "www.domain.com"
      * StringUtils.removeEndIgnoreCase("abc", "")    = "abc"
-     * StringUtils.removeEndIgnoreCase("www.domain.com", ".COM") = "www.domain")
-     * StringUtils.removeEndIgnoreCase("www.domain.COM", ".com") = "www.domain")
+     * StringUtils.removeEndIgnoreCase("www.domain.com", ".COM") = "www.domain"
+     * StringUtils.removeEndIgnoreCase("www.domain.COM", ".com") = "www.domain"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for (case-insensitive) and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for (case-insensitive) and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 2.4
-     * @deprecated Use {@link Strings#removeEnd(String, CharSequence) Strings.CI.removeEnd(String, CharSequence)}
+     * @deprecated Use {@link Strings#removeEnd(String, CharSequence) Strings.CI.removeEnd(String, CharSequence)}.
      */
     @Deprecated
     public static String removeEndIgnoreCase(final String str, final String remove) {
@@ -5850,19 +6117,19 @@ public class StringUtils {
      * }</pre>
      *
      * @param text  text to remove from, may be null.
-     * @param regex the regular expression to which this string is to be matched.
-     * @return the text with the first replacement processed, {@code null} if null String input.
-     * @throws java.util.regex.PatternSyntaxException if the regular expression's syntax is invalid.
+     * @param regex The regular expression to which this string is to be matched.
+     * @return The text with the first replacement processed, {@code null} if null String input.
+     * @throws java.util.regex.PatternSyntaxException Thrown if the regular expression's syntax is invalid.
      * @see #replaceFirst(String, String, String)
      * @see String#replaceFirst(String, String)
      * @see java.util.regex.Pattern
      * @see java.util.regex.Pattern#DOTALL
      * @since 3.5
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#removeFirst(String, String)}.
      */
     @Deprecated
     public static String removeFirst(final String text, final String regex) {
-        return replaceFirst(text, regex, EMPTY);
+        return RegExUtils.removeFirst(text, regex);
     }
 
     /**
@@ -5884,11 +6151,11 @@ public class StringUtils {
      * StringUtils.removeIgnoreCase("queued", "zZ") = "queued"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for (case-insensitive) and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for (case-insensitive) and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 3.5
-     * @deprecated Use {@link Strings#remove(String, String) Strings.CI.remove(String, String)}
+     * @deprecated Use {@link Strings#remove(String, String) Strings.CI.remove(String, String)}.
      */
     @Deprecated
     public static String removeIgnoreCase(final String str, final String remove) {
@@ -5900,7 +6167,7 @@ public class StringUtils {
      *
      * This call is a {@code null} safe equivalent to:
      * <ul>
-     * <li>{@code source.replaceAll(&quot;(?s)&quot; + regex, StringUtils.EMPTY)}</li>
+     * <li>{@code source.replaceAll("(?s)" + regex, StringUtils.EMPTY)}</li>
      * <li>{@code Pattern.compile(regex, Pattern.DOTALL).matcher(source).replaceAll(StringUtils.EMPTY)}</li>
      * </ul>
      *
@@ -5915,41 +6182,39 @@ public class StringUtils {
      * StringUtils.removePattern("ABCabc123", "[a-z]")    = "ABC123"
      * }</pre>
      *
-     * @param source the source string.
-     * @param regex  the regular expression to which this string is to be matched.
+     * @param source The source string.
+     * @param regex  The regular expression to which this string is to be matched.
      * @return The resulting {@link String}.
      * @see #replacePattern(String, String, String)
      * @see String#replaceAll(String, String)
      * @see Pattern#DOTALL
      * @since 3.2
      * @since 3.5 Changed {@code null} reference passed to this method is a no-op.
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#removePattern(CharSequence, String)}.
      */
     @Deprecated
     public static String removePattern(final String source, final String regex) {
-        return RegExUtils.removePattern(source, regex);
+        return RegExUtils.removePattern((CharSequence) source, regex);
     }
 
     /**
      * Removes a char only if it is at the beginning of a source string, otherwise returns the source string.
      *
      * <p>
-     * A {@code null} source string will return {@code null}. An empty ("") source string will return the empty string. A {@code null} search char will return
-     * the source string.
+     * A {@code null} source string will return {@code null}. An empty ("") source string will return the empty string.
      * </p>
      *
      * <pre>
      * StringUtils.removeStart(null, *)      = null
      * StringUtils.removeStart("", *)        = ""
-     * StringUtils.removeStart(*, null)      = *
      * StringUtils.removeStart("/path", '/') = "path"
      * StringUtils.removeStart("path", '/')  = "path"
-     * StringUtils.removeStart("path", 0)    = "path"
+     * StringUtils.removeStart("path", '\0') = "path"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the char to search for and remove.
-     * @return the substring with the char removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The char to search for and remove.
+     * @return The substring with the char removed if found, {@code null} if null String input.
      * @since 3.13.0
      */
     public static String removeStart(final String str, final char remove) {
@@ -5977,11 +6242,11 @@ public class StringUtils {
      * StringUtils.removeStart("abc", "")                  = "abc"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 2.1
-     * @deprecated Use {@link Strings#removeStart(String, CharSequence) Strings.CS.removeStart(String, CharSequence)}
+     * @deprecated Use {@link Strings#removeStart(String, CharSequence) Strings.CS.removeStart(String, CharSequence)}.
      */
     @Deprecated
     public static String removeStart(final String str, final String remove) {
@@ -6007,11 +6272,11 @@ public class StringUtils {
      * StringUtils.removeStartIgnoreCase("abc", "")                  = "abc"
      * </pre>
      *
-     * @param str    the source String to search, may be null.
-     * @param remove the String to search for (case-insensitive) and remove, may be null.
-     * @return the substring with the string removed if found, {@code null} if null String input.
+     * @param str    The source String to search, may be null.
+     * @param remove The String to search for (case-insensitive) and remove, may be null.
+     * @return The substring with the string removed if found, {@code null} if null String input.
      * @since 2.4
-     * @deprecated Use {@link Strings#removeStart(String, CharSequence) Strings.CI.removeStart(String, CharSequence)}
+     * @deprecated Use {@link Strings#removeStart(String, CharSequence) Strings.CI.removeStart(String, CharSequence)}.
      */
     @Deprecated
     public static String removeStartIgnoreCase(final String str, final String remove) {
@@ -6046,7 +6311,7 @@ public class StringUtils {
     }
 
     /**
-     * Repeats a String {@code repeat} times to form a new String.
+     * Repeats a String {@code count} times.
      *
      * <pre>
      * StringUtils.repeat(null, 2) = null
@@ -6057,9 +6322,10 @@ public class StringUtils {
      * StringUtils.repeat("a", -2) = ""
      * </pre>
      *
-     * @param repeat the String to repeat, may be null.
-     * @param count  number of times to repeat str, negative treated as zero.
-     * @return a new String consisting of the original String repeated, {@code null} if null String input.
+     * @param repeat The String to repeat, may be null.
+     * @param count  The number of repetitions. Negative values are treated as zero.
+     * @return The repeated String, or {@code null} if {@code repeat} is {@code null}.
+     * @throws IllegalArgumentException Thrown if the requested result length exceeds {@link Integer#MAX_VALUE}.
      */
     public static String repeat(final String repeat, final int count) {
         // Performance tuned for 2.0 (JDK1.4)
@@ -6076,7 +6342,12 @@ public class StringUtils {
         if (inputLength == 1 && count <= PAD_LIMIT) {
             return repeat(repeat.charAt(0), count);
         }
-        final int outputLength = inputLength * count;
+        final int outputLength;
+        try {
+            outputLength = Math.multiplyExact(inputLength, count);
+        } catch (final Exception e) {
+            throw new IllegalArgumentException("The requested result is too large for a String.");
+        }
         switch (inputLength) {
         case 1:
             return repeat(repeat.charAt(0), count);
@@ -6099,7 +6370,7 @@ public class StringUtils {
     }
 
     /**
-     * Repeats a String {@code repeat} times to form a new String, with a String separator injected each time.
+     * Repeats a String {@code count} times, with a separator between successive copies.
      *
      * <pre>
      * StringUtils.repeat(null, null, 2) = null
@@ -6110,19 +6381,36 @@ public class StringUtils {
      * StringUtils.repeat("?", ", ", 3)  = "?, ?, ?"
      * </pre>
      *
-     * @param repeat    the String to repeat, may be null.
-     * @param separator the String to inject, may be null.
-     * @param count     number of times to repeat str, negative treated as zero.
-     * @return a new String consisting of the original String repeated, {@code null} if null String input.
+     * @param repeat    The String to repeat, may be null.
+     * @param separator The String to inject, may be null.
+     * @param count     The number of repetitions. Negative values are treated as zero.
+     * @return A String consisting of the original String repeated with separators, {@code null} if null String input.
+     * @throws IllegalArgumentException Thrown if the requested result length exceeds {@link Integer#MAX_VALUE}.
      * @since 2.5
      */
     public static String repeat(final String repeat, final String separator, final int count) {
-        if (repeat == null || separator == null) {
+        if (repeat == null || isEmpty(separator)) {
             return repeat(repeat, count);
         }
-        // given that repeat(String, int) is quite optimized, better to rely on it than try and splice this into it
-        final String result = repeat(repeat + separator, count);
-        return Strings.CS.removeEnd(result, separator);
+        if (count <= 0) {
+            return EMPTY;
+        }
+        if (count == 1) {
+            return repeat;
+        }
+        if (repeat.isEmpty()) {
+            return repeat(separator, count - 1);
+        }
+        final long outputLength = (long) repeat.length() * count + (long) separator.length() * (count - 1);
+        if (outputLength > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("The requested result is too large for a String.");
+        }
+        final StringBuilder builder = new StringBuilder((int) outputLength);
+        builder.append(repeat);
+        for (int i = 1; i < count; i++) {
+            builder.append(separator).append(repeat);
+        }
+        return builder.toString();
     }
 
     /**
@@ -6144,11 +6432,11 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for, may be null.
-     * @param replacement  the String to replace it with, may be null.
-     * @return the text with any replacements processed, {@code null} if null String input.
+     * @param searchString The String to search for, may be null.
+     * @param replacement  The String to replace it with, may be null.
+     * @return The text with any replacements processed, {@code null} if null String input.
      * @see #replace(String text, String searchString, String replacement, int max)
-     * @deprecated Use {@link Strings#replace(String, String, String) Strings.CS.replace(String, String, String)}
+     * @deprecated Use {@link Strings#replace(String, String, String) Strings.CS.replace(String, String, String)}.
      */
     @Deprecated
     public static String replace(final String text, final String searchString, final String replacement) {
@@ -6178,11 +6466,11 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for, may be null.
-     * @param replacement  the String to replace it with, may be null.
+     * @param searchString The String to search for, may be null.
+     * @param replacement  The String to replace it with, may be null.
      * @param max          maximum number of values to replace, or {@code -1} if no maximum.
-     * @return the text with any replacements processed, {@code null} if null String input.
-     * @deprecated Use {@link Strings#replace(String, String, String, int) Strings.CS.replace(String, String, String, int)}
+     * @return The text with any replacements processed, {@code null} if null String input.
+     * @deprecated Use {@link Strings#replace(String, String, String, int) Strings.CS.replace(String, String, String, int)}.
      */
     @Deprecated
     public static String replace(final String text, final String searchString, final String replacement, final int max) {
@@ -6224,16 +6512,16 @@ public class StringUtils {
      * }</pre>
      *
      * @param text        text to search and replace in, may be null.
-     * @param regex       the regular expression to which this string is to be matched.
-     * @param replacement the string to be substituted for each match.
-     * @return the text with any replacements processed, {@code null} if null String input.
-     * @throws java.util.regex.PatternSyntaxException if the regular expression's syntax is invalid.
+     * @param regex       The regular expression to which this string is to be matched.
+     * @param replacement The string to be substituted for each match.
+     * @return The text with any replacements processed, {@code null} if null String input.
+     * @throws java.util.regex.PatternSyntaxException Thrown if the regular expression's syntax is invalid.
      * @see #replacePattern(String, String, String)
      * @see String#replaceAll(String, String)
      * @see java.util.regex.Pattern
      * @see java.util.regex.Pattern#DOTALL
      * @since 3.5
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#replaceAll(String, String, String)}.
      */
     @Deprecated
     public static String replaceAll(final String text, final String regex, final String replacement) {
@@ -6255,8 +6543,8 @@ public class StringUtils {
      * </pre>
      *
      * @param str         String to replace characters in, may be null.
-     * @param searchChar  the character to search for, may be null.
-     * @param replaceChar the character to replace, may be null.
+     * @param searchChar  The character to replace.
+     * @param replaceChar The replacement character.
      * @return modified String, {@code null} if null string input.
      * @since 2.0
      */
@@ -6268,21 +6556,20 @@ public class StringUtils {
     }
 
     /**
-     * Replaces multiple characters in a String in one go. This method can also be used to delete characters.
+     * Replaces or deletes Unicode code points in a String.
      *
      * <p>
-     * For example:<br>
-     * {@code replaceChars(&quot;hello&quot;, &quot;ho&quot;, &quot;jy&quot;) = jelly}.
+     * Each code point in {@code searchChars} maps to the code point at the same position in {@code replaceChars}. A surrogate pair counts as one code point.
+     * An unpaired surrogate matches only the same unpaired surrogate. For duplicate search code points, the first position determines the replacement.
      * </p>
      *
      * <p>
-     * A {@code null} string input returns {@code null}. An empty ("") string input returns an empty string. A null or empty set of search characters returns
-     * the input string.
+     * A matching code point with no corresponding replacement is deleted. A {@code null} or empty {@code replaceChars} deletes all matches.
+     * Extra replacement code points are ignored. Replacements are not searched again.
      * </p>
      *
      * <p>
-     * The length of the search characters should normally equal the length of the replace characters. If the search characters is longer, then the extra search
-     * characters are deleted. If the search characters is shorter, then the extra replace characters are ignored.
+     * Returns {@code str} unchanged if {@code str} or {@code searchChars} is {@code null} or empty.
      * </p>
      *
      * <pre>
@@ -6295,47 +6582,101 @@ public class StringUtils {
      * StringUtils.replaceChars("abcba", "bc", "yz")  = "ayzya"
      * StringUtils.replaceChars("abcba", "bc", "y")   = "ayya"
      * StringUtils.replaceChars("abcba", "bc", "yzx") = "ayzya"
+     * StringUtils.replaceChars("hello", "ho", "jy")  = "jelly"
+     * StringUtils.replaceChars("ab", "ab", "😀x")    = "😀x"
+     * StringUtils.replaceChars("😀😁", "😀", "x")    = "x😁"
      * </pre>
      *
-     * @param str          String to replace characters in, may be null.
-     * @param searchChars  a set of characters to search for, may be null.
-     * @param replaceChars a set of characters to replace, may be null.
-     * @return modified String, {@code null} if null string input.
+     * @param str          The String to modify, may be {@code null}.
+     * @param searchChars  The code points to search for, may be {@code null}.
+     * @param replaceChars The replacement code points, may be {@code null}.
+     * @return The resulting String, or {@code null} if {@code str} is {@code null}.
      * @since 2.0
      */
-    public static String replaceChars(final String str, final String searchChars, String replaceChars) {
+    public static String replaceChars(final String str, final String searchChars, final String replaceChars) {
         if (isEmpty(str) || isEmpty(searchChars)) {
             return str;
         }
-        replaceChars = ObjectUtils.toString(replaceChars);
-        boolean modified = false;
-        final int replaceCharsLength = replaceChars.length();
-        final int strLength = str.length();
-        final StringBuilder buf = new StringBuilder(strLength);
-        for (int i = 0; i < strLength; i++) {
-            final char ch = str.charAt(i);
-            final int index = searchChars.indexOf(ch);
-            if (index >= 0) {
-                modified = true;
-                if (index < replaceCharsLength) {
-                    buf.append(replaceChars.charAt(index));
-                }
-            } else {
-                buf.append(ch);
-            }
+        final int firstCodePoint = searchChars.codePointAt(0);
+        if (searchChars.length() == Character.charCount(firstCodePoint)) {
+            final int firstMatch = indexOfCodePoint(str, firstCodePoint);
+            return firstMatch == INDEX_NOT_FOUND ? str : replaceChars(str, searchChars, replaceChars, firstMatch, 0);
         }
-        if (modified) {
-            return buf.toString();
+        for (int i = 0; i < str.length();) {
+            final int codePoint = str.codePointAt(i);
+            final int index = indexOfCodePoint(searchChars, codePoint);
+            if (index >= 0) {
+                return replaceChars(str, searchChars, replaceChars, i, index);
+            }
+            i += Character.charCount(codePoint);
         }
         return str;
     }
 
     /**
-     * Replaces all occurrences of Strings within another String.
+     * Replaces or deletes code points starting at the first match, reusing its position in the search String.
+     *
+     * @param str              The input String.
+     * @param searchChars      The code points to search for.
+     * @param replaceChars     The replacement code points, may be {@code null}.
+     * @param firstMatch       The UTF-16 index of the first match in {@code str}.
+     * @param firstSearchIndex The UTF-16 index of that code point's first occurrence in {@code searchChars}.
+     * @return The resulting String.
+     */
+    private static String replaceChars(final String str, final String searchChars, String replaceChars, final int firstMatch, final int firstSearchIndex) {
+        replaceChars = ObjectUtils.toString(replaceChars);
+        final StringBuilder buf = new StringBuilder(str.length());
+        int alignedStart = 0;
+        int searchOffset = 0;
+        int replaceOffset = 0;
+        int start = 0;
+        for (int i = firstMatch; i < str.length();) {
+            final int codePoint = str.codePointAt(i);
+            final int index = i == firstMatch ? firstSearchIndex : indexOfCodePoint(searchChars, codePoint);
+            final int next = i + Character.charCount(codePoint);
+            if (index >= 0) {
+                if (start < i) {
+                    buf.append(str, start, i);
+                }
+                // A match before the cached range may have a different offset in replaceChars.
+                if (index < alignedStart) {
+                    alignedStart = 0;
+                    searchOffset = 0;
+                    replaceOffset = 0;
+                }
+                while (searchOffset < index && replaceOffset < replaceChars.length()) {
+                    final int searchWidth = Character.charCount(searchChars.codePointAt(searchOffset));
+                    final int replaceWidth = Character.charCount(replaceChars.codePointAt(replaceOffset));
+                    searchOffset += searchWidth;
+                    replaceOffset += replaceWidth;
+                    if (searchWidth != replaceWidth) {
+                        alignedStart = searchOffset;
+                    }
+                }
+                // From alignedStart through searchOffset, the distance back to a match is the same in both strings.
+                if (index <= searchOffset) {
+                    final int offset = replaceOffset - (searchOffset - index);
+                    if (offset < replaceChars.length()) {
+                        buf.appendCodePoint(replaceChars.codePointAt(offset));
+                    }
+                }
+                start = next;
+            }
+            i = next;
+        }
+        return buf.append(str, start, str.length()).toString();
+    }
+
+    /**
+     * Replaces matching substrings in a single pass over the original String.
      *
      * <p>
-     * A {@code null} reference passed to this method is a no-op, or if any "search string" or "string to replace" is null, that replace will be ignored. This
-     * will not repeat. For repeating replaces, call the overloaded method.
+     * If any argument is {@code null} or empty, this method returns {@code text} unchanged. It ignores pairs with a {@code null} or empty search string or a
+     * {@code null} replacement. An empty replacement deletes the match.
+     * </p>
+     *
+     * <p>
+     * To search the result of each pass for further matches, use {@link #replaceEachRepeatedly(String, String[], String[])}.
      * </p>
      *
      * <pre>
@@ -6353,63 +6694,49 @@ public class StringUtils {
      * </pre>
      *
      * @param text            text to search and replace in, no-op if null.
-     * @param searchList      the Strings to search for, no-op if null.
-     * @param replacementList the Strings to replace them with, no-op if null.
-     * @return the text with any replacements processed, {@code null} if null String input.
-     * @throws IllegalArgumentException if the lengths of the arrays are not the same (null is ok, and/or size 0).
+     * @param searchList      The Strings to search for, no-op if null.
+     * @param replacementList The Strings to replace them with, no-op if null.
+     * @return The text with any replacements processed, {@code null} if null String input.
+     * @throws IllegalArgumentException Thrown if the text and both arrays are nonempty and the arrays have different lengths.
      * @since 2.4
      */
     public static String replaceEach(final String text, final String[] searchList, final String[] replacementList) {
-        return replaceEach(text, searchList, replacementList, false, 0);
+        return replaceEachOnce(text, searchList, replacementList);
     }
 
     /**
-     * Replace all occurrences of Strings within another String. This is a private recursive helper method for
-     * {@link #replaceEachRepeatedly(String, String[], String[])} and {@link #replaceEach(String, String[], String[])}
-     *
-     * <p>
-     * A {@code null} reference passed to this method is a no-op, or if any "search string" or "string to replace" is null, that replace will be ignored.
-     * </p>
+     * Performs a single pass for {@link #replaceEach(String, String[], String[])} and {@link #replaceEachRepeatedly(String, String[], String[])}.
      *
      * <pre>
-     *  StringUtils.replaceEach(null, *, *, *, *)                                                     = null
-     *  StringUtils.replaceEach("", *, *, *, *)                                                       = ""
-     *  StringUtils.replaceEach("aba", null, null, *, *)                                              = "aba"
-     *  StringUtils.replaceEach("aba", new String[0], null, *, *)                                     = "aba"
-     *  StringUtils.replaceEach("aba", null, new String[0], *, *)                                     = "aba"
-     *  StringUtils.replaceEach("aba", new String[]{"a"}, null, *, *)                                 = "aba"
-     *  StringUtils.replaceEach("aba", new String[]{"a"}, new String[]{""}, *, >=0)                   = "b"
-     *  StringUtils.replaceEach("aba", new String[]{null}, new String[]{"a"}, *, >=0)                 = "aba"
-     *  StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"w", "t"}, *, >=0)     = "wcte"
-     *  (example of how it repeats)
-     *  StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"d", "t"}, false, >=0) = "dcte"
-     *  StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"d", "t"}, true, >=2)  = "tcte"
-     *  StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"d", "ab"}, *, *)      = IllegalStateException
+     *  StringUtils.replaceEachOnce(null, *, *)                                                = null
+     *  StringUtils.replaceEachOnce("", *, *)                                                  = ""
+     *  StringUtils.replaceEachOnce("aba", null, null)                                         = "aba"
+     *  StringUtils.replaceEachOnce("aba", new String[0], null)                                = "aba"
+     *  StringUtils.replaceEachOnce("aba", null, new String[0])                                = "aba"
+     *  StringUtils.replaceEachOnce("aba", new String[]{"a"}, null)                            = "aba"
+     *  StringUtils.replaceEachOnce("aba", new String[]{"a"}, new String[]{""})                = "b"
+     *  StringUtils.replaceEachOnce("aba", new String[]{null}, new String[]{"a"})              = "aba"
+     *  StringUtils.replaceEachOnce("abcde", new String[]{"ab", "d"}, new String[]{"w", "t"})  = "wcte"
+     *  StringUtils.replaceEachOnce("abcde", new String[]{"ab", "d"}, new String[]{"d", "t"})  = "dcte"
      * </pre>
      *
+     * <p>
+     * When no replacement is performed, the {@code text} argument is returned unchanged (same reference); callers rely on this to detect convergence.
+     * </p>
+     *
      * @param text            text to search and replace in, no-op if null.
-     * @param searchList      the Strings to search for, no-op if null.
-     * @param replacementList the Strings to replace them with, no-op if null.
-     * @param repeat          if true, then replace repeatedly until there are no more possible replacements or timeToLive < 0.
-     * @param timeToLive      if less than 0 then there is a circular reference and endless loop.
-     * @return the text with any replacements processed, {@code null} if null String input.
-     * @throws IllegalStateException    if the search is repeating and there is an endless loop due to outputs of one being inputs to another.
-     * @throws IllegalArgumentException if the lengths of the arrays are not the same (null is ok, and/or size 0).
+     * @param searchList      The Strings to search for, no-op if null.
+     * @param replacementList The Strings to replace them with, no-op if null.
+     * @return The text with any replacements processed, {@code null} if null String input.
+     * @throws IllegalArgumentException Thrown if the text and both arrays are nonempty and the arrays have different lengths.
      * @since 2.4
      */
-    private static String replaceEach(
-            final String text, final String[] searchList, final String[] replacementList, final boolean repeat, final int timeToLive) {
+    private static String replaceEachOnce(final String text, final String[] searchList, final String[] replacementList) {
 
-        // mchyzer Performance note: This creates very few new objects (one major goal)
+        // Performance note: This creates very few new objects (one major goal)
         // let me know if there are performance requests, we can create a harness to measure
         if (isEmpty(text) || ArrayUtils.isEmpty(searchList) || ArrayUtils.isEmpty(replacementList)) {
             return text;
-        }
-
-        // if recursing, this shouldn't be less than 0
-        if (timeToLive < 0) {
-            throw new IllegalStateException("Aborting to protect against StackOverflowError - " +
-                "output of one loop is the input of another");
         }
 
         final int searchLength = searchList.length;
@@ -6423,8 +6750,8 @@ public class StringUtils {
                 + replacementLength);
         }
 
-        // keep track of which still have matches
-        final boolean[] noMoreMatchesForReplIndex = new boolean[searchLength];
+        // Keep the next match for each rule so that distant matches are not searched for again after every replacement.
+        final int[] nextMatchIndices = new int[searchLength];
 
         // index on index that the match was found
         int textIndex = -1;
@@ -6432,22 +6759,14 @@ public class StringUtils {
         int tempIndex;
 
         // index of replace array that will replace the search string found
-        // NOTE: logic duplicated below START
         for (int i = 0; i < searchLength; i++) {
-            if (noMoreMatchesForReplIndex[i] || isEmpty(searchList[i]) || replacementList[i] == null) {
-                continue;
-            }
-            tempIndex = text.indexOf(searchList[i]);
-
-            // see if we need to keep searching for this
-            if (tempIndex == -1) {
-                noMoreMatchesForReplIndex[i] = true;
-            } else if (textIndex == -1 || tempIndex < textIndex) {
+            tempIndex = isEmpty(searchList[i]) || replacementList[i] == null ? -1 : text.indexOf(searchList[i]);
+            nextMatchIndices[i] = tempIndex;
+            if (tempIndex != -1 && (textIndex == -1 || tempIndex < textIndex)) {
                 textIndex = tempIndex;
                 replaceIndex = i;
             }
         }
-        // NOTE: logic mostly below END
 
         // no search strings found, we are done
         if (textIndex == -1) {
@@ -6458,6 +6777,8 @@ public class StringUtils {
 
         // get a good guess on the size of the result buffer so it doesn't have to double if it goes over a bit
         int increase = 0;
+        // Cap estimated growth at 20%; the initial capacity is only a hint.
+        final int increaseLimit = text.length() / 5;
 
         // count the replacement text elements that are larger than their corresponding text being replaced
         for (int i = 0; i < searchList.length; i++) {
@@ -6466,18 +6787,15 @@ public class StringUtils {
             }
             final int greater = replacementList[i].length() - searchList[i].length();
             if (greater > 0) {
-                increase += 3 * greater; // assume 3 matches
+                increase = (int) Math.min(increaseLimit, increase + 3L * greater); // assume 3 matches
             }
         }
-        // have upper-bound at 20% increase, then let Java take over
-        increase = Math.min(increase, text.length() / 5);
-
-        final StringBuilder buf = new StringBuilder(text.length() + increase);
+        final StringBuilder buf = newStringBuilder((long) text.length() + increase);
 
         while (textIndex != -1) {
 
-            for (int i = start; i < textIndex; i++) {
-                buf.append(text.charAt(i));
+            if (start < textIndex) {
+                buf.append(text, start, textIndex);
             }
             buf.append(replacementList[replaceIndex]);
 
@@ -6486,41 +6804,33 @@ public class StringUtils {
             textIndex = -1;
             replaceIndex = -1;
             // find the next earliest match
-            // NOTE: logic mostly duplicated above START
             for (int i = 0; i < searchLength; i++) {
-                if (noMoreMatchesForReplIndex[i] || isEmpty(searchList[i]) || replacementList[i] == null) {
+                tempIndex = nextMatchIndices[i];
+                if (tempIndex == -1) {
                     continue;
                 }
-                tempIndex = text.indexOf(searchList[i], start);
-
-                // see if we need to keep searching for this
-                if (tempIndex == -1) {
-                    noMoreMatchesForReplIndex[i] = true;
-                } else if (textIndex == -1 || tempIndex < textIndex) {
+                if (tempIndex < start) {
+                    // A replacement may consume this match, including a match of another overlapping rule.
+                    tempIndex = text.indexOf(searchList[i], start);
+                    nextMatchIndices[i] = tempIndex;
+                }
+                if (tempIndex != -1 && (textIndex == -1 || tempIndex < textIndex)) {
                     textIndex = tempIndex;
                     replaceIndex = i;
                 }
             }
-            // NOTE: logic duplicated above END
 
         }
-        final int textLength = text.length();
-        for (int i = start; i < textLength; i++) {
-            buf.append(text.charAt(i));
-        }
-        final String result = buf.toString();
-        if (!repeat) {
-            return result;
-        }
-
-        return replaceEach(result, searchList, replacementList, repeat, timeToLive - 1);
+        buf.append(text, start, text.length());
+        return buf.toString();
     }
 
     /**
-     * Replaces all occurrences of Strings within another String.
+     * Replaces matching substrings repeatedly, searching the result of each pass until a pass makes no replacements.
      *
      * <p>
-     * A {@code null} reference passed to this method is a no-op, or if any "search string" or "string to replace" is null, that replace will be ignored.
+     * If any argument is {@code null} or empty, this method returns {@code text} unchanged. As with {@link #replaceEach(String, String[], String[])},
+     * each pass ignores pairs with a {@code null} or empty search string or a {@code null} replacement. An empty replacement deletes the match.
      * </p>
      *
      * <pre>
@@ -6535,20 +6845,32 @@ public class StringUtils {
      *  StringUtils.replaceEachRepeatedly("abcde", new String[]{"ab", "d"}, new String[]{"w", "t"})  = "wcte"
      *  (example of how it repeats)
      *  StringUtils.replaceEachRepeatedly("abcde", new String[]{"ab", "d"}, new String[]{"d", "t"})  = "tcte"
-     *  StringUtils.replaceEachRepeatedly("abcde", new String[]{"ab", "d"}, new String[]{"d", "ab"}) = IllegalStateException
+     *  StringUtils.replaceEachRepeatedly("abcde", new String[]{"ab", "d"}, new String[]{"d", "ab"}) = Throws {@link IllegalStateException}
      * </pre>
      *
      * @param text            text to search and replace in, no-op if null.
-     * @param searchList      the Strings to search for, no-op if null.
-     * @param replacementList the Strings to replace them with, no-op if null.
-     * @return the text with any replacements processed, {@code null} if null String input.
-     * @throws IllegalStateException    if the search is repeating and there is an endless loop due to outputs of one being inputs to another.
-     * @throws IllegalArgumentException if the lengths of the arrays are not the same (null is ok, and/or size 0).
+     * @param searchList      The Strings to search for, no-op if null.
+     * @param replacementList The Strings to replace them with, no-op if null.
+     * @return The text with any replacements processed, {@code null} if null String input.
+     * @throws IllegalStateException    Thrown if replacement does not finish within the iteration limit, including endless loops and terminating
+     *                                  replacements that require too many passes.
+     * @throws IllegalArgumentException Thrown if the text and both arrays are nonempty and the arrays have different lengths.
      * @since 2.4
      */
     public static String replaceEachRepeatedly(final String text, final String[] searchList, final String[] replacementList) {
-        final int timeToLive = Math.max(ArrayUtils.getLength(searchList), DEFAULT_TTL);
-        return replaceEach(text, searchList, replacementList, true, timeToLive);
+        // The iteration budget is a fixed constant, deliberately independent of the caller-supplied
+        // searchList length: deriving the budget from the input would let the input size choose the
+        // recursion depth/amplification (formerly a real StackOverflowError on large search lists).
+        String result = text;
+        for (int timeToLive = DEFAULT_TTL; timeToLive >= 0; timeToLive--) {
+            final String next = replaceEachOnce(result, searchList, replacementList);
+            if (next == result) {
+                // No replacement was performed; converged.
+                return result;
+            }
+            result = next;
+        }
+        throw new IllegalStateException("Replacement iteration limit exceeded");
     }
 
     /**
@@ -6586,19 +6908,38 @@ public class StringUtils {
      * }</pre>
      *
      * @param text        text to search and replace in, may be null.
-     * @param regex       the regular expression to which this string is to be matched.
-     * @param replacement the string to be substituted for the first match.
-     * @return the text with the first replacement processed, {@code null} if null String input.
-     * @throws java.util.regex.PatternSyntaxException if the regular expression's syntax is invalid.
+     * @param regex       The regular expression to which this string is to be matched.
+     * @param replacement The string to be substituted for the first match.
+     * @return The text with the first replacement processed, {@code null} if null String input.
+     * @throws java.util.regex.PatternSyntaxException Thrown if the regular expression's syntax is invalid.
      * @see String#replaceFirst(String, String)
      * @see java.util.regex.Pattern
      * @see java.util.regex.Pattern#DOTALL
      * @since 3.5
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#replaceFirst(String, String, String)}.
      */
     @Deprecated
     public static String replaceFirst(final String text, final String regex, final String replacement) {
         return RegExUtils.replaceFirst(text, regex, replacement);
+    }
+
+    /**
+     * Replaces the first code point and copies the remaining UTF-16 code units unchanged.
+     *
+     * @param str            The non-empty input String.
+     * @param firstCodePoint The first code point of the input.
+     * @param replacement    The replacement code point.
+     * @return The resulting String, or the original String if the first code point is unchanged.
+     */
+    private static String replaceFirstCodePoint(final String str, final int firstCodePoint, final int replacement) {
+        if (firstCodePoint == replacement) {
+            return str;
+        }
+        final int suffixStart = Character.charCount(firstCodePoint);
+        if (suffixStart == str.length()) {
+            return new String(Character.toChars(replacement));
+        }
+        return new StringBuilder(str.length()).appendCodePoint(replacement).append(str, suffixStart, str.length()).toString();
     }
 
     /**
@@ -6620,12 +6961,12 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for (case-insensitive), may be null.
-     * @param replacement  the String to replace it with, may be null.
-     * @return the text with any replacements processed, {@code null} if null String input.
+     * @param searchString The String to search for (case-insensitive), may be null.
+     * @param replacement  The String to replace it with, may be null.
+     * @return The text with any replacements processed, {@code null} if null String input.
      * @see #replaceIgnoreCase(String text, String searchString, String replacement, int max)
      * @since 3.5
-     * @deprecated Use {@link Strings#replace(String, String, String) Strings.CI.replace(String, String, String)}
+     * @deprecated Use {@link Strings#replace(String, String, String) Strings.CI.replace(String, String, String)}.
      */
     @Deprecated
     public static String replaceIgnoreCase(final String text, final String searchString, final String replacement) {
@@ -6655,12 +6996,12 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for (case-insensitive), may be null.
-     * @param replacement  the String to replace it with, may be null.
+     * @param searchString The String to search for (case-insensitive), may be null.
+     * @param replacement  The String to replace it with, may be null.
      * @param max          maximum number of values to replace, or {@code -1} if no maximum.
-     * @return the text with any replacements processed, {@code null} if null String input.
+     * @return The text with any replacements processed, {@code null} if null String input.
      * @since 3.5
-     * @deprecated Use {@link Strings#replace(String, String, String, int) Strings.CI.replace(String, String, String, int)}
+     * @deprecated Use {@link Strings#replace(String, String, String, int) Strings.CI.replace(String, String, String, int)}.
      */
     @Deprecated
     public static String replaceIgnoreCase(final String text, final String searchString, final String replacement, final int max) {
@@ -6686,11 +7027,11 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for, may be null.
-     * @param replacement  the String to replace with, may be null.
-     * @return the text with any replacements processed, {@code null} if null String input.
+     * @param searchString The String to search for, may be null.
+     * @param replacement  The String to replace with, may be null.
+     * @return The text with any replacements processed, {@code null} if null String input.
      * @see #replace(String text, String searchString, String replacement, int max)
-     * @deprecated Use {@link Strings#replaceOnce(String, String, String) Strings.CS.replaceOnce(String, String, String)}
+     * @deprecated Use {@link Strings#replaceOnce(String, String, String) Strings.CS.replaceOnce(String, String, String)}.
      */
     @Deprecated
     public static String replaceOnce(final String text, final String searchString, final String replacement) {
@@ -6717,12 +7058,12 @@ public class StringUtils {
      * </pre>
      *
      * @param text         text to search and replace in, may be null.
-     * @param searchString the String to search for (case-insensitive), may be null.
-     * @param replacement  the String to replace with, may be null.
-     * @return the text with any replacements processed, {@code null} if null String input.
+     * @param searchString The String to search for (case-insensitive), may be null.
+     * @param replacement  The String to replace with, may be null.
+     * @return The text with any replacements processed, {@code null} if null String input.
      * @see #replaceIgnoreCase(String text, String searchString, String replacement, int max)
      * @since 3.5
-     * @deprecated Use {@link Strings#replaceOnce(String, String, String) Strings.CI.replaceOnce(String, String, String)}
+     * @deprecated Use {@link Strings#replaceOnce(String, String, String) Strings.CI.replaceOnce(String, String, String)}.
      */
     @Deprecated
     public static String replaceOnceIgnoreCase(final String text, final String searchString, final String replacement) {
@@ -6735,7 +7076,7 @@ public class StringUtils {
      *
      * This call is a {@code null} safe equivalent to:
      * <ul>
-     * <li>{@code source.replaceAll(&quot;(?s)&quot; + regex, replacement)}</li>
+     * <li>{@code source.replaceAll("(?s)" + regex, replacement)}</li>
      * <li>{@code Pattern.compile(regex, Pattern.DOTALL).matcher(source).replaceAll(replacement)}</li>
      * </ul>
      *
@@ -6757,20 +7098,20 @@ public class StringUtils {
      * StringUtils.replacePattern("Lorem ipsum  dolor   sit", "( +)([a-z]+)", "_$2")  = "Lorem_ipsum_dolor_sit"
      * }</pre>
      *
-     * @param source      the source string.
-     * @param regex       the regular expression to which this string is to be matched.
-     * @param replacement the string to be substituted for each match.
+     * @param source      The source string.
+     * @param regex       The regular expression to which this string is to be matched.
+     * @param replacement The string to be substituted for each match.
      * @return The resulting {@link String}.
      * @see #replaceAll(String, String, String)
      * @see String#replaceAll(String, String)
      * @see Pattern#DOTALL
      * @since 3.2
      * @since 3.5 Changed {@code null} reference passed to this method is a no-op.
-     * @deprecated Moved to RegExUtils.
+     * @deprecated Use {@link RegExUtils#replacePattern(CharSequence, String, String)}.
      */
     @Deprecated
     public static String replacePattern(final String source, final String regex, final String replacement) {
-        return RegExUtils.replacePattern(source, regex, replacement);
+        return RegExUtils.replacePattern((CharSequence) source, regex, replacement);
     }
 
     /**
@@ -6786,8 +7127,8 @@ public class StringUtils {
      * StringUtils.reverse("bat") = "tab"
      * </pre>
      *
-     * @param str the String to reverse, may be null.
-     * @return the reversed String, {@code null} if null String input.
+     * @param str The String to reverse, may be null.
+     * @return The reversed String, {@code null} if null String input.
      */
     public static String reverse(final String str) {
         if (str == null) {
@@ -6807,12 +7148,12 @@ public class StringUtils {
      * StringUtils.reverseDelimited(null, *)      = null
      * StringUtils.reverseDelimited("", *)        = ""
      * StringUtils.reverseDelimited("a.b.c", 'x') = "a.b.c"
-     * StringUtils.reverseDelimited("a.b.c", ".") = "c.b.a"
+     * StringUtils.reverseDelimited("a.b.c", '.') = "c.b.a"
      * </pre>
      *
-     * @param str           the String to reverse, may be null.
-     * @param separatorChar the separator character to use.
-     * @return the reversed String, {@code null} if null String input.
+     * @param str           The String to reverse, may be null.
+     * @param separatorChar The separator character to use.
+     * @return The reversed String, {@code null} if null String input.
      * @since 2.0
      */
     public static String reverseDelimited(final String str, final char separatorChar) {
@@ -6822,11 +7163,16 @@ public class StringUtils {
     }
 
     /**
-     * Gets the rightmost {@code len} characters of a String.
+     * Gets up to {@code len} UTF-16 code units from the end of a String.
      *
      * <p>
-     * If {@code len} characters are not available, or the String is {@code null}, the String will be returned without an an exception. An empty String is
-     * returned if len is negative.
+     * If {@code len} UTF-16 code units are not available, or the String is {@code null}, the String is returned unchanged. An empty String is returned
+     * if {@code len} is negative.
+     * </p>
+     *
+     * <p>
+     * If the requested boundary splits a surrogate pair, the entire pair is omitted. The result can therefore be shorter than {@code len},
+     * even when the input String contains enough UTF-16 code units.
      * </p>
      *
      * <pre>
@@ -6836,11 +7182,12 @@ public class StringUtils {
      * StringUtils.right("abc", 0)   = ""
      * StringUtils.right("abc", 2)   = "bc"
      * StringUtils.right("abc", 4)   = "abc"
+     * StringUtils.right("😀", 1)    = ""
      * </pre>
      *
-     * @param str the String to get the rightmost characters from, may be null.
-     * @param len the length of the required String.
-     * @return the rightmost characters, {@code null} if null String input.
+     * @param str The String to get the rightmost characters from, may be null.
+     * @param len The maximum number of UTF-16 code units to return.
+     * @return The rightmost characters, {@code null} if null String input.
      */
     public static String right(final String str, final int len) {
         if (str == null) {
@@ -6852,7 +7199,12 @@ public class StringUtils {
         if (str.length() <= len) {
             return str;
         }
-        return str.substring(str.length() - len);
+        int start = str.length() - len;
+        // keep the cut off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, start)) {
+            start++;
+        }
+        return str.substring(start);
     }
 
     /**
@@ -6871,8 +7223,8 @@ public class StringUtils {
      * StringUtils.rightPad("bat", -1) = "bat"
      * </pre>
      *
-     * @param str  the String to pad out, may be null.
-     * @param size the size to pad to.
+     * @param str  The String to pad out, may be null.
+     * @param size The size to pad to.
      * @return right padded String or original String if no padding is necessary, {@code null} if null String input.
      */
     public static String rightPad(final String str, final int size) {
@@ -6895,15 +7247,15 @@ public class StringUtils {
      * StringUtils.rightPad("bat", -1, 'z') = "bat"
      * </pre>
      *
-     * @param str     the String to pad out, may be null.
-     * @param size    the size to pad to.
-     * @param padChar the character to pad with.
+     * @param str     The String to pad out, may be null.
+     * @param size    The size to pad to.
+     * @param padChar The character to pad with.
      * @return right padded String or original String if no padding is necessary, {@code null} if null String input.
      * @since 2.0
      */
     public static String rightPad(final String str, final int size, final char padChar) {
-        if (str == null) {
-            return null;
+        if (str == null || size <= str.length()) {
+            return str;
         }
         final int pads = size - str.length();
         if (pads <= 0) {
@@ -6919,7 +7271,9 @@ public class StringUtils {
      * Right pad a String with a specified String.
      *
      * <p>
-     * The String is padded to the size of {@code size}.
+     * The String is padded to the size of {@code size}. If the requested padding length would split a Unicode surrogate pair
+     * in {@code padStr}, the padding is shortened by one {@code char} to avoid introducing an unpaired surrogate by splitting the pair.
+     * In that case, the returned String has a length of {@code size - 1}.
      * </p>
      *
      * <pre>
@@ -6932,28 +7286,37 @@ public class StringUtils {
      * StringUtils.rightPad("bat", -1, "yz") = "bat"
      * StringUtils.rightPad("bat", 5, null)  = "bat  "
      * StringUtils.rightPad("bat", 5, "")    = "bat  "
+     * StringUtils.rightPad("a", 2, "\uD83D\uDE00")    = "a"
+     * StringUtils.rightPad("a", 3, "\uD83D\uDE00")    = "a\uD83D\uDE00"
      * </pre>
      *
-     * @param str    the String to pad out, may be null.
-     * @param size   the size to pad to.
-     * @param padStr the String to pad with, null or empty treated as single space.
+     * @param str    The String to pad out, may be null.
+     * @param size   The size to pad to.
+     * @param padStr The String to pad with, null or empty treated as single space.
      * @return right padded String or original String if no padding is necessary, {@code null} if null String input.
      */
     public static String rightPad(final String str, final int size, String padStr) {
-        if (str == null) {
-            return null;
+        if (str == null || size <= str.length()) {
+            return str;
         }
         if (isEmpty(padStr)) {
             padStr = SPACE;
         }
         final int padLen = padStr.length();
         final int strLen = str.length();
-        final int pads = size - strLen;
+        int pads = size - strLen;
         if (pads <= 0) {
             return str; // returns original String when possible
         }
         if (padLen == 1 && pads <= PAD_LIMIT) {
             return rightPad(str, size, padStr.charAt(0));
+        }
+        // Keep the padding boundary off the middle of a surrogate pair to avoid introducing a lone surrogate.
+        if (splitsSurrogatePair(padStr, pads % padLen)) {
+            pads--;
+        }
+        if (pads <= 0) {
+            return str;
         }
         if (pads == padLen) {
             return str.concat(padStr);
@@ -6970,11 +7333,16 @@ public class StringUtils {
     }
 
     /**
-     * Rotate (circular shift) a String of {@code shift} characters.
-     * <ul>
-     * <li>If {@code shift > 0}, right circular shift (ex : ABCDEF =&gt; FABCDE)</li>
-     * <li>If {@code shift < 0}, left circular shift (ex : ABCDEF =&gt; BCDEFA)</li>
-     * </ul>
+     * Rotates a String by moving Unicode code points from one end to the other.
+     *
+     * <p>
+     * A positive {@code shift} moves code points from the end to the beginning (a right circular shift). A negative {@code shift} moves code points from
+     * the beginning to the end (a left circular shift). In both cases, the moved code points retain their original order.
+     * </p>
+     *
+     * <p>
+     * Each surrogate pair or unpaired surrogate counts as one code point. Shifting by a multiple of the code point count leaves the String unchanged.
+     * </p>
      *
      * <pre>
      * StringUtils.rotate(null, *)        = null
@@ -6986,26 +7354,30 @@ public class StringUtils {
      * StringUtils.rotate("abcdefg", -7)  = "abcdefg"
      * StringUtils.rotate("abcdefg", 9)   = "fgabcde"
      * StringUtils.rotate("abcdefg", -9)  = "cdefgab"
+     * StringUtils.rotate("A😀", 1)       = "😀A"
+     * StringUtils.rotate("😀AB", -1)     = "AB😀"
+     * StringUtils.rotate("A😀B", 3)      = "A😀B"
      * </pre>
      *
-     * @param str   the String to rotate, may be null.
-     * @param shift number of time to shift (positive : right shift, negative : left shift).
-     * @return the rotated String, or the original String if {@code shift == 0}, or {@code null} if null String input.
+     * @param str   The String to rotate, may be {@code null}.
+     * @param shift The number of Unicode code points to shift. Positive values rotate to the right and negative values rotate to the left.
+     * @return The rotated String, the original String for an empty input or a whole number of turns, or {@code null} if the input is {@code null}.
      * @since 3.5
      */
     public static String rotate(final String str, final int shift) {
-        if (str == null) {
-            return null;
-        }
-        final int strLen = str.length();
-        if (shift == 0 || strLen == 0 || shift % strLen == 0) {
+        if (isEmpty(str) || shift == 0) {
             return str;
         }
-        final StringBuilder builder = new StringBuilder(strLen);
-        final int offset = -(shift % strLen);
-        builder.append(substring(str, offset));
-        builder.append(substring(str, 0, offset));
-        return builder.toString();
+        final int strLen = str.length();
+        final int codePointCount = str.codePointCount(0, strLen);
+        final int offset = -(shift % codePointCount);
+        if (offset == 0) {
+            return str;
+        }
+        // Count backward from the end for a right rotation and forward from the start for a left rotation.
+        final int start = offset < 0 ? strLen : 0;
+        final int split = codePointCount == strLen ? start + offset : str.offsetByCodePoints(start, offset);
+        return new StringBuilder(strLen).append(str, split, strLen).append(str, 0, split).toString();
     }
 
     /**
@@ -7028,8 +7400,8 @@ public class StringUtils {
      * StringUtils.split(" abc ")    = ["abc"]
      * </pre>
      *
-     * @param str the String to parse, may be null.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str The String to parse, may be null.
+     * @return An array of parsed Strings, {@code null} if null String input.
      */
     public static String[] split(final String str) {
         return split(str, null, -1);
@@ -7056,9 +7428,9 @@ public class StringUtils {
      * StringUtils.split("a b c", ' ')    = ["a", "b", "c"]
      * </pre>
      *
-     * @param str           the String to parse, may be null.
-     * @param separatorChar the character used as the delimiter.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str           The String to parse, may be null.
+     * @param separatorChar The character used as the delimiter.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.0
      */
     public static String[] split(final String str, final char separatorChar) {
@@ -7074,7 +7446,12 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separatorChars splits on whitespace.
+     * Each Unicode code point in {@code separatorChars} is one delimiter, even when represented by a surrogate pair.
+     * An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
+     *
+     * <p>
+     * Returns {@code null} if {@code str} is {@code null}. If {@code separatorChars} is {@code null}, this method splits on whitespace.
      * </p>
      *
      * <pre>
@@ -7084,11 +7461,12 @@ public class StringUtils {
      * StringUtils.split("abc def", " ")  = ["abc", "def"]
      * StringUtils.split("abc  def", " ") = ["abc", "def"]
      * StringUtils.split("ab:cd:ef", ":") = ["ab", "cd", "ef"]
+     * StringUtils.split("a😁b😀c", "😀") = ["a😁b", "c"]
      * </pre>
      *
-     * @param str            the String to parse, may be null.
-     * @param separatorChars the characters used as the delimiters, {@code null} splits on whitespace.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str            The String to parse, may be null.
+     * @param separatorChars The characters used as the delimiters, {@code null} splits on whitespace.
+     * @return An array of parsed Strings, {@code null} if null String input.
      */
     public static String[] split(final String str, final String separatorChars) {
         return splitWorker(str, separatorChars, -1, false);
@@ -7102,7 +7480,12 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separatorChars splits on whitespace.
+     * Each Unicode code point in {@code separatorChars} is one delimiter, even when represented by a surrogate pair.
+     * An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
+     *
+     * <p>
+     * Returns {@code null} if {@code str} is {@code null}. If {@code separatorChars} is {@code null}, this method splits on whitespace.
      * </p>
      *
      * <p>
@@ -7119,17 +7502,17 @@ public class StringUtils {
      * StringUtils.split("ab:cd:ef", ":", 2)    = ["ab", "cd:ef"]
      * </pre>
      *
-     * @param str            the String to parse, may be null.
-     * @param separatorChars the characters used as the delimiters, {@code null} splits on whitespace.
-     * @param max            the maximum number of elements to include in the array. A zero or negative value implies no limit.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str            The String to parse, may be null.
+     * @param separatorChars The characters used as the delimiters, {@code null} splits on whitespace.
+     * @param max            The maximum number of elements to include in the array. A zero or negative value implies no limit.
+     * @return An array of parsed Strings, {@code null} if null String input.
      */
     public static String[] split(final String str, final String separatorChars, final int max) {
         return splitWorker(str, separatorChars, max, false);
     }
 
     /**
-     * Splits a String by Character type as returned by {@code java.lang.Character.getType(char)}. Groups of contiguous characters of the same type are returned
+     * Splits a String by Character type as returned by {@link Character#getType(int)}. Groups of contiguous characters of the same type are returned
      * as complete tokens.
      *
      * <pre>
@@ -7144,8 +7527,9 @@ public class StringUtils {
      * StringUtils.splitByCharacterType("ASFRules")   = ["ASFR", "ules"]
      * </pre>
      *
-     * @param str the String to split, may be {@code null}.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str The String to split, may be {@code null}.
+     * @return An array of parsed Strings, {@code null} if null String input.
+     * @see Character#getType(int)
      * @since 2.4
      */
     public static String[] splitByCharacterType(final String str) {
@@ -7153,14 +7537,14 @@ public class StringUtils {
     }
 
     /**
-     * Splits a String by Character type as returned by {@code java.lang.Character.getType(char)}. Groups of contiguous characters of the same type are returned
-     * as complete tokens, with the following exception: if {@code camelCase} is {@code true}, the character of type {@code Character.UPPERCASE_LETTER}, if any,
-     * immediately preceding a token of type {@code Character.LOWERCASE_LETTER} will belong to the following token rather than to the preceding, if any,
-     * {@code Character.UPPERCASE_LETTER} token.
+     * Splits a String by Character type as returned by {@link Character#getType(int)}. Groups of contiguous characters of the same type are returned
+     * as complete tokens, with the following exception: if {@code camelCase} is {@code true}, the character of type {@link Character#UPPERCASE_LETTER}, if any,
+     * immediately preceding a token of type {@link Character#LOWERCASE_LETTER} will belong to the following token rather than to the preceding, if any,
+     * {@link Character#UPPERCASE_LETTER} token.
      *
-     * @param str       the String to split, may be {@code null}.
+     * @param str       The String to split, may be {@code null}.
      * @param camelCase whether to use so-called "camel-case" for letter types.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.4
      */
     private static String[] splitByCharacterType(final String str, final boolean camelCase) {
@@ -7173,14 +7557,17 @@ public class StringUtils {
         final char[] c = str.toCharArray();
         final List<String> list = new ArrayList<>();
         int tokenStart = 0;
-        int currentType = Character.getType(c[tokenStart]);
-        for (int pos = tokenStart + 1; pos < c.length; pos++) {
-            final int type = Character.getType(c[pos]);
+        int currentType = Character.getType(Character.codePointAt(c, tokenStart));
+        for (int pos = tokenStart + Character.charCount(Character.codePointAt(c, tokenStart)); pos < c.length;) {
+            final int codePoint = Character.codePointAt(c, pos);
+            final int type = Character.getType(codePoint);
+            final int count = Character.charCount(codePoint);
             if (type == currentType) {
+                pos += count;
                 continue;
             }
             if (camelCase && type == Character.LOWERCASE_LETTER && currentType == Character.UPPERCASE_LETTER) {
-                final int newTokenStart = pos - 1;
+                final int newTokenStart = pos - Character.charCount(Character.codePointBefore(c, pos));
                 if (newTokenStart != tokenStart) {
                     list.add(new String(c, tokenStart, newTokenStart - tokenStart));
                     tokenStart = newTokenStart;
@@ -7190,15 +7577,16 @@ public class StringUtils {
                 tokenStart = pos;
             }
             currentType = type;
+            pos += count;
         }
         list.add(new String(c, tokenStart, c.length - tokenStart));
         return list.toArray(ArrayUtils.EMPTY_STRING_ARRAY);
     }
 
     /**
-     * Splits a String by Character type as returned by {@code java.lang.Character.getType(char)}. Groups of contiguous characters of the same type are returned
-     * as complete tokens, with the following exception: the character of type {@code Character.UPPERCASE_LETTER}, if any, immediately preceding a token of type
-     * {@code Character.LOWERCASE_LETTER} will belong to the following token rather than to the preceding, if any, {@code Character.UPPERCASE_LETTER} token.
+     * Splits a String by Character type as returned by {@link Character#getType(int)}. Groups of contiguous characters of the same type are returned
+     * as complete tokens, with the following exception: the character of type {@link Character#UPPERCASE_LETTER}, if any, immediately preceding a token of type
+     * {@link Character#LOWERCASE_LETTER} will belong to the following token rather than to the preceding, if any, {@link Character#UPPERCASE_LETTER} token.
      *
      * <pre>
      * StringUtils.splitByCharacterTypeCamelCase(null)         = null
@@ -7212,8 +7600,9 @@ public class StringUtils {
      * StringUtils.splitByCharacterTypeCamelCase("ASFRules")   = ["ASF", "Rules"]
      * </pre>
      *
-     * @param str the String to split, may be {@code null}.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str The String to split, may be {@code null}.
+     * @return An array of parsed Strings, {@code null} if null String input.
+     * @see Character#getType(int)
      * @since 2.4
      */
     public static String[] splitByCharacterTypeCamelCase(final String str) {
@@ -7228,7 +7617,7 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separator splits on whitespace.
+     * A {@code null} input returns {@code null}. A {@code null} or empty separator splits on whitespace as defined by {@link Character#isWhitespace(char)}.
      * </p>
      *
      * <pre>
@@ -7236,13 +7625,14 @@ public class StringUtils {
      * StringUtils.splitByWholeSeparator("", *)                 = []
      * StringUtils.splitByWholeSeparator("ab de fg", null)      = ["ab", "de", "fg"]
      * StringUtils.splitByWholeSeparator("ab   de fg", null)    = ["ab", "de", "fg"]
+     * StringUtils.splitByWholeSeparator("ab   de fg", "")      = ["ab", "de", "fg"]
      * StringUtils.splitByWholeSeparator("ab:cd:ef", ":")       = ["ab", "cd", "ef"]
      * StringUtils.splitByWholeSeparator("ab-!-cd-!-ef", "-!-") = ["ab", "cd", "ef"]
      * </pre>
      *
-     * @param str       the String to parse, may be null.
-     * @param separator String containing the String to be used as a delimiter, {@code null} splits on whitespace.
-     * @return an array of parsed Strings, {@code null} if null String was input.
+     * @param str       The String to parse, may be null.
+     * @param separator The delimiter. Use {@code null} or an empty String to split on whitespace.
+     * @return An array of parsed Strings, {@code null} if null String was input.
      */
     public static String[] splitByWholeSeparator(final String str, final String separator) {
         return splitByWholeSeparatorWorker(str, separator, -1, false);
@@ -7252,11 +7642,12 @@ public class StringUtils {
      * Splits the provided text into an array, separator string specified. Returns a maximum of {@code max} substrings.
      *
      * <p>
-     * The separator(s) will not be included in the returned String array. Adjacent separators are treated as one separator.
+     * Adjacent separators are treated as one separator. When the result reaches the limit of {@code max} tokens, the last token contains the rest of the
+     * input, including any remaining separators.
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separator splits on whitespace.
+     * A {@code null} input returns {@code null}. A {@code null} or empty separator splits on whitespace as defined by {@link Character#isWhitespace(char)}.
      * </p>
      *
      * <pre>
@@ -7264,15 +7655,16 @@ public class StringUtils {
      * StringUtils.splitByWholeSeparator("", *, *)                 = []
      * StringUtils.splitByWholeSeparator("ab de fg", null, 0)      = ["ab", "de", "fg"]
      * StringUtils.splitByWholeSeparator("ab   de fg", null, 0)    = ["ab", "de", "fg"]
+     * StringUtils.splitByWholeSeparator("ab   de fg", "", 2)      = ["ab", "de fg"]
      * StringUtils.splitByWholeSeparator("ab:cd:ef", ":", 2)       = ["ab", "cd:ef"]
      * StringUtils.splitByWholeSeparator("ab-!-cd-!-ef", "-!-", 5) = ["ab", "cd", "ef"]
      * StringUtils.splitByWholeSeparator("ab-!-cd-!-ef", "-!-", 2) = ["ab", "cd-!-ef"]
      * </pre>
      *
-     * @param str       the String to parse, may be null.
-     * @param separator String containing the String to be used as a delimiter, {@code null} splits on whitespace.
-     * @param max       the maximum number of elements to include in the returned array. A zero or negative value implies no limit.
-     * @return an array of parsed Strings, {@code null} if null String was input.
+     * @param str       The String to parse, may be null.
+     * @param separator The delimiter. Use {@code null} or an empty String to split on whitespace.
+     * @param max       The maximum number of elements to include in the returned array. A zero or negative value implies no limit.
+     * @return An array of parsed Strings, {@code null} if null String was input.
      */
     public static String[] splitByWholeSeparator(final String str, final String separator, final int max) {
         return splitByWholeSeparatorWorker(str, separator, max, false);
@@ -7287,7 +7679,7 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separator splits on whitespace.
+     * A {@code null} input returns {@code null}. A {@code null} or empty separator splits on whitespace as defined by {@link Character#isWhitespace(char)}.
      * </p>
      *
      * <pre>
@@ -7295,13 +7687,14 @@ public class StringUtils {
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("", *)                 = []
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab de fg", null)      = ["ab", "de", "fg"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab   de fg", null)    = ["ab", "", "", "de", "fg"]
+     * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab   de fg", "")      = ["ab", "", "", "de", "fg"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab:cd:ef", ":")       = ["ab", "cd", "ef"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab-!-cd-!-ef", "-!-") = ["ab", "cd", "ef"]
      * </pre>
      *
-     * @param str       the String to parse, may be null.
-     * @param separator String containing the String to be used as a delimiter, {@code null} splits on whitespace.
-     * @return an array of parsed Strings, {@code null} if null String was input.
+     * @param str       The String to parse, may be null.
+     * @param separator The delimiter. Use {@code null} or an empty String to split on whitespace.
+     * @return An array of parsed Strings, {@code null} if null String was input.
      * @since 2.4
      */
     public static String[] splitByWholeSeparatorPreserveAllTokens(final String str, final String separator) {
@@ -7312,12 +7705,12 @@ public class StringUtils {
      * Splits the provided text into an array, separator string specified. Returns a maximum of {@code max} substrings.
      *
      * <p>
-     * The separator is not included in the returned String array. Adjacent separators are treated as separators for empty tokens. For more control over the
-     * split use the StrTokenizer class.
+     * Adjacent separators produce empty tokens. When the result reaches the limit of {@code max} tokens, the last token contains the rest of the input,
+     * including any remaining separators.
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separator splits on whitespace.
+     * A {@code null} input returns {@code null}. A {@code null} or empty separator splits on whitespace as defined by {@link Character#isWhitespace(char)}.
      * </p>
      *
      * <pre>
@@ -7325,15 +7718,16 @@ public class StringUtils {
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("", *, *)                 = []
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab de fg", null, 0)      = ["ab", "de", "fg"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab   de fg", null, 0)    = ["ab", "", "", "de", "fg"]
+     * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab   de fg", "", 2)      = ["ab", "  de fg"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab:cd:ef", ":", 2)       = ["ab", "cd:ef"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab-!-cd-!-ef", "-!-", 5) = ["ab", "cd", "ef"]
      * StringUtils.splitByWholeSeparatorPreserveAllTokens("ab-!-cd-!-ef", "-!-", 2) = ["ab", "cd-!-ef"]
      * </pre>
      *
-     * @param str       the String to parse, may be null.
-     * @param separator String containing the String to be used as a delimiter, {@code null} splits on whitespace.
-     * @param max       the maximum number of elements to include in the returned array. A zero or negative value implies no limit.
-     * @return an array of parsed Strings, {@code null} if null String was input.
+     * @param str       The String to parse, may be null.
+     * @param separator The delimiter. Use {@code null} or an empty String to split on whitespace.
+     * @param max       The maximum number of elements to include in the returned array. A zero or negative value implies no limit.
+     * @return An array of parsed Strings, {@code null} if null String was input.
      * @since 2.4
      */
     public static String[] splitByWholeSeparatorPreserveAllTokens(final String str, final String separator, final int max) {
@@ -7341,14 +7735,14 @@ public class StringUtils {
     }
 
     /**
-     * Performs the logic for the {@code splitByWholeSeparatorPreserveAllTokens} methods.
+     * Performs the logic for the {@code splitByWholeSeparator} and {@code splitByWholeSeparatorPreserveAllTokens} methods.
      *
-     * @param str               the String to parse, may be {@code null}.
-     * @param separator         String containing the String to be used as a delimiter, {@code null} splits on whitespace.
-     * @param max               the maximum number of elements to include in the returned array. A zero or negative value implies no limit.
+     * @param str               The String to parse, may be {@code null}.
+     * @param separator         The delimiter. Use {@code null} or an empty String to split on whitespace.
+     * @param max               The maximum number of elements to include in the returned array. A zero or negative value implies no limit.
      * @param preserveAllTokens if {@code true}, adjacent separators are treated as empty token separators; if {@code false}, adjacent separators are treated as
      *                          one separator.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.4
      */
     private static String[] splitByWholeSeparatorWorker(final String str, final String separator, final int max, final boolean preserveAllTokens) {
@@ -7400,7 +7794,11 @@ public class StringUtils {
                 }
             } else {
                 // String.substring( beg ) goes from 'beg' to the end of the String.
-                substrings.add(str.substring(beg));
+                // beg == len means the String ended on a separator, so the trailing
+                // token is empty and must be dropped unless empty tokens are preserved.
+                if (preserveAllTokens || beg < len) {
+                    substrings.add(str.substring(beg));
+                }
                 end = len;
             }
         }
@@ -7428,8 +7826,8 @@ public class StringUtils {
      * StringUtils.splitPreserveAllTokens(" abc ")    = ["", "abc", ""]
      * </pre>
      *
-     * @param str the String to parse, may be {@code null}.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str The String to parse, may be {@code null}.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.1
      */
     public static String[] splitPreserveAllTokens(final String str) {
@@ -7455,7 +7853,6 @@ public class StringUtils {
      * StringUtils.splitPreserveAllTokens("a.b.c", '.')    = ["a", "b", "c"]
      * StringUtils.splitPreserveAllTokens("a..b.c", '.')   = ["a", "", "b", "c"]
      * StringUtils.splitPreserveAllTokens("a:b:c", '.')    = ["a:b:c"]
-     * StringUtils.splitPreserveAllTokens("a\tb\nc", null) = ["a", "b", "c"]
      * StringUtils.splitPreserveAllTokens("a b c", ' ')    = ["a", "b", "c"]
      * StringUtils.splitPreserveAllTokens("a b c ", ' ')   = ["a", "b", "c", ""]
      * StringUtils.splitPreserveAllTokens("a b c  ", ' ')  = ["a", "b", "c", "", ""]
@@ -7464,9 +7861,9 @@ public class StringUtils {
      * StringUtils.splitPreserveAllTokens(" a b c ", ' ')  = ["", "a", "b", "c", ""]
      * </pre>
      *
-     * @param str           the String to parse, may be {@code null}.
-     * @param separatorChar the character used as the delimiter, {@code null} splits on whitespace.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str           The String to parse, may be {@code null}.
+     * @param separatorChar The character used as the delimiter.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.1
      */
     public static String[] splitPreserveAllTokens(final String str, final char separatorChar) {
@@ -7483,7 +7880,12 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separatorChars splits on whitespace.
+     * Each Unicode code point in {@code separatorChars} is one delimiter, even when represented by a surrogate pair.
+     * An unpaired surrogate matches only the same unpaired surrogate.
+     * </p>
+     *
+     * <p>
+     * Returns {@code null} if {@code str} is {@code null}. If {@code separatorChars} is {@code null}, this method splits on whitespace.
      * </p>
      *
      * <pre>
@@ -7499,11 +7901,12 @@ public class StringUtils {
      * StringUtils.splitPreserveAllTokens(":cd:ef", ":")     = ["", "cd", "ef"]
      * StringUtils.splitPreserveAllTokens("::cd:ef", ":")    = ["", "", "cd", "ef"]
      * StringUtils.splitPreserveAllTokens(":cd:ef:", ":")    = ["", "cd", "ef", ""]
+     * StringUtils.splitPreserveAllTokens("a😀😀b", "😀")     = ["a", "", "b"]
      * </pre>
      *
-     * @param str            the String to parse, may be {@code null}.
-     * @param separatorChars the characters used as the delimiters, {@code null} splits on whitespace.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str            The String to parse, may be {@code null}.
+     * @param separatorChars The characters used as the delimiters, {@code null} splits on whitespace.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.1
      */
     public static String[] splitPreserveAllTokens(final String str, final String separatorChars) {
@@ -7515,12 +7918,12 @@ public class StringUtils {
      * separators.
      *
      * <p>
-     * The separator is not included in the returned String array. Adjacent separators are treated as separators for empty tokens. Adjacent separators are
-     * treated as one separator.
+     * Each Unicode code point in {@code separatorChars} is one delimiter, even when represented by a surrogate pair.
+     * An unpaired surrogate matches only the same unpaired surrogate.
      * </p>
      *
      * <p>
-     * A {@code null} input String returns {@code null}. A {@code null} separatorChars splits on whitespace.
+     * Returns {@code null} if {@code str} is {@code null}. If {@code separatorChars} is {@code null}, this method splits on whitespace.
      * </p>
      *
      * <p>
@@ -7540,10 +7943,10 @@ public class StringUtils {
      * StringUtils.splitPreserveAllTokens("ab   de fg", null, 4) = ["ab", "", "", "de fg"]
      * </pre>
      *
-     * @param str            the String to parse, may be {@code null}.
-     * @param separatorChars the characters used as the delimiters, {@code null} splits on whitespace.
-     * @param max            the maximum number of elements to include in the array. A zero or negative value implies no limit.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @param str            The String to parse, may be {@code null}.
+     * @param separatorChars The characters used as the delimiters, {@code null} splits on whitespace.
+     * @param max            The maximum number of elements to include in the array. A zero or negative value implies no limit.
+     * @return An array of parsed Strings, {@code null} if null String input.
      * @since 2.1
      */
     public static String[] splitPreserveAllTokens(final String str, final String separatorChars, final int max) {
@@ -7551,13 +7954,56 @@ public class StringUtils {
     }
 
     /**
+     * Gets the length of the separator starting at the given index.
+     *
+     * @param str            The String to parse.
+     * @param index          The index to check, in {@code char} units.
+     * @param separatorChars The delimiter code points.
+     * @return The number of {@code char} units in the separator, or zero if none starts at {@code index}.
+     */
+    private static int splitSeparatorLength(final String str, final int index, final String separatorChars) {
+        final char ch = str.charAt(index);
+        int pos = separatorChars.indexOf(ch);
+        if (pos < 0) {
+            return 0;
+        }
+        if (!Character.isSurrogate(ch)) {
+            return 1;
+        }
+        // A pair can match only at its high surrogate.
+        if (splitsSurrogatePair(str, index)) {
+            return 0;
+        }
+        // Several separators can share the same high surrogate.
+        final int codePoint = str.codePointAt(index);
+        do {
+            if (!splitsSurrogatePair(separatorChars, pos) && separatorChars.codePointAt(pos) == codePoint) {
+                return Character.charCount(codePoint);
+            }
+            pos = separatorChars.indexOf(ch, pos + 1);
+        } while (pos >= 0);
+        return 0;
+    }
+
+    /**
+     * Tests whether {@code index} falls between the high and low surrogates of a surrogate pair.
+     *
+     * @param cs    The character sequence being sliced.
+     * @param index A candidate substring boundary, in {@code char} units.
+     * @return whether slicing at {@code index} would split a surrogate pair.
+     */
+    private static boolean splitsSurrogatePair(final CharSequence cs, final int index) {
+        return index > 0 && index < cs.length() && Character.isHighSurrogate(cs.charAt(index - 1)) && Character.isLowSurrogate(cs.charAt(index));
+    }
+
+    /**
      * Performs the logic for the {@code split} and {@code splitPreserveAllTokens} methods that do not return a maximum array length.
      *
-     * @param str               the String to parse, may be {@code null}.
-     * @param separatorChar     the separate character.
+     * @param str               The String to parse, may be {@code null}.
+     * @param separatorChar     The separate character.
      * @param preserveAllTokens if {@code true}, adjacent separators are treated as empty token separators; if {@code false}, adjacent separators are treated as
      *                          one separator.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @return An array of parsed Strings, {@code null} if null String input.
      */
     private static String[] splitWorker(final String str, final char separatorChar, final boolean preserveAllTokens) {
         // Performance tuned for 2.0 (JDK1.4)
@@ -7596,12 +8042,12 @@ public class StringUtils {
     /**
      * Performs the logic for the {@code split} and {@code splitPreserveAllTokens} methods that return a maximum array length.
      *
-     * @param str               the String to parse, may be {@code null}.
-     * @param separatorChars    the separate character.
-     * @param max               the maximum number of elements to include in the array. A zero or negative value implies no limit.
+     * @param str               The String to parse, may be {@code null}.
+     * @param separatorChars    The delimiter code points, or {@code null} for whitespace.
+     * @param max               The maximum number of elements to include in the array. A zero or negative value implies no limit.
      * @param preserveAllTokens if {@code true}, adjacent separators are treated as empty token separators; if {@code false}, adjacent separators are treated as
      *                          one separator.
-     * @return an array of parsed Strings, {@code null} if null String input.
+     * @return An array of parsed Strings, {@code null} if null String input.
      */
     private static String[] splitWorker(final String str, final String separatorChars, final int max, final boolean preserveAllTokens) {
         // Performance tuned for 2.0 (JDK1.4)
@@ -7640,8 +8086,8 @@ public class StringUtils {
                 match = true;
                 i++;
             }
-        } else if (separatorChars.length() == 1) {
-            // Optimize 1 character case
+        } else if (separatorChars.length() == 1 && !Character.isSurrogate(separatorChars.charAt(0))) {
+            // A single non-surrogate separator can be compared directly.
             final char sep = separatorChars.charAt(0);
             while (i < len) {
                 if (str.charAt(i) == sep) {
@@ -7662,19 +8108,21 @@ public class StringUtils {
                 i++;
             }
         } else {
-            // standard case
             while (i < len) {
-                if (separatorChars.indexOf(str.charAt(i)) >= 0) {
+                final int width = splitSeparatorLength(str, i, separatorChars);
+                if (width > 0) {
                     if (match || preserveAllTokens) {
                         lastMatch = true;
                         if (sizePlus1++ == max) {
+                            // Keep the remaining separators in the final token.
                             i = len;
-                            lastMatch = false;
+                            break;
                         }
                         list.add(str.substring(start, i));
                         match = false;
                     }
-                    start = ++i;
+                    i += width;
+                    start = i;
                     continue;
                 }
                 lastMatch = false;
@@ -7703,13 +8151,13 @@ public class StringUtils {
      * StringUtils.startsWith("ABCDEF", "abc") = false
      * </pre>
      *
-     * @param str    the CharSequence to check, may be null.
-     * @param prefix the prefix to find, may be null.
+     * @param str    The CharSequence to check, may be null.
+     * @param prefix The prefix to find, may be null.
      * @return {@code true} if the CharSequence starts with the prefix, case-sensitive, or both {@code null}.
      * @see String#startsWith(String)
      * @since 2.4
      * @since 3.0 Changed signature from startsWith(String, String) to startsWith(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#startsWith(CharSequence, CharSequence) Strings.CS.startsWith(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#startsWith(CharSequence, CharSequence) Strings.CS.startsWith(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean startsWith(final CharSequence str, final CharSequence prefix) {
@@ -7720,9 +8168,11 @@ public class StringUtils {
      * Tests if a CharSequence starts with any of the provided case-sensitive prefixes.
      *
      * <pre>
-     * StringUtils.startsWithAny(null, null)      = false
+     * StringUtils.startsWithAny(null)                        = false
+     * StringUtils.startsWithAny(null, (String[]) null)       = false
      * StringUtils.startsWithAny(null, new String[] {"abc"})  = false
-     * StringUtils.startsWithAny("abcxyz", null)     = false
+     * StringUtils.startsWithAny("", "")                      = false
+     * StringUtils.startsWithAny("abcxyz", (String[]) null)   = false
      * StringUtils.startsWithAny("abcxyz", new String[] {""}) = true
      * StringUtils.startsWithAny("abcxyz", new String[] {"abc"}) = true
      * StringUtils.startsWithAny("abcxyz", new String[] {null, "xyz", "abc"}) = true
@@ -7730,14 +8180,14 @@ public class StringUtils {
      * StringUtils.startsWithAny("ABCXYZ", null, "xyz", "abc") = false
      * </pre>
      *
-     * @param sequence      the CharSequence to check, may be null.
-     * @param searchStrings the case-sensitive CharSequence prefixes, may be empty or contain {@code null}.
-     * @return {@code true} if the input {@code sequence} is {@code null} AND no {@code searchStrings} are provided, or the input {@code sequence} begins with
-     *         any of the provided case-sensitive {@code searchStrings}.
-     * @see StringUtils#startsWith(CharSequence, CharSequence)
+     * @param sequence      The CharSequence to check, may be null.
+     * @param searchStrings The case-sensitive prefixes to find, may be {@code null}, empty, or contain {@code null}.
+     * @return {@code true} if the nonempty input starts with any provided prefix. Returns {@code false} if the input or search array is {@code null} or empty,
+     *         or if no prefix matches.
      * @since 2.5
      * @since 3.0 Changed signature from startsWithAny(String, String[]) to startsWithAny(CharSequence, CharSequence...)
-     * @deprecated Use {@link Strings#startsWithAny(CharSequence, CharSequence...) Strings.CS.startsWithAny(CharSequence, CharSequence...)}
+     * @see StringUtils#startsWith(CharSequence, CharSequence)
+     * @deprecated Use {@link Strings#startsWithAny(CharSequence, CharSequence...) Strings.CS.startsWithAny(CharSequence, CharSequence...)}.
      */
     @Deprecated
     public static boolean startsWithAny(final CharSequence sequence, final CharSequence... searchStrings) {
@@ -7759,13 +8209,13 @@ public class StringUtils {
      * StringUtils.startsWithIgnoreCase("ABCDEF", "abc") = true
      * </pre>
      *
-     * @param str    the CharSequence to check, may be null.
-     * @param prefix the prefix to find, may be null.
+     * @param str    The CharSequence to check, may be null.
+     * @param prefix The prefix to find, may be null.
      * @return {@code true} if the CharSequence starts with the prefix, case-insensitive, or both {@code null}.
      * @see String#startsWith(String)
      * @since 2.4
      * @since 3.0 Changed signature from startsWithIgnoreCase(String, String) to startsWithIgnoreCase(CharSequence, CharSequence)
-     * @deprecated Use {@link Strings#startsWith(CharSequence, CharSequence) Strings.CI.startsWith(CharSequence, CharSequence)}
+     * @deprecated Use {@link Strings#startsWith(CharSequence, CharSequence) Strings.CI.startsWith(CharSequence, CharSequence)}.
      */
     @Deprecated
     public static boolean startsWithIgnoreCase(final CharSequence str, final CharSequence prefix) {
@@ -7794,8 +8244,8 @@ public class StringUtils {
      * StringUtils.strip(" ab c ") = "ab c"
      * </pre>
      *
-     * @param str the String to remove whitespace from, may be null.
-     * @return the stripped String, {@code null} if null String input.
+     * @param str The String to remove whitespace from, may be null.
+     * @return The stripped String, {@code null} if null String input.
      */
     public static String strip(final String str) {
         return strip(str, null);
@@ -7810,8 +8260,8 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * If the stripChars String is {@code null}, whitespace is stripped as defined by {@link Character#isWhitespace(char)}. Alternatively use
-     * {@link #strip(String)}.
+     * Surrogate pairs are compared as single code points. An unpaired surrogate matches only the same unpaired surrogate.
+     * If {@code stripChars} is {@code null}, this method strips whitespace as defined by {@link Character#isWhitespace(char)}, like {@link #strip(String)}.
      * </p>
      *
      * <pre>
@@ -7824,9 +8274,9 @@ public class StringUtils {
      * StringUtils.strip("  abcyx", "xyz") = "  abc"
      * </pre>
      *
-     * @param str        the String to remove characters from, may be null.
-     * @param stripChars the characters to remove, null treated as whitespace.
-     * @return the stripped String, {@code null} if null String input.
+     * @param str        The String to remove characters from, may be null.
+     * @param stripChars The characters to remove, null treated as whitespace.
+     * @return The stripped String, {@code null} if null String input.
      */
     public static String strip(String str, final String stripChars) {
         str = stripStart(str, stripChars);
@@ -7834,28 +8284,45 @@ public class StringUtils {
     }
 
     /**
-     * Removes diacritics (~= accents) from a string. The case will not be altered.
+     * Removes common diacritics from a String, for example by converting '&agrave;' to 'a'.
+     *
      * <p>
-     * For instance, '&agrave;' will be replaced by 'a'.
+     * This method uses Unicode compatibility decomposition ({@link Normalizer.Form#NFKD NFKD}) to separate accents from base letters and expand some
+     * ligatures and digraphs, as shown in the KD column of the <a href="https://www.unicode.org/charts/normalization/">Unicode Normalization Chart</a>.
      * </p>
+     *
      * <p>
-     * Decomposes ligatures and digraphs per the KD column in the <a href = "https://www.unicode.org/charts/normalization/">Unicode Normalization Chart.</a>
+     * It then maps selected letters to ASCII letters, removes characters in the
+     * {@link Character.UnicodeBlock#COMBINING_DIACRITICAL_MARKS Combining Diacritical Marks} block, and recomposes the result using
+     * {@link Normalizer.Form#NFC NFC}. Marks outside this block can remain, such as the Japanese dakuten.
+     * </p>
+     *
+     * <p>
+     * Some mappings change case. For example, the lowercase letters U+1D7B and U+1D7E map to {@code I} and {@code U}, respectively.
+     * </p>
+     *
+     * <p>
+     * Be aware that this NFKD compatibility decomposition can map non-letter compatibility forms (fullwidth, small-form, math-symbol variants of {@code <},
+     * {@code >}, {@code /}, and so on) to their ASCII counterparts.
      * </p>
      *
      * <pre>
-     * StringUtils.stripAccents(null)         = null
-     * StringUtils.stripAccents("")           = ""
-     * StringUtils.stripAccents("control")    = "control"
-     * StringUtils.stripAccents("&eacute;clair")     = "eclair"
-     * StringUtils.stripAccents("\u1d43\u1d47\u1d9c\u00b9\u00b2\u00b3")     = "abc123"
-     * StringUtils.stripAccents("\u00BC \u00BD \u00BE")      = "1⁄4 1⁄2 3⁄4"
+     * StringUtils.stripAccents(null)             = null
+     * StringUtils.stripAccents("")               = ""
+     * StringUtils.stripAccents("control")        = "control"
+     * StringUtils.stripAccents("&eacute;clair")         = "eclair"
+     * StringUtils.stripAccents("&#92;u1D7B&#92;u1D7E")   = "IU"
+     * StringUtils.stripAccents("&#92;u30AB&#92;u3099")   = "&#92;u30AC"
+     * StringUtils.stripAccents("\u1d43\u1d47\u1d9c\u00b9\u00b2\u00b3")         = "abc123"
+     * StringUtils.stripAccents("\u00BC \u00BD \u00BE")          = "1⁄4 1⁄2 3⁄4"
      * </pre>
+     *
      * <p>
-     * See also <a href="http://www.unicode.org/unicode/reports/tr15/tr15-23.html">Unicode Standard Annex #15 Unicode Normalization Forms</a>.
+     * See also <a href="https://www.unicode.org/unicode/reports/tr15/tr15-23.html">Unicode Standard Annex #15 Unicode Normalization Forms</a>.
      * </p>
      *
-     * @param input String to be stripped.
-     * @return input text with diacritics removed.
+     * @param input The String to process, may be {@code null}.
+     * @return The String with common diacritics removed, or {@code null} if the input is {@code null}.
      * @since 3.0
      */
     // See also Lucene's ASCIIFoldingFilter (Lucene 2.9) that replaces accented characters by their unaccented equivalent (and uncommitted bug fix:
@@ -7866,7 +8333,8 @@ public class StringUtils {
         }
         final StringBuilder decomposed = new StringBuilder(Normalizer.normalize(input, Normalizer.Form.NFKD));
         convertRemainingAccentCharacters(decomposed);
-        return STRIP_ACCENTS_PATTERN.matcher(decomposed).replaceAll(EMPTY);
+        final String stripped = STRIP_ACCENTS_PATTERN.matcher(decomposed).replaceAll(EMPTY);
+        return Normalizer.normalize(stripped, Normalizer.Form.NFC);
     }
 
     /**
@@ -7884,8 +8352,8 @@ public class StringUtils {
      * StringUtils.stripAll(["abc  ", null])  = ["abc", null]
      * </pre>
      *
-     * @param strs the array to remove whitespace from, may be null.
-     * @return the stripped Strings, {@code null} if null array input.
+     * @param strs The array to remove whitespace from, may be null.
+     * @return The stripped Strings, {@code null} if null array input.
      */
     public static String[] stripAll(final String... strs) {
         return stripAll(strs, null);
@@ -7893,8 +8361,9 @@ public class StringUtils {
 
     /**
      * Strips any of a set of characters from the start and end of every String in an array.
+     *
      * <p>
-     * Whitespace is defined by {@link Character#isWhitespace(char)}.
+     * Each String is stripped using {@link #strip(String, String)}.
      * </p>
      *
      * <p>
@@ -7911,9 +8380,9 @@ public class StringUtils {
      * StringUtils.stripAll(["yabcz", null], "yz")  = ["abc", null]
      * </pre>
      *
-     * @param strs       the array to remove characters from, may be null.
-     * @param stripChars the characters to remove, null treated as whitespace.
-     * @return the stripped Strings, {@code null} if null array input.
+     * @param strs       The array to remove characters from, may be null.
+     * @param stripChars The characters to remove, null treated as whitespace.
+     * @return The stripped Strings, {@code null} if null array input.
      */
     public static String[] stripAll(final String[] strs, final String stripChars) {
         final int strsLen = ArrayUtils.getLength(strs);
@@ -7931,7 +8400,13 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * If the stripChars String is {@code null}, whitespace is stripped as defined by {@link Character#isWhitespace(char)}.
+     * Surrogate pairs are compared as single code points. An unpaired surrogate matches only the same unpaired surrogate.
+     * If {@code stripChars} is {@code null}, whitespace is stripped as defined by {@link Character#isWhitespace(char)}.
+     * </p>
+     *
+     * <p>
+     * The characters in {@code stripChars} are treated individually, not as a suffix. To remove a suffix as a whole,
+     * use {@link Strings#removeEnd(String, CharSequence)} on {@link Strings#CS} instead.
      * </p>
      *
      * <pre>
@@ -7944,11 +8419,12 @@ public class StringUtils {
      * StringUtils.stripEnd(" abc ", null)    = " abc"
      * StringUtils.stripEnd("  abcyx", "xyz") = "  abc"
      * StringUtils.stripEnd("120.00", ".0")   = "12"
+     * StringUtils.stripEnd("85123116", "16") = "85123"
      * </pre>
      *
-     * @param str        the String to remove characters from, may be null.
-     * @param stripChars the set of characters to remove, null treated as whitespace.
-     * @return the stripped String, {@code null} if null String input.
+     * @param str        The String to remove characters from, may be null.
+     * @param stripChars The set of characters to remove, null treated as whitespace.
+     * @return The stripped String, {@code null} if null String input.
      */
     public static String stripEnd(final String str, final String stripChars) {
         int end = length(str);
@@ -7962,8 +8438,12 @@ public class StringUtils {
         } else if (stripChars.isEmpty()) {
             return str;
         } else {
-            while (end != 0 && stripChars.indexOf(str.charAt(end - 1)) != INDEX_NOT_FOUND) {
-                end--;
+            while (end != 0) {
+                final int codePoint = str.codePointBefore(end);
+                if (indexOfCodePoint(stripChars, codePoint) == INDEX_NOT_FOUND) {
+                    break;
+                }
+                end -= Character.charCount(codePoint);
             }
         }
         return str.substring(0, end);
@@ -7977,7 +8457,8 @@ public class StringUtils {
      * </p>
      *
      * <p>
-     * If the stripChars String is {@code null}, whitespace is stripped as defined by {@link Character#isWhitespace(char)}.
+     * Surrogate pairs are compared as single code points. An unpaired surrogate matches only the same unpaired surrogate.
+     * If {@code stripChars} is {@code null}, whitespace is stripped as defined by {@link Character#isWhitespace(char)}.
      * </p>
      *
      * <pre>
@@ -7991,9 +8472,9 @@ public class StringUtils {
      * StringUtils.stripStart("yxabc  ", "xyz") = "abc  "
      * </pre>
      *
-     * @param str        the String to remove characters from, may be null.
-     * @param stripChars the characters to remove, null treated as whitespace.
-     * @return the stripped String, {@code null} if null String input.
+     * @param str        The String to remove characters from, may be null.
+     * @param stripChars The characters to remove, null treated as whitespace.
+     * @return The stripped String, {@code null} if null String input.
      */
     public static String stripStart(final String str, final String stripChars) {
         final int strLen = length(str);
@@ -8008,8 +8489,12 @@ public class StringUtils {
         } else if (stripChars.isEmpty()) {
             return str;
         } else {
-            while (start != strLen && stripChars.indexOf(str.charAt(start)) != INDEX_NOT_FOUND) {
-                start++;
+            while (start != strLen) {
+                final int codePoint = str.codePointAt(start);
+                if (indexOfCodePoint(stripChars, codePoint) == INDEX_NOT_FOUND) {
+                    break;
+                }
+                start += Character.charCount(codePoint);
             }
         }
         return str.substring(start);
@@ -8033,8 +8518,8 @@ public class StringUtils {
      * StringUtils.stripToEmpty(" ab c ") = "ab c"
      * </pre>
      *
-     * @param str the String to be stripped, may be null.
-     * @return the trimmed String, or an empty String if {@code null} input.
+     * @param str The String to be stripped, may be null.
+     * @return The trimmed String, or an empty String if {@code null} input.
      * @since 2.0
      */
     public static String stripToEmpty(final String str) {
@@ -8059,8 +8544,8 @@ public class StringUtils {
      * StringUtils.stripToNull(" ab c ") = "ab c"
      * </pre>
      *
-     * @param str the String to be stripped, may be null.
-     * @return the stripped String, {@code null} if whitespace, empty or null String input.
+     * @param str The String to be stripped, may be null.
+     * @return The stripped String, {@code null} if whitespace, empty or null String input.
      * @since 2.0
      */
     public static String stripToNull(String str) {
@@ -8092,8 +8577,8 @@ public class StringUtils {
      * StringUtils.substring("abc", -4) = "abc"
      * </pre>
      *
-     * @param str   the String to get the substring from, may be null.
-     * @param start the position to start from, negative means count back from the end of the String by this many characters.
+     * @param str   The String to get the substring from, may be null.
+     * @param start The position to start from, negative means count back from the end of the String by this many characters.
      * @return substring from start position, {@code null} if null String input.
      */
     public static String substring(final String str, int start) {
@@ -8122,7 +8607,7 @@ public class StringUtils {
      *
      * <p>
      * The returned substring starts with the character in the {@code start} position and ends before the {@code end} position. All position counting is
-     * zero-based -- i.e., to start at the beginning of the string use {@code start = 0}. Negative start and end positions can be used to specify offsets
+     * zero-based; to start at the beginning of the string, use {@code start = 0}. Negative start and end positions can be used to specify offsets
      * relative to the end of the String.
      * </p>
      *
@@ -8142,9 +8627,9 @@ public class StringUtils {
      * StringUtils.substring("abc", -4, 2)  = "ab"
      * </pre>
      *
-     * @param str   the String to get the substring from, may be null.
-     * @param start the position to start from, negative means count back from the end of the String by this many characters.
-     * @param end   the position to end at (exclusive), negative means count back from the end of the String by this many characters.
+     * @param str   The String to get the substring from, may be null.
+     * @param start The position to start from, negative means count back from the end of the String by this many characters.
+     * @param end   The position to end at (exclusive), negative means count back from the end of the String by this many characters.
      * @return substring from start position to end position, {@code null} if null String input.
      */
     public static String substring(final String str, int start, int end) {
@@ -8180,6 +8665,7 @@ public class StringUtils {
      *
      * <p>
      * A {@code null} string input will return {@code null}. An empty ("") string input will return the empty string.
+     * </p>
      *
      * <p>
      * If nothing is found, the empty string is returned.
@@ -8195,9 +8681,9 @@ public class StringUtils {
      * StringUtils.substringAfter(" abc", 32)   = "abc"
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the character (Unicode code point) to find.
-     * @return the substring after the first occurrence of the specified character, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The character (Unicode code point) to find.
+     * @return The substring after the first occurrence of the specified character, {@code null} if null String input.
      * @since 3.11
      */
     public static String substringAfter(final String str, final int find) {
@@ -8208,7 +8694,7 @@ public class StringUtils {
         if (pos == INDEX_NOT_FOUND) {
             return EMPTY;
         }
-        return str.substring(pos + 1);
+        return str.substring(pos + Character.charCount(find));
     }
 
     /**
@@ -8234,9 +8720,9 @@ public class StringUtils {
      * StringUtils.substringAfter("abc", "")    = "abc"
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the String to find, may be null.
-     * @return the substring after the first occurrence of the specified string, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The String to find, may be null.
+     * @return The substring after the first occurrence of the specified string, {@code null} if null String input.
      * @since 2.0
      */
     public static String substringAfter(final String str, final String find) {
@@ -8258,6 +8744,7 @@ public class StringUtils {
      *
      * <p>
      * A {@code null} string input will return {@code null}. An empty ("") string input will return the empty string.
+     * </p>
      *
      * <p>
      * If nothing is found, the empty string is returned.
@@ -8274,9 +8761,9 @@ public class StringUtils {
      * StringUtils.substringAfterLast("a", 'z')     = ""
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the character (Unicode code point) to find.
-     * @return the substring after the last occurrence of the specified character, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The character (Unicode code point) to find.
+     * @return The substring after the last occurrence of the specified character, {@code null} if null String input.
      * @since 3.11
      */
     public static String substringAfterLast(final String str, final int find) {
@@ -8284,10 +8771,10 @@ public class StringUtils {
             return str;
         }
         final int pos = str.lastIndexOf(find);
-        if (pos == INDEX_NOT_FOUND || pos == str.length() - 1) {
+        if (pos == INDEX_NOT_FOUND || pos == str.length() - Character.charCount(find)) {
             return EMPTY;
         }
-        return str.substring(pos + 1);
+        return str.substring(pos + Character.charCount(find));
     }
 
     /**
@@ -8314,9 +8801,9 @@ public class StringUtils {
      * StringUtils.substringAfterLast("a", "z")     = ""
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the String to find, may be null.
-     * @return the substring after the last occurrence of the specified string, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The String to find, may be null.
+     * @return The substring after the last occurrence of the specified string, {@code null} if null String input.
      * @since 2.0
      */
     public static String substringAfterLast(final String str, final String find) {
@@ -8353,9 +8840,9 @@ public class StringUtils {
      * StringUtils.substringBefore("abc", 'd')   = "abc"
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the character (Unicode code point) to find.
-     * @return the substring before the first occurrence of the specified character, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The character (Unicode code point) to find.
+     * @return The substring before the first occurrence of the specified character, {@code null} if null String input.
      * @since 3.12.0
      */
     public static String substringBefore(final String str, final int find) {
@@ -8392,9 +8879,9 @@ public class StringUtils {
      * StringUtils.substringBefore("abc", null)  = "abc"
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the String to find, may be null.
-     * @return the substring before the first occurrence of the specified string, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The String to find, may be null.
+     * @return The substring before the first occurrence of the specified string, {@code null} if null String input.
      * @since 2.0
      */
     public static String substringBefore(final String str, final String find) {
@@ -8434,9 +8921,9 @@ public class StringUtils {
      * StringUtils.substringBeforeLast("a", "")      = "a"
      * </pre>
      *
-     * @param str       the String to get a substring from, may be null.
-     * @param find the String to find, may be null.
-     * @return the substring before the last occurrence of the specified string, {@code null} if null String input.
+     * @param str       The String to get a substring from, may be null.
+     * @param find The String to find, may be null.
+     * @return The substring before the last occurrence of the specified string, {@code null} if null String input.
      * @since 2.0
      */
     public static String substringBeforeLast(final String str, final String find) {
@@ -8466,9 +8953,9 @@ public class StringUtils {
      * StringUtils.substringBetween("tagabctag", "tag") = "abc"
      * </pre>
      *
-     * @param str the String containing the substring, may be null.
-     * @param tag the String before and after the substring, may be null.
-     * @return the substring, {@code null} if no match.
+     * @param str The String containing the substring, may be null.
+     * @param tag The String before and after the substring, may be null.
+     * @return The substring, {@code null} if no match.
      * @since 2.0
      */
     public static String substringBetween(final String str, final String tag) {
@@ -8496,10 +8983,10 @@ public class StringUtils {
      * StringUtils.substringBetween("yabczyabcz", "y", "z")   = "abc"
      * </pre>
      *
-     * @param str   the String containing the substring, may be null.
-     * @param open  the String before the substring, may be null.
-     * @param close the String after the substring, may be null.
-     * @return the substring, {@code null} if no match.
+     * @param str   The String containing the substring, may be null.
+     * @param open  The String before the substring, may be null.
+     * @param close The String after the substring, may be null.
+     * @return The substring, {@code null} if no match.
      * @since 2.0
      */
     public static String substringBetween(final String str, final String open, final String close) {
@@ -8532,10 +9019,10 @@ public class StringUtils {
      * StringUtils.substringsBetween("", "[", "]")          = []
      * </pre>
      *
-     * @param str   the String containing the substrings, null returns null, empty returns empty.
-     * @param open  the String identifying the start of the substring, empty returns null.
-     * @param close the String identifying the end of the substring, empty returns null.
-     * @return a String Array of substrings, or {@code null} if no match.
+     * @param str   The String containing the substrings, null returns null, empty returns empty.
+     * @param open  The String identifying the start of the substring, empty returns null.
+     * @param close The String identifying the end of the substring, empty returns null.
+     * @return A String Array of substrings, or {@code null} if no match.
      * @since 2.3
      */
     public static String[] substringsBetween(final String str, final String open, final String close) {
@@ -8570,16 +9057,17 @@ public class StringUtils {
     }
 
     /**
-     * Swaps the case of a String changing upper and title case to lower case, and lower case to upper case.
+     * Swaps the case of each Unicode code point in a String.
      *
      * <ul>
-     * <li>Upper case character converts to Lower case</li>
-     * <li>Title case character converts to Lower case</li>
-     * <li>Lower case character converts to Upper case</li>
+     * <li>Uppercase code points map to lowercase.</li>
+     * <li>Titlecase code points map to lowercase.</li>
+     * <li>Lowercase code points map to uppercase.</li>
      * </ul>
      *
      * <p>
-     * For a word based algorithm, see {@link org.apache.commons.text.WordUtils#swapCase(String)}. A {@code null} input String returns {@code null}.
+     * These conversions use the single-code-point mappings of {@link Character#toLowerCase(int)} and {@link Character#toUpperCase(int)}.
+     * The method preserves unpaired surrogates and code points without an applicable mapping.
      * </p>
      *
      * <pre>
@@ -8589,42 +9077,54 @@ public class StringUtils {
      * </pre>
      *
      * <p>
-     * NOTE: This method changed in Lang version 2.0. It no longer performs a word based algorithm. If you only use ASCII, you will notice no change. That
-     * functionality is available in org.apache.commons.lang3.text.WordUtils.
+     * Before Lang 2.0, this method used a word-based algorithm. For a word-based alternative, see {@link org.apache.commons.text.WordUtils#swapCase(String)}.
      * </p>
      *
-     * @param str the String to swap case, may be null.
-     * @return the changed String, {@code null} if null String input.
+     * @param str The String to swap case, may be null.
+     * @return The String with case swapped, the original String if unchanged, or {@code null} if the input is {@code null}.
      */
     public static String swapCase(final String str) {
-        if (isEmpty(str)) {
-            return str;
-        }
-        final int strLen = str.length();
-        final int[] newCodePoints = new int[strLen]; // cannot be longer than the char array
-        int outOffset = 0;
-        for (int i = 0; i < strLen;) {
-            final int oldCodepoint = str.codePointAt(i);
-            final int newCodePoint;
-            if (Character.isUpperCase(oldCodepoint) || Character.isTitleCase(oldCodepoint)) {
-                newCodePoint = Character.toLowerCase(oldCodepoint);
-            } else if (Character.isLowerCase(oldCodepoint)) {
-                newCodePoint = Character.toUpperCase(oldCodepoint);
-            } else {
-                newCodePoint = oldCodepoint;
+        final int length = length(str);
+        for (int i = 0; i < length;) {
+            final int codePoint = str.codePointAt(i);
+            final int mapped = swapCaseCodePoint(codePoint);
+            final int width = Character.charCount(codePoint);
+            if (mapped != codePoint) {
+                // Copy the unchanged prefix once and write subsequent code points directly into the same buffer.
+                final char[] chars = new char[length];
+                str.getChars(0, i, chars, 0);
+                int count = i + Character.toChars(mapped, chars, i);
+                for (int j = i + width; j < length;) {
+                    final int next = str.codePointAt(j);
+                    count += Character.toChars(swapCaseCodePoint(next), chars, count);
+                    j += Character.charCount(next);
+                }
+                return new String(chars, 0, count);
             }
-            newCodePoints[outOffset++] = newCodePoint;
-            i += Character.charCount(newCodePoint);
+            i += width;
         }
-        return new String(newCodePoints, 0, outOffset);
+        return str;
+    }
+
+    /**
+     * Swaps the case of one Unicode code point.
+     *
+     * @param codePoint The input code point.
+     * @return The mapped code point, or the input if its case is unchanged.
+     */
+    private static int swapCaseCodePoint(final int codePoint) {
+        if (Character.isUpperCase(codePoint) || Character.isTitleCase(codePoint)) {
+            return Character.toLowerCase(codePoint);
+        }
+        return Character.isLowerCase(codePoint) ? Character.toUpperCase(codePoint) : codePoint;
     }
 
     /**
      * Converts a {@link CharSequence} into an array of code points.
      *
      * <p>
-     * Valid pairs of surrogate code units will be converted into a single supplementary code point. Isolated surrogate code units (i.e. a high surrogate not
-     * followed by a low surrogate or a low surrogate not preceded by a high surrogate) will be returned as-is.
+     * Valid pairs of surrogate code units will be converted into a single supplementary code point. Isolated surrogate code units (that is, a high surrogate
+     * not followed by a low surrogate or a low surrogate not preceded by a high surrogate) will be returned as-is.
      * </p>
      *
      * <pre>
@@ -8632,27 +9132,46 @@ public class StringUtils {
      * StringUtils.toCodePoints("")     =  []  // empty array
      * </pre>
      *
-     * @param cs the character sequence to convert.
-     * @return an array of code points.
+     * @param cs The character sequence to convert.
+     * @return An array of code points.
      * @since 3.6
      */
     public static int[] toCodePoints(final CharSequence cs) {
         if (cs == null) {
             return null;
         }
-        if (cs.length() == 0) {
+        final int length = cs.length();
+        if (length == 0) {
             return ArrayUtils.EMPTY_INT_ARRAY;
         }
-        return cs.toString().codePoints().toArray();
+        // Mixing several CharBuffer implementations in the loop can prevent the JVM from inlining charAt.
+        // A single StringBuffer snapshot also avoids synchronizing on every character.
+        if (cs instanceof String || cs instanceof StringBuffer || cs instanceof CharBuffer) {
+            return cs.toString().codePoints().toArray();
+        }
+        final int[] codePoints = new int[length];
+        int count = 0;
+        char previous = CharUtils.NUL;
+        for (int i = 0; i < length; i++) {
+            final char current = cs.charAt(i);
+            if (Character.isSurrogatePair(previous, current)) {
+                // Replace the high surrogate already stored in the previous iteration.
+                codePoints[count - 1] = Character.toCodePoint(previous, current);
+            } else {
+                codePoints[count++] = current;
+            }
+            previous = current;
+        }
+        return count == length ? codePoints : Arrays.copyOf(codePoints, count);
     }
 
     /**
      * Converts a {@code byte[]} to a String using the specified character encoding.
      *
-     * @param bytes   the byte array to read from.
-     * @param charset the encoding to use, if null then use the platform default.
-     * @return a new String.
-     * @throws NullPointerException if {@code bytes} is null
+     * @param bytes   The byte array to read from.
+     * @param charset The encoding to use, if null then use the platform default.
+     * @return A new String.
+     * @throws NullPointerException Thrown if {@code bytes} is null.
      * @since 3.2
      * @since 3.3 No longer throws {@link UnsupportedEncodingException}.
      */
@@ -8664,7 +9183,7 @@ public class StringUtils {
      * Converts the given source String as a lower-case using the {@link Locale#ROOT} locale in a null-safe manner.
      *
      * @param source A source String or null.
-     * @return the given source String as a lower-case using the {@link Locale#ROOT} locale or null.
+     * @return The given source String as a lower-case using the {@link Locale#ROOT} locale or null.
      * @since 3.10
      */
     public static String toRootLowerCase(final String source) {
@@ -8675,7 +9194,7 @@ public class StringUtils {
      * Converts the given source String as an upper-case using the {@link Locale#ROOT} locale in a null-safe manner.
      *
      * @param source A source String or null.
-     * @return the given source String as an upper-case using the {@link Locale#ROOT} locale or null.
+     * @return The given source String as an upper-case using the {@link Locale#ROOT} locale or null.
      * @since 3.10
      */
     public static String toRootUpperCase(final String source) {
@@ -8685,12 +9204,12 @@ public class StringUtils {
     /**
      * Converts a {@code byte[]} to a String using the specified character encoding.
      *
-     * @param bytes       the byte array to read from.
-     * @param charsetName the encoding to use, if null then use the platform default.
-     * @return a new String.
-     * @throws NullPointerException if the input is null.
-     * @deprecated use {@link StringUtils#toEncodedString(byte[], Charset)} instead of String constants in your code
+     * @param bytes       The byte array to read from.
+     * @param charsetName The encoding to use, if null then use the platform default.
+     * @return A new String.
+     * @throws NullPointerException Thrown if the input is null.
      * @since 3.1
+     * @deprecated Use {@link StringUtils#toEncodedString(byte[], Charset)} instead of String constants in your code.
      */
     @Deprecated
     public static String toString(final byte[] bytes, final String charsetName) {
@@ -8698,7 +9217,7 @@ public class StringUtils {
     }
 
     /**
-     * Removes control characters (char &lt;= 32) from both ends of this String, handling {@code null} by returning {@code null}.
+     * Removes control characters plus space (char &lt;= 32) from both ends of this String, handling {@code null} by returning {@code null}.
      *
      * <p>
      * The String is trimmed using {@link String#trim()}. Trim removes start and end characters &lt;= 32. To strip whitespace use {@link #strip(String)}.
@@ -8716,11 +9235,46 @@ public class StringUtils {
      * StringUtils.trim("    abc    ") = "abc"
      * </pre>
      *
-     * @param str the String to be trimmed, may be null.
-     * @return the trimmed string, {@code null} if null String input.
+     * @param str The String to be trimmed, may be null.
+     * @return The trimmed string, {@code null} if null String input.
      */
     public static String trim(final String str) {
         return str == null ? null : str.trim();
+    }
+
+    /**
+     * Removes {@link CharUtils#isAsciiControl(char) ASCII control characters} (char &lt;= 31 or char == 127) from both ends of this String, handling
+     * {@code null} by returning {@code null}.
+     *
+     * <p>
+     * To trim your choice of characters, use the {@link #strip(String, String)} methods.
+     * </p>
+     *
+     * <pre>
+     * StringUtils.trimAsciiControl(null)          = null
+     * StringUtils.trimAsciiControl("")            = ""
+     * StringUtils.trimAsciiControl("abc&#92;u0000") = "abc"
+     * StringUtils.trimAsciiControl("abc")         = "abc"
+     * StringUtils.trimAsciiControl(" abc ")       = " abc "
+     * </pre>
+     *
+     * @param str The String to be trimmed, may be null.
+     * @return The trimmed string, {@code null} if null String input.
+     * @since 3.21.0
+     */
+    public static String trimAsciiControl(final String str) {
+        if (str == null) {
+            return null;
+        }
+        int len = str.length();
+        int st = 0;
+        while (st < len && CharUtils.isAsciiControl(str.charAt(st))) {
+            st++;
+        }
+        while (st < len && CharUtils.isAsciiControl(str.charAt(len - 1))) {
+            len--;
+        }
+        return st > 0 || len < str.length() ? str.substring(st, len) : str;
     }
 
     /**
@@ -8729,6 +9283,7 @@ public class StringUtils {
      *
      * <p>
      * The String is trimmed using {@link String#trim()}. Trim removes start and end characters &lt;= 32. To strip whitespace use {@link #stripToEmpty(String)}.
+     * </p>
      *
      * <pre>
      * StringUtils.trimToEmpty(null)          = ""
@@ -8738,8 +9293,8 @@ public class StringUtils {
      * StringUtils.trimToEmpty("    abc    ") = "abc"
      * </pre>
      *
-     * @param str the String to be trimmed, may be null.
-     * @return the trimmed String, or an empty String if {@code null} input.
+     * @param str The String to be trimmed, may be null.
+     * @return The trimmed String, or an empty String if {@code null} input.
      * @since 2.0
      */
     public static String trimToEmpty(final String str) {
@@ -8752,6 +9307,7 @@ public class StringUtils {
      *
      * <p>
      * The String is trimmed using {@link String#trim()}. Trim removes start and end characters &lt;= 32. To strip whitespace use {@link #stripToNull(String)}.
+     * </p>
      *
      * <pre>
      * StringUtils.trimToNull(null)          = null
@@ -8761,8 +9317,8 @@ public class StringUtils {
      * StringUtils.trimToNull("    abc    ") = "abc"
      * </pre>
      *
-     * @param str the String to be trimmed, may be null.
-     * @return the trimmed String, {@code null} if only chars &lt;= 32, empty or null String input.
+     * @param str The String to be trimmed, may be null.
+     * @return The trimmed String, {@code null} if only chars &lt;= 32, empty or null String input.
      * @since 2.0
      */
     public static String trimToNull(final String str) {
@@ -8777,27 +9333,33 @@ public class StringUtils {
      * Specifically:
      * </p>
      * <ul>
-     * <li>If {@code str} is less than {@code maxWidth} characters long, return it.</li>
-     * <li>Else truncate it to {@code substring(str, 0, maxWidth)}.</li>
-     * <li>If {@code maxWidth} is less than {@code 0}, throw an {@link IllegalArgumentException}.</li>
-     * <li>In no case will it return a String of length greater than {@code maxWidth}.</li>
+     * <li>If {@code maxWidth} is negative, throw an {@link IllegalArgumentException}.</li>
+     * <li>A {@code null} String returns {@code null}.</li>
+     * <li>If the length of {@code str} is less than or equal to {@code maxWidth}, return it.</li>
+     * <li>Otherwise, retain at most {@code maxWidth} UTF-16 code units from the start of {@code str}.</li>
      * </ul>
+     *
+     * <p>
+     * Lengths are measured in UTF-16 code units. If the cut would split a surrogate pair, the entire pair is omitted, so the result can be shorter than
+     * {@code maxWidth}.
+     * </p>
      *
      * <pre>
      * StringUtils.truncate(null, 0)       = null
      * StringUtils.truncate(null, 2)       = null
      * StringUtils.truncate("", 4)         = ""
      * StringUtils.truncate("abcdefg", 4)  = "abcd"
+     * StringUtils.truncate("a😀b", 2)     = "a"
      * StringUtils.truncate("abcdefg", 6)  = "abcdef"
      * StringUtils.truncate("abcdefg", 7)  = "abcdefg"
      * StringUtils.truncate("abcdefg", 8)  = "abcdefg"
      * StringUtils.truncate("abcdefg", -1) = throws an IllegalArgumentException
      * </pre>
      *
-     * @param str      the String to truncate, may be null.
-     * @param maxWidth maximum length of result String, must be positive.
+     * @param str      The String to truncate, may be null.
+     * @param maxWidth The maximum result length in UTF-16 code units, must be non-negative.
      * @return truncated String, {@code null} if null String input.
-     * @throws IllegalArgumentException If {@code maxWidth} is less than {@code 0}.
+     * @throws IllegalArgumentException Thrown if {@code maxWidth} is less than {@code 0}.
      * @since 3.5
      */
     public static String truncate(final String str, final int maxWidth) {
@@ -8809,17 +9371,22 @@ public class StringUtils {
      *
      * <p>
      * Works like {@code truncate(String, int)}, but allows you to specify a "left edge" offset.
+     * </p>
      *
      * <p>
      * Specifically:
      * </p>
      * <ul>
-     * <li>If {@code str} is less than {@code maxWidth} characters long, return it.</li>
-     * <li>Else truncate it to {@code substring(str, offset, maxWidth)}.</li>
-     * <li>If {@code maxWidth} is less than {@code 0}, throw an {@link IllegalArgumentException}.</li>
-     * <li>If {@code offset} is less than {@code 0}, throw an {@link IllegalArgumentException}.</li>
-     * <li>In no case will it return a String of length greater than {@code maxWidth}.</li>
+     * <li>If {@code offset} or {@code maxWidth} is negative, throw an {@link IllegalArgumentException}.</li>
+     * <li>A {@code null} String returns {@code null}.</li>
+     * <li>If {@code offset} is at or beyond the end of {@code str}, return an empty String.</li>
+     * <li>Otherwise, take the range starting at {@code offset} and spanning at most {@code maxWidth} UTF-16 code units, stopping at the end of the String.</li>
      * </ul>
+     *
+     * <p>
+     * The offset and maximum width are measured in UTF-16 code units. If either boundary of the requested range splits a surrogate pair, the entire
+     * pair is omitted. The requested range is determined before adjusting either boundary, so the result can be shorter than {@code maxWidth}.
+     * </p>
      *
      * <pre>
      * StringUtils.truncate(null, 0, 0) = null
@@ -8827,6 +9394,9 @@ public class StringUtils {
      * StringUtils.truncate("", 0, 10) = ""
      * StringUtils.truncate("", 2, 10) = ""
      * StringUtils.truncate("abcdefghij", 0, 3) = "abc"
+     * StringUtils.truncate("abcdef", 2, 3) = "cde"
+     * StringUtils.truncate("abc", 1, 10) = "bc"
+     * StringUtils.truncate("😀ab", 1, 2) = "a"
      * StringUtils.truncate("abcdefghij", 5, 6) = "fghij"
      * StringUtils.truncate("raspberry peach", 10, 15) = "peach"
      * StringUtils.truncate("abcdefghijklmno", 0, 10) = "abcdefghij"
@@ -8854,11 +9424,11 @@ public class StringUtils {
      * StringUtils.truncate("abcdefghij", -2, 4) = throws an IllegalArgumentException
      * </pre>
      *
-     * @param str      the String to truncate, may be null.
-     * @param offset   left edge of source String.
-     * @param maxWidth maximum length of result String, must be positive.
+     * @param str      The String to truncate, may be null.
+     * @param offset   The position to start from, in UTF-16 code units, must be non-negative.
+     * @param maxWidth The maximum result length in UTF-16 code units, must be non-negative.
      * @return truncated String, {@code null} if null String input.
-     * @throws IllegalArgumentException If {@code offset} or {@code maxWidth} is less than {@code 0}.
+     * @throws IllegalArgumentException Thrown if {@code offset} or {@code maxWidth} is less than {@code 0}.
      * @since 3.5
      */
     public static String truncate(final String str, final int offset, final int maxWidth) {
@@ -8866,23 +9436,26 @@ public class StringUtils {
             throw new IllegalArgumentException("offset cannot be negative");
         }
         if (maxWidth < 0) {
-            throw new IllegalArgumentException("maxWith cannot be negative");
+            throw new IllegalArgumentException("maxWidth cannot be negative");
         }
         if (str == null) {
             return null;
         }
-        if (offset > str.length()) {
-            return EMPTY;
+        final int len = str.length();
+        int start = Math.min(offset, len);
+        int end = Math.min(offset > len - maxWidth ? len : offset + maxWidth, len);
+        // keep both edges off the middle of a surrogate pair so the result is never left holding a lone surrogate
+        if (splitsSurrogatePair(str, start)) {
+            start++;
         }
-        if (str.length() > maxWidth) {
-            final int ix = Math.min(offset + maxWidth, str.length());
-            return str.substring(offset, ix);
+        if (splitsSurrogatePair(str, end)) {
+            end--;
         }
-        return str.substring(offset);
+        return str.substring(start, Math.max(start, end));
     }
 
     /**
-     * Uncapitalizes a String, changing the first character to lower case as per {@link Character#toLowerCase(int)}. No other characters are changed.
+     * Uncapitalizes a String by converting only its first Unicode code point to lower case using {@link Character#toLowerCase(int)}.
      *
      * <p>
      * For a word based algorithm, see {@link org.apache.commons.text.WordUtils#uncapitalize(String)}. A {@code null} input String returns {@code null}.
@@ -8896,26 +9469,18 @@ public class StringUtils {
      * StringUtils.uncapitalize("CAT") = "cAT"
      * </pre>
      *
-     * @param str the String to uncapitalize, may be null.
-     * @return the uncapitalized String, {@code null} if null String input.
+     * @param str The String to uncapitalize, may be null.
+     * @return The uncapitalized String, {@code null} if null String input.
      * @see org.apache.commons.text.WordUtils#uncapitalize(String)
      * @see #capitalize(String)
      * @since 2.0
      */
     public static String uncapitalize(final String str) {
-        final int strLen = length(str);
-        if (strLen == 0) {
+        if (isEmpty(str)) {
             return str;
         }
         final int firstCodePoint = str.codePointAt(0);
-        final int newCodePoint = Character.toLowerCase(firstCodePoint);
-        if (firstCodePoint == newCodePoint) {
-            // already uncapitalized
-            return str;
-        }
-        final int[] newCodePoints = str.codePoints().toArray();
-        newCodePoints[0] = newCodePoint; // copy the first code point
-        return new String(newCodePoints, 0, newCodePoints.length);
+        return replaceFirstCodePoint(str, firstCodePoint, Character.toLowerCase(firstCodePoint));
     }
 
     /**
@@ -8934,8 +9499,8 @@ public class StringUtils {
      * StringUtils.unwrap("A#", '#')          = "A#"
      * </pre>
      *
-     * @param str      the String to be unwrapped, can be null.
-     * @param wrapChar the character used to unwrap.
+     * @param str      The String to be unwrapped, can be null.
+     * @param wrapChar The character used to unwrap.
      * @return unwrapped String or the original string if it is not quoted properly with the wrapChar.
      * @since 3.6
      */
@@ -8968,13 +9533,13 @@ public class StringUtils {
      * StringUtils.unwrap("A#", "#")          = "A#"
      * </pre>
      *
-     * @param str       the String to be unwrapped, can be null.
-     * @param wrapToken the String used to unwrap.
+     * @param str       The String to be unwrapped, can be null.
+     * @param wrapToken The String used to unwrap.
      * @return unwrapped String or the original string if it is not quoted properly with the wrapToken.
      * @since 3.6
      */
     public static String unwrap(final String str, final String wrapToken) {
-        if (isEmpty(str) || isEmpty(wrapToken) || str.length() < 2 * wrapToken.length()) {
+        if (isEmpty(str) || isEmpty(wrapToken) || wrapToken.length() > str.length() / 2) {
             return str;
         }
         if (Strings.CS.startsWith(str, wrapToken) && Strings.CS.endsWith(str, wrapToken)) {
@@ -8998,12 +9563,12 @@ public class StringUtils {
      *
      * <p>
      * <strong>Note:</strong> As described in the documentation for {@link String#toUpperCase()}, the result of this method is affected by the current locale.
-     * For platform-independent case transformations, the method {@link #upperCase(String, Locale)} should be used with a specific locale (e.g.
+     * For platform-independent case transformations, the method {@link #upperCase(String, Locale)} should be used with a specific locale (for example,
      * {@link Locale#ENGLISH}).
      * </p>
      *
-     * @param str the String to upper case, may be null.
-     * @return the upper-cased String, {@code null} if null String input.
+     * @param str The String to upper case, may be null.
+     * @return The upper-cased String, {@code null} if null String input.
      */
     public static String upperCase(final String str) {
         if (str == null) {
@@ -9025,9 +9590,9 @@ public class StringUtils {
      * StringUtils.upperCase("aBc", Locale.ENGLISH) = "ABC"
      * </pre>
      *
-     * @param str    the String to upper case, may be null.
-     * @param locale the locale that defines the case transformation rules, must not be null.
-     * @return the upper-cased String, {@code null} if null String input.
+     * @param str    The String to upper case, may be null.
+     * @param locale The locale that defines the case transformation rules, or {@code null} to use {@link Locale#getDefault()}.
+     * @return The upper-cased String, {@code null} if null String input.
      * @since 2.5
      */
     public static String upperCase(final String str, final Locale locale) {
@@ -9040,8 +9605,8 @@ public class StringUtils {
     /**
      * Returns the string representation of the {@code char} array or null.
      *
-     * @param value the character array.
-     * @return a String or null.
+     * @param value The character array.
+     * @return A String or null.
      * @see String#valueOf(char[])
      * @since 3.9
      */
@@ -9061,9 +9626,9 @@ public class StringUtils {
      * StringUtils.wrap("\"ab\"", '\"') = "\"\"ab\"\""
      * </pre>
      *
-     * @param str      the string to be wrapped, may be {@code null}.
-     * @param wrapWith the char that will wrap {@code str}.
-     * @return the wrapped string, or {@code null} if {@code str == null}.
+     * @param str      The string to be wrapped, may be {@code null}.
+     * @param wrapWith The char that will wrap {@code str}.
+     * @return The wrapped string, or {@code null} if {@code str == null}.
      * @since 3.4
      */
     public static String wrap(final String str, final char wrapWith) {
@@ -9093,8 +9658,8 @@ public class StringUtils {
      * StringUtils.wrap("'abcd'", "\"")  = "\"'abcd'\""
      * </pre>
      *
-     * @param str      the String to be wrapper, may be null.
-     * @param wrapWith the String that will wrap str.
+     * @param str      The String to be wrapper, may be null.
+     * @param wrapWith The String that will wrap str.
      * @return wrapped String, {@code null} if null String input.
      * @since 3.4
      */
@@ -9125,9 +9690,9 @@ public class StringUtils {
      * StringUtils.wrapIfMissing("a/b/c/", '/')  = "/a/b/c/"
      * </pre>
      *
-     * @param str      the string to be wrapped, may be {@code null}.
-     * @param wrapWith the char that will wrap {@code str}.
-     * @return the wrapped string, or {@code null} if {@code str == null}.
+     * @param str      The string to be wrapped, may be {@code null}.
+     * @param wrapWith The char that will wrap {@code str}.
+     * @return The wrapped string, or {@code null} if {@code str == null}.
      * @since 3.5
      */
     public static String wrapIfMissing(final String str, final char wrapWith) {
@@ -9174,9 +9739,9 @@ public class StringUtils {
      * StringUtils.wrapIfMissing("a/b/c/", "/")  = "/a/b/c/"
      * </pre>
      *
-     * @param str      the string to be wrapped, may be {@code null}.
-     * @param wrapWith the string that will wrap {@code str}.
-     * @return the wrapped string, or {@code null} if {@code str == null}.
+     * @param str      The string to be wrapped, may be {@code null}.
+     * @param wrapWith The string that will wrap {@code str}.
+     * @return The wrapped string, or {@code null} if {@code str == null}.
      * @since 3.5
      */
     public static String wrapIfMissing(final String str, final String wrapWith) {
@@ -9188,7 +9753,8 @@ public class StringUtils {
         if (!wrapStart && !wrapEnd) {
             return str;
         }
-        final StringBuilder builder = new StringBuilder(str.length() + wrapWith.length() + wrapWith.length());
+        final long capacity = (long) str.length() + (wrapStart ? wrapWith.length() : 0) + (wrapEnd ? wrapWith.length() : 0);
+        final StringBuilder builder = newStringBuilder(capacity);
         if (wrapStart) {
             builder.append(wrapWith);
         }

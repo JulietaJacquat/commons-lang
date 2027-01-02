@@ -18,9 +18,11 @@ package org.apache.commons.lang3;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -30,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -49,7 +52,7 @@ import java.util.stream.Collectors;
 public class ClassUtils {
 
     /**
-     * Inclusivity literals for {@link #hierarchy(Class, Interfaces)}.
+     * Enumerates inclusivity literals for {@link #hierarchy(Class, Interfaces)}.
      *
      * @since 3.2
      */
@@ -63,9 +66,69 @@ public class ClassUtils {
     }
 
     /**
+     * Caches {@link #getShortClassName(Class)} results.
+     *
+     * <p>
+     * A {@link ClassValue} stores each value with its {@link Class}, not in a map owned by this class. There is at most one entry per class passed to
+     * {@link #getShortClassName(Class)}, so the cache is bounded by the classes the application loads and queries, and an entry is discarded together
+     * with its class when that class is unloaded. The values are Strings, so no class or class loader is kept alive.
+     * </p>
+     *
+     * <p>
+     * This is a separate class so that {@link ClassUtils} still loads on platforms without {@link ClassValue}, such as Android before API level 34. Only
+     * this class and its anonymous {@link ClassValue} subclass refer to {@link ClassValue}, and the JVM initializes them only when
+     * {@link ClassUtils#CLASS_VALUE_AVAILABLE} is {@code true}.
+     * </p>
+     */
+    private static final class ShortClassNameCache {
+
+        /**
+         * Maps a class to its short class name.
+         */
+        private static final ClassValue<String> CACHE = new ClassValue<String>() {
+            @Override
+            protected String computeValue(final Class<?> type) {
+                return computeShortClassName(type);
+            }
+        };
+
+        /**
+         * Gets the cached short class name of a class, computing it on first use.
+         *
+         * @param cls The class to get the short name for, not null.
+         * @return The short class name.
+         */
+        private static String get(final Class<?> cls) {
+            return CACHE.get(cls);
+        }
+    }
+
+    /**
+     * The JLS-specified maximum class name length {@value}.
+     *
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
+     */
+    private static final int MAX_CLASS_NAME_LENGTH = 65535;
+
+    /**
+     * The JVM-specified {@code CONSTANT_Class_info} structure defines an array type descriptor is valid only if it represents {@value} or fewer dimensions.
+     *
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
+     */
+    private static final int MAX_JVM_ARRAY_DIMENSION = 255;
+
+    /**
      * The maximum number of array dimensions.
      */
     private static final int MAX_DIMENSIONS = 255;
+
+    private static final Pattern ARRAY_TAIL_PATTERN = Pattern.compile("(?:\\[\\])+");
 
     private static final Comparator<Class<?>> COMPARATOR = (o1, o2) -> Objects.compare(getName(o1), getName(o2), String::compareTo);
 
@@ -146,6 +209,16 @@ public class ClassUtils {
      */
     private static final Map<String, String> REVERSE_ABBREVIATION_MAP;
 
+    /**
+     * Whether {@link ClassValue} is available.
+     *
+     * <p>
+     * {@link ClassValue} has been part of Java SE since Java 7, but Android added it only in API level 34. Where it is missing,
+     * {@link #getShortClassName(Class)} computes the name on every call instead of using {@link ShortClassNameCache}.
+     * </p>
+     */
+    private static final boolean CLASS_VALUE_AVAILABLE = isClassValueAvailable();
+
     /** Feed abbreviation maps. */
     static {
         final Map<String, String> map = new HashMap<>();
@@ -164,11 +237,54 @@ public class ClassUtils {
     /**
      * Gets the class comparator, comparing by class name.
      *
-     * @return the class comparator.
+     * @return The class comparator.
      * @since 3.13.0
      */
     public static Comparator<Class<?>> comparator() {
         return COMPARATOR;
+    }
+
+    /**
+     * Computes the class name minus the package name from a {@link Class}, see {@link #getShortClassName(Class)}.
+     *
+     * @param cls The class to get the short name for, not null.
+     * @return The class name without the package name.
+     */
+    private static String computeShortClassName(final Class<?> cls) {
+        final String className = cls.getName();
+        // Use the name directly when there are no dollar signs to disambiguate.
+        if (className.indexOf(INNER_CLASS_SEPARATOR_CHAR) < 0) {
+            return getShortClassName(className);
+        }
+        int dim = 0;
+        Class<?> c = cls;
+        while (c.isArray()) {
+            dim++;
+            c = c.getComponentType();
+        }
+        String base;
+        // c.isAnonymousClass() / isLocalClass() and the getDeclaringClass() chain
+        // can both throw NoClassDefFoundError when the enclosing class is
+        // missing from the classpath, so the try/catch wraps the whole block.
+        try {
+            final Deque<String> parts = new ArrayDeque<>();
+            Class<?> x = c;
+            // An anonymous or local class anywhere in the chain stops the walk: it has no declaring
+            // class, so the chain cannot recover its enclosing context. Use the name-based form for
+            // that enclosure only, which keeps the context and the compiler ordinals ($13, $10Named, and so on),
+            // and keep the simple names of the member classes below it, which may contain '$'.
+            while (x != null && !x.isAnonymousClass() && !x.isLocalClass()) {
+                parts.push(x.getSimpleName());
+                x = x.getDeclaringClass();
+            }
+            if (x != null) {
+                parts.push(getShortClassName(x.getName()));
+            }
+            base = String.join(".", parts);
+        } catch (final NoClassDefFoundError ignored) {
+            base = getShortClassName(c.getName());
+        }
+        return base + StringUtils.repeat("[]", dim);
     }
 
     /**
@@ -178,9 +294,9 @@ public class ClassUtils {
      * A new {@link List} is returned. {@code null} objects will be copied into the returned list as {@code null}.
      * </p>
      *
-     * @param classes the classes to change
-     * @return a {@link List} of class names corresponding to the Class objects, {@code null} if null input
-     * @throws ClassCastException if {@code classes} contains a non-{@link Class} entry
+     * @param classes The classes to change.
+     * @return A {@link List} of class names corresponding to the Class objects, {@code null} if null input.
+     * @throws ClassCastException Thrown if {@code classes} contains a non-{@link Class} entry.
      */
     public static List<String> convertClassesToClassNames(final List<Class<?>> classes) {
         return classes == null ? null : classes.stream().map(e -> getName(e, null)).collect(Collectors.toList());
@@ -194,9 +310,9 @@ public class ClassUtils {
      * class name in the {@link List} is {@code null}, {@code null} is stored in the output {@link List}.
      * </p>
      *
-     * @param classNames the classNames to change
-     * @return a {@link List} of Class objects corresponding to the class names, {@code null} if null input
-     * @throws ClassCastException if classNames contains a non String entry
+     * @param classNames The classNames to change.
+     * @return A {@link List} of Class objects corresponding to the class names, {@code null} if null input.
+     * @throws ClassCastException Thrown if classNames contains a non String entry.
      */
     public static List<Class<?>> convertClassNamesToClasses(final List<String> classNames) {
         if (classNames == null) {
@@ -216,10 +332,10 @@ public class ClassUtils {
     /**
      * Gets the abbreviated name of a {@link Class}.
      *
-     * @param cls the class to get the abbreviated name for, may be {@code null}
-     * @param lengthHint the desired length of the abbreviated name
-     * @return the abbreviated name or an empty string
-     * @throws IllegalArgumentException if len &lt;= 0
+     * @param cls The class to get the abbreviated name for, may be {@code null}.
+     * @param lengthHint The desired length of the abbreviated name.
+     * @return The abbreviated name or an empty string.
+     * @throws IllegalArgumentException Thrown if len &lt;= 0.
      * @see #getAbbreviatedName(String, int)
      * @since 3.4
      */
@@ -296,11 +412,11 @@ public class ClassUtils {
      * </tr>
      * </table>
      *
-     * @param className the className to get the abbreviated name for, may be {@code null}
-     * @param lengthHint the desired length of the abbreviated name
-     * @return the abbreviated name or an empty string if the specified class name is {@code null} or empty string. The
+     * @param className The className to get the abbreviated name for, may be {@code null}.
+     * @param lengthHint The desired length of the abbreviated name.
+     * @return The abbreviated name or an empty string if the specified class name is {@code null} or empty string. The
      *         abbreviated name may be longer than the desired length if it cannot be abbreviated to the desired length.
-     * @throws IllegalArgumentException if {@code len <= 0}
+     * @throws IllegalArgumentException Thrown if {@code len <= 0}.
      * @since 3.4
      */
     public static String getAbbreviatedName(final String className, final int lengthHint) {
@@ -312,6 +428,15 @@ public class ClassUtils {
         }
         if (className.length() <= lengthHint) {
             return className;
+        }
+        // Keep the array encoding (for example "[[L" ... ";") intact and only abbreviate the element class name
+        int dims = 0;
+        while (dims < className.length() && className.charAt(dims) == '[') {
+            dims++;
+        }
+        if (dims > 0 && className.length() > dims + 2 && className.charAt(dims) == 'L' && className.charAt(className.length() - 1) == ';') {
+            final String elementName = className.substring(dims + 1, className.length() - 1);
+            return className.substring(0, dims + 1) + getAbbreviatedName(elementName, Math.max(1, lengthHint - dims - 2)) + ';';
         }
         final char[] abbreviated = className.toCharArray();
         int target = 0;
@@ -345,8 +470,8 @@ public class ClassUtils {
      * maintained.
      * </p>
      *
-     * @param cls the class to look up, may be {@code null}
-     * @return the {@link List} of interfaces in order, {@code null} if null input
+     * @param cls The class to look up, may be {@code null}.
+     * @return The {@link List} of interfaces in order, {@code null} if null input.
      */
     public static List<Class<?>> getAllInterfaces(final Class<?> cls) {
         if (cls == null) {
@@ -360,13 +485,12 @@ public class ClassUtils {
     /**
      * Gets the interfaces for the specified class.
      *
-     * @param cls the class to look up, may be {@code null}
-     * @param interfacesFound the {@link Set} of interfaces for the class
+     * @param cls The class to look up, may be {@code null}.
+     * @param interfacesFound The {@link Set} of interfaces for the class.
      */
-    private static void getAllInterfaces(Class<?> cls, final HashSet<Class<?>> interfacesFound) {
+    private static void getAllInterfaces(Class<?> cls, final Set<Class<?>> interfacesFound) {
         while (cls != null) {
-            final Class<?>[] interfaces = cls.getInterfaces();
-            for (final Class<?> i : interfaces) {
+            for (final Class<?> i : cls.getInterfaces()) {
                 if (interfacesFound.add(i)) {
                     getAllInterfaces(i, interfacesFound);
                 }
@@ -378,8 +502,13 @@ public class ClassUtils {
     /**
      * Gets a {@link List} of superclasses for the given class.
      *
-     * @param cls the class to look up, may be {@code null}
-     * @return the {@link List} of superclasses in order going up from this one {@code null} if null input
+     * <ol>
+     * <li>The first entry is the superclass of the given class.</li>
+     * <li>The last entry is {@link Object}'s class.</li>
+     * </ol>
+     *
+     * @param cls The class to look up, may be {@code null}.
+     * @return The {@link List} of superclasses in order going up from this one {@code null} if null input.
      */
     public static List<Class<?>> getAllSuperclasses(final Class<?> cls) {
         if (cls == null) {
@@ -397,8 +526,8 @@ public class ClassUtils {
     /**
      * Gets the canonical class name for a {@link Class}.
      *
-     * @param cls the class for which to get the canonical class name; may be null
-     * @return the canonical name of the class, or the empty String
+     * @param cls The class for which to get the canonical class name; may be null.
+     * @return The canonical name of the class, or the empty String.
      * @since 3.7
      * @see Class#getCanonicalName()
      */
@@ -409,9 +538,9 @@ public class ClassUtils {
     /**
      * Gets the canonical name for a {@link Class}.
      *
-     * @param cls the class for which to get the canonical class name; may be null
-     * @param valueIfNull the return value if null
-     * @return the canonical name of the class, or {@code valueIfNull}
+     * @param cls The class for which to get the canonical class name; may be null.
+     * @param valueIfNull The return value if null.
+     * @return The canonical name of the class, or {@code valueIfNull}.
      * @since 3.7
      * @see Class#getCanonicalName()
      */
@@ -426,8 +555,8 @@ public class ClassUtils {
     /**
      * Gets the canonical name for an {@link Object}.
      *
-     * @param object the object for which to get the canonical class name; may be null
-     * @return the canonical name of the object, or the empty String
+     * @param object The object for which to get the canonical class name; may be null.
+     * @return The canonical name of the object, or the empty String.
      * @since 3.7
      * @see Class#getCanonicalName()
      */
@@ -438,9 +567,9 @@ public class ClassUtils {
     /**
      * Gets the canonical name for an {@link Object}.
      *
-     * @param object the object for which to get the canonical class name; may be null
-     * @param valueIfNull the return value if null
-     * @return the canonical name of the object or {@code valueIfNull}
+     * @param object The object for which to get the canonical class name; may be null.
+     * @param valueIfNull The return value if null.
+     * @return The canonical name of the object or {@code valueIfNull}.
      * @since 3.7
      * @see Class#getCanonicalName()
      */
@@ -453,11 +582,10 @@ public class ClassUtils {
     }
 
     /**
-     * Converts a given name of class into canonical format. If name of class is not a name of array class it returns
-     * unchanged name.
+     * Gets the canonical form of the given class name. Non-array class names are returned unchanged.
      *
      * <p>
-     * The method does not change the {@code $} separators in case the class is inner class.
+     * The method does not change the {@code $} separators if the class is an inner class.
      * </p>
      *
      * <p>
@@ -469,9 +597,9 @@ public class ClassUtils {
      * </ul>
      * </p>
      *
-     * @param name the name of class.
+     * @param name The name of class.
      * @return canonical form of class name.
-     * @throws IllegalArgumentException if the class name is invalid
+     * @throws IllegalArgumentException Thrown if the class name is invalid.
      */
     private static String getCanonicalName(final String name) {
         String className = StringUtils.deleteWhitespace(name);
@@ -519,12 +647,30 @@ public class ClassUtils {
      * Gets the (initialized) class represented by {@code className} using the {@code classLoader}. This implementation
      * supports the syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}",
      * "{@code [Ljava.util.Map.Entry;}", and "{@code [Ljava.util.Map$Entry;}".
+     * <p>
+     * The provided class name is normalized by removing all whitespace as defined by {@link Character#isWhitespace(char)}. Nonbreaking spaces are not removed.
+     * This is especially helpful when handling XML element values in which whitespace has not been collapsed.
+     * </p>
+     * <p>
+     * <strong>Security note:</strong> because all whitespace is deleted before the class is resolved (and a failing {@code '.'} may be retried as {@code '$'}
+     * for inner classes), many distinct input strings resolve to the same class, while {@link Class#forName(String)} performs no such normalization. Validating
+     * an untrusted class name by string comparison <em>before</em> calling this method is therefore unsound: for example, {@code " java.lang.Runtime"} fails a
+     * naive {@code startsWith("java.")} denylist check on the raw string, yet loads {@code java.lang.Runtime}. Validate the class name <em>after</em>
+     * normalization, validate the resolved {@link Class} object itself, or use {@link #getClassStrict(ClassLoader, String, boolean)} which performs no
+     * whitespace normalization.
+     * </p>
      *
-     * @param classLoader the class loader to use to load the class
-     * @param className the class name
-     * @return the class represented by {@code className} using the {@code classLoader}
-     * @throws NullPointerException if the className is null
-     * @throws ClassNotFoundException if the class is not found
+     * @param classLoader The class loader to use to load the class.
+     * @param className The class name.
+     * @return The class represented by {@code className} using the {@code classLoader}.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
      */
     public static Class<?> getClass(final ClassLoader classLoader, final String className) throws ClassNotFoundException {
         return getClass(classLoader, className, true);
@@ -534,22 +680,58 @@ public class ClassUtils {
      * Gets the class represented by {@code className} using the {@code classLoader}. This implementation supports the
      * syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}", "{@code [Ljava.util.Map.Entry;}", and
      * "{@code [Ljava.util.Map$Entry;}".
+     * <p>
+     * The provided class name is normalized by removing all whitespace as defined by {@link Character#isWhitespace(char)}. Nonbreaking spaces are not removed.
+     * This is especially helpful when handling XML element values in which whitespace has not been collapsed.
+     * </p>
+     * <p>
+     * <strong>Security note:</strong> because all whitespace is deleted before the class is resolved (and a failing {@code '.'} may be retried as {@code '$'}
+     * for inner classes), many distinct input strings resolve to the same class, while {@link Class#forName(String)} performs no such normalization. Validating
+     * an untrusted class name by string comparison <em>before</em> calling this method is therefore unsound: for example, {@code " java.lang.Runtime"} fails a
+     * naive {@code startsWith("java.")} denylist check on the raw string, yet loads {@code java.lang.Runtime}. Validate the class name <em>after</em>
+     * normalization, validate the resolved {@link Class} object itself, or use {@link #getClassStrict(ClassLoader, String, boolean)} which performs no
+     * whitespace normalization.
+     * </p>
      *
-     * @param classLoader the class loader to use to load the class
-     * @param className the class name
-     * @param initialize whether the class must be initialized
-     * @return the class represented by {@code className} using the {@code classLoader}
-     * @throws NullPointerException if the className is null
-     * @throws ClassNotFoundException if the class is not found
+     * @param classLoader The class loader to use to load the class.
+     * @param className The class name.
+     * @param initialize whether the class must be initialized.
+     * @return The class represented by {@code className} using the {@code classLoader}.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
      */
     public static Class<?> getClass(final ClassLoader classLoader, final String className, final boolean initialize) throws ClassNotFoundException {
+        return getClass(classLoader, className, initialize, true);
+    }
+
+
+    /**
+     * Gets a class using the shared implementation of {@link #getClass(ClassLoader, String, boolean)} and
+     * {@link #getClassStrict(ClassLoader, String, boolean)}.
+     *
+     * @param classLoader The class loader to use to load the class.
+     * @param className The class name.
+     * @param initialize whether the class must be initialized.
+     * @param normalizeWhitespace whether to delete all whitespace from the class name before resolving it.
+     * @return The class represented by {@code className} using the {@code classLoader}.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     */
+    private static Class<?> getClass(final ClassLoader classLoader, final String className, final boolean initialize, final boolean normalizeWhitespace)
+            throws ClassNotFoundException {
         // This method was re-written to avoid recursion and stack overflows found by fuzz testing.
-        String next = className;
+        String next = normalizeWhitespace ? StringUtils.deleteWhitespace(className) : className;
         int lastDotIndex = -1;
         do {
             try {
                 final Class<?> clazz = getPrimitiveClass(next);
-                return clazz != null ? clazz : Class.forName(toCanonicalName(next), initialize, classLoader);
+                return clazz != null ? clazz : Class.forName(toEncodedName(next), initialize, classLoader);
             } catch (final ClassNotFoundException ex) {
                 lastDotIndex = next.lastIndexOf(PACKAGE_SEPARATOR_CHAR);
                 if (lastDotIndex != -1) {
@@ -557,18 +739,36 @@ public class ClassUtils {
                 }
             }
         } while (lastDotIndex != -1);
-        throw new ClassNotFoundException(next);
+        throw new ClassNotFoundException(className);
     }
 
     /**
      * Gets the (initialized) class represented by {@code className} using the current thread's context class loader.
      * This implementation supports the syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}",
      * "{@code [Ljava.util.Map.Entry;}", and "{@code [Ljava.util.Map$Entry;}".
+     * <p>
+     * The provided class name is normalized by removing all whitespace as defined by {@link Character#isWhitespace(char)}. Nonbreaking spaces are not removed.
+     * This is especially helpful when handling XML element values in which whitespace has not been collapsed.
+     * </p>
+     * <p>
+     * <strong>Security note:</strong> because all whitespace is deleted before the class is resolved (and a failing {@code '.'} may be retried as {@code '$'}
+     * for inner classes), many distinct input strings resolve to the same class, while {@link Class#forName(String)} performs no such normalization. Validating
+     * an untrusted class name by string comparison <em>before</em> calling this method is therefore unsound: for example, {@code " java.lang.Runtime"} fails a
+     * naive {@code startsWith("java.")} denylist check on the raw string, yet loads {@code java.lang.Runtime}. Validate the class name <em>after</em>
+     * normalization, validate the resolved {@link Class} object itself, or use {@link #getClassStrict(ClassLoader, String, boolean)} which performs no
+     * whitespace normalization.
+     * </p>
      *
-     * @param className the class name
-     * @return the class represented by {@code className} using the current thread's context class loader
-     * @throws NullPointerException if the className is null
-     * @throws ClassNotFoundException if the class is not found
+     * @param className The class name
+     * @return The class represented by {@code className} using the current thread's context class loader
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
      */
     public static Class<?> getClass(final String className) throws ClassNotFoundException {
         return getClass(className, true);
@@ -578,12 +778,30 @@ public class ClassUtils {
      * Gets the class represented by {@code className} using the current thread's context class loader. This
      * implementation supports the syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}",
      * "{@code [Ljava.util.Map.Entry;}", and "{@code [Ljava.util.Map$Entry;}".
+     * <p>
+     * The provided class name is normalized by removing all whitespace as defined by {@link Character#isWhitespace(char)}. Nonbreaking spaces are not removed.
+     * This is especially helpful when handling XML element values in which whitespace has not been collapsed.
+     * </p>
+     * <p>
+     * <strong>Security note:</strong> because all whitespace is deleted before the class is resolved (and a failing {@code '.'} may be retried as {@code '$'}
+     * for inner classes), many distinct input strings resolve to the same class, while {@link Class#forName(String)} performs no such normalization. Validating
+     * an untrusted class name by string comparison <em>before</em> calling this method is therefore unsound: for example, {@code " java.lang.Runtime"} fails a
+     * naive {@code startsWith("java.")} denylist check on the raw string, yet loads {@code java.lang.Runtime}. Validate the class name <em>after</em>
+     * normalization, validate the resolved {@link Class} object itself, or use {@link #getClassStrict(ClassLoader, String, boolean)} which performs no
+     * whitespace normalization.
+     * </p>
      *
-     * @param className the class name
-     * @param initialize whether the class must be initialized
-     * @return the class represented by {@code className} using the current thread's context class loader
-     * @throws NullPointerException if the className is null
-     * @throws ClassNotFoundException if the class is not found
+     * @param className The class name.
+     * @param initialize whether the class must be initialized.
+     * @return The class represented by {@code className} using the current thread's context class loader.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see <a href="https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.4.1">JVM: Array dimension limits in JVM Specification CONSTANT_Class_info</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.7">JLS: Fully Qualified Names and Canonical Names</a>
+     * @see <a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-13.html#jls-13.1">JLS: The Form of a Binary</a>
      */
     public static Class<?> getClass(final String className, final boolean initialize) throws ClassNotFoundException {
         final ClassLoader contextCL = Thread.currentThread().getContextClassLoader();
@@ -592,7 +810,67 @@ public class ClassUtils {
     }
 
     /**
-     * Delegates to {@link Class#getComponentType()} using generics.
+     * Gets the class represented by {@code className} using the {@code classLoader}, without normalizing the class name.
+     * <p>
+     * Unlike {@link #getClass(ClassLoader, String, boolean)}, this method does <em>not</em> delete whitespace from the class name: a name that differs from
+     * the intended binary name only by whitespace throws {@link ClassNotFoundException}, matching {@link Class#forName(String, boolean, ClassLoader)}. Use
+     * this variant when the class name may come from an untrusted source, so that host-side string validation of the raw name cannot be bypassed through
+     * whitespace the loader would otherwise silently remove.
+     * </p>
+     * <p>
+     * The syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}", "{@code [Ljava.util.Map.Entry;}", and "{@code [Ljava.util.Map$Entry;}"
+     * are still supported: a failing {@code '.'} is retried as {@code '$'} to find inner classes, so more than one dotted spelling can still resolve to the
+     * same inner class. When validating untrusted names, prefer validating the resolved {@link Class} object.
+     * </p>
+     *
+     * @param classLoader The class loader to use to load the class.
+     * @param className The class name.
+     * @param initialize whether the class must be initialized.
+     * @return The class represented by {@code className} using the {@code classLoader}.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String, boolean, ClassLoader)
+     * @see #getClass(ClassLoader, String, boolean)
+     * @since 3.21.0
+     */
+    public static Class<?> getClassStrict(final ClassLoader classLoader, final String className, final boolean initialize) throws ClassNotFoundException {
+        return getClass(classLoader, className, initialize, false);
+    }
+
+    /**
+     * Gets the (initialized) class represented by {@code className} using the current thread's context class loader, without normalizing the class name.
+     * <p>
+     * Unlike {@link #getClass(String)}, this method does <em>not</em> delete whitespace from the class name: a name that differs from the intended binary
+     * name only by whitespace throws {@link ClassNotFoundException}, matching {@link Class#forName(String)}. Use this variant when the class name may come
+     * from an untrusted source, so that host-side string validation of the raw name cannot be bypassed through whitespace the loader would otherwise silently
+     * remove.
+     * </p>
+     * <p>
+     * The syntaxes "{@code java.util.Map.Entry[]}", "{@code java.util.Map$Entry[]}", "{@code [Ljava.util.Map.Entry;}", and "{@code [Ljava.util.Map$Entry;}"
+     * are still supported: a failing {@code '.'} is retried as {@code '$'} to find inner classes, so more than one dotted spelling can still resolve to the
+     * same inner class. When validating untrusted names, prefer validating the resolved {@link Class} object.
+     * </p>
+     *
+     * @param className The class name.
+     * @return The class represented by {@code className} using the current thread's context class loader.
+     * @throws NullPointerException Thrown if the className is null.
+     * @throws ClassNotFoundException Thrown if the class is not found.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     * @see Class#forName(String)
+     * @see #getClass(String)
+     * @since 3.21.0
+     */
+    public static Class<?> getClassStrict(final String className) throws ClassNotFoundException {
+        final ClassLoader contextCL = Thread.currentThread().getContextClassLoader();
+        final ClassLoader loader = contextCL == null ? ClassUtils.class.getClassLoader() : contextCL;
+        return getClassStrict(loader, className, true);
+    }
+
+    /**
+     * Gets the array component type using {@link Class#getComponentType()} with generics.
      *
      * @param <T> The array class type.
      * @param cls A class or null.
@@ -606,10 +884,10 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code cls.getName()}
+     * Gets the class name, handling {@code null} safely.
      *
-     * @param cls the class for which to get the class name; may be null
-     * @return the class name or the empty string in case the argument is {@code null}
+     * @param cls The class for which to get the class name; may be null.
+     * @return The class name or the empty string in case the argument is {@code null}.
      * @since 3.7
      * @see Class#getSimpleName()
      */
@@ -618,23 +896,27 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code cls.getName()}
+     * Gets the class name, handling {@code null} safely.
      *
-     * @param cls the class for which to get the class name; may be null
-     * @param valueIfNull the return value if the argument {@code cls} is {@code null}
-     * @return the class name or {@code valueIfNull}
+     * @param cls The class for which to get the class name; may be null.
+     * @param valueIfNull The return value if the argument {@code cls} is {@code null}.
+     * @return The class name or {@code valueIfNull}
      * @since 3.7
      * @see Class#getName()
      */
     public static String getName(final Class<?> cls, final String valueIfNull) {
-        return cls == null ? valueIfNull : cls.getName();
+        return getName(cls, valueIfNull, false);
+    }
+
+    static String getName(final Class<?> cls, final String valueIfNull, final boolean simple) {
+        return cls == null ? valueIfNull : simple ? cls.getSimpleName() : cls.getName();
     }
 
     /**
-     * Null-safe version of {@code object.getClass().getName()}
+     * Gets the object's class name, handling {@code null} safely.
      *
-     * @param object the object for which to get the class name; may be null
-     * @return the class name or the empty String
+     * @param object The object for which to get the class name; may be null.
+     * @return The class name or the empty String.
      * @since 3.7
      * @see Class#getSimpleName()
      */
@@ -643,11 +925,11 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code object.getClass().getSimpleName()}
+     * Gets the object's class name, handling {@code null} safely.
      *
-     * @param object the object for which to get the class name; may be null
-     * @param valueIfNull the value to return if {@code object} is {@code null}
-     * @return the class name or {@code valueIfNull}
+     * @param object The object for which to get the class name; may be null.
+     * @param valueIfNull The value to return if {@code object} is {@code null}.
+     * @return The class name or {@code valueIfNull}.
      * @since 3.0
      * @see Class#getName()
      */
@@ -658,8 +940,8 @@ public class ClassUtils {
     /**
      * Gets the package name from the canonical name of a {@link Class}.
      *
-     * @param cls the class to get the package name for, may be {@code null}.
-     * @return the package name or an empty string
+     * @param cls The class to get the package name for, may be {@code null}.
+     * @return The package name or an empty string.
      * @since 2.4
      */
     public static String getPackageCanonicalName(final Class<?> cls) {
@@ -672,9 +954,9 @@ public class ClassUtils {
     /**
      * Gets the package name from the class name of an {@link Object}.
      *
-     * @param object the class to get the package name for, may be null
-     * @param valueIfNull the value to return if null
-     * @return the package name of the object, or the null value
+     * @param object The class to get the package name for, may be null.
+     * @param valueIfNull The value to return if null.
+     * @return The package name of the object, or the null value.
      * @since 2.4
      */
     public static String getPackageCanonicalName(final Object object, final String valueIfNull) {
@@ -694,8 +976,8 @@ public class ClassUtils {
      * If the class is in the default package, return an empty string.
      * </p>
      *
-     * @param name the name to get the package name for, may be {@code null}
-     * @return the package name or an empty string
+     * @param name The name to get the package name for, may be {@code null}.
+     * @return The package name or an empty string.
      * @since 2.4
      */
     public static String getPackageCanonicalName(final String name) {
@@ -705,8 +987,8 @@ public class ClassUtils {
     /**
      * Gets the package name of a {@link Class}.
      *
-     * @param cls the class to get the package name for, may be {@code null}.
-     * @return the package name or an empty string
+     * @param cls The class to get the package name for, may be {@code null}.
+     * @return The package name or an empty string
      */
     public static String getPackageName(final Class<?> cls) {
         if (cls == null) {
@@ -718,9 +1000,9 @@ public class ClassUtils {
     /**
      * Gets the package name of an {@link Object}.
      *
-     * @param object the class to get the package name for, may be null
-     * @param valueIfNull the value to return if null
-     * @return the package name of the object, or the null value
+     * @param object The class to get the package name for, may be null.
+     * @param valueIfNull The value to return if null.
+     * @return The package name of the object, or the null value.
      */
     public static String getPackageName(final Object object, final String valueIfNull) {
         if (object == null) {
@@ -739,8 +1021,9 @@ public class ClassUtils {
      * If the class is unpackaged, return an empty string.
      * </p>
      *
-     * @param className the className to get the package name for, may be {@code null}.
-     * @return the package name or an empty string.
+     * @param className The className to get the package name for, may be {@code null}.
+     * @return The package name or an empty string.
+     * @throws IllegalArgumentException Thrown if the name consists only of {@code '['} characters.
      */
     public static String getPackageName(String className) {
         if (StringUtils.isEmpty(className)) {
@@ -748,8 +1031,11 @@ public class ClassUtils {
         }
         int i = 0;
         // Strip array encoding
-        while (className.charAt(i) == '[') {
+        while (i < className.length() && className.charAt(i) == '[') {
             i++;
+        }
+        if (i == className.length()) {
+            throw new IllegalArgumentException(String.format("Invalid class name %s", className));
         }
         className = className.substring(i);
         // Strip Object type encoding
@@ -766,8 +1052,8 @@ public class ClassUtils {
     /**
      * Gets the primitive class for the given class name, for example "byte".
      *
-     * @param className the primitive class for the given class name.
-     * @return the primitive class.
+     * @param className The primitive class for the given class name.
+     * @return The primitive class.
      */
     static Class<?> getPrimitiveClass(final String className) {
         return NAME_PRIMITIVE_MAP.get(className);
@@ -784,14 +1070,14 @@ public class ClassUtils {
      *  Object result = method.invoke(set, new Object[]);}
      * </pre>
      *
-     * @param cls the class to check, not null
-     * @param methodName the name of the method
-     * @param parameterTypes the list of parameters
-     * @return the method
-     * @throws NullPointerException if the class is null
-     * @throws SecurityException if a security violation occurred
-     * @throws NoSuchMethodException if the method is not found in the given class or if the method doesn't conform with the
-     *         requirements
+     * @param cls The class to check, not null.
+     * @param methodName The name of the method.
+     * @param parameterTypes The list of parameters.
+     * @return The method.
+     * @throws NullPointerException Thrown if the class is null.
+     * @throws SecurityException Thrown if a security violation occurred.
+     * @throws NoSuchMethodException Thrown if the method is not found in the given class or if the method doesn't conform with the
+     *         requirements.
      */
     public static Method getPublicMethod(final Class<?> cls, final String methodName, final Class<?>... parameterTypes) throws NoSuchMethodException {
         final Method declaredMethod = cls.getMethod(methodName, parameterTypes);
@@ -820,8 +1106,8 @@ public class ClassUtils {
     /**
      * Gets the canonical name minus the package name from a {@link Class}.
      *
-     * @param cls the class for which to get the short canonical class name; may be null
-     * @return the canonical name without the package name or an empty string
+     * @param cls The class for which to get the short canonical class name; may be null.
+     * @return The canonical name without the package name or an empty string.
      * @since 2.4
      * @see Class#getCanonicalName()
      */
@@ -832,9 +1118,9 @@ public class ClassUtils {
     /**
      * Gets the canonical name minus the package name for an {@link Object}.
      *
-     * @param object the class to get the short name for, may be null
-     * @param valueIfNull the value to return if null
-     * @return the canonical name of the object without the package name, or the null value
+     * @param object The class to get the short name for, may be null.
+     * @param valueIfNull The value to return if null.
+     * @return The canonical name of the object without the package name, or the null value.
      * @since 2.4
      * @see Class#getCanonicalName()
      */
@@ -932,8 +1218,8 @@ public class ClassUtils {
      * </tr>
      * </table>
      *
-     * @param canonicalName the class name to get the short name for
-     * @return the canonical name of the class without the package name or an empty string
+     * @param canonicalName The class name to get the short name for.
+     * @return The canonical name of the class without the package name or an empty string.
      * @since 2.4
      */
     public static String getShortCanonicalName(final String canonicalName) {
@@ -943,34 +1229,24 @@ public class ClassUtils {
     /**
      * Gets the class name minus the package name from a {@link Class}.
      *
-     * <p>
-     * This method simply gets the name using {@code Class.getName()} and then calls {@link #getShortClassName(String)}. See
-     * relevant notes there.
-     * </p>
-     *
-     * @param cls the class to get the short name for.
-     * @return the class name without the package name or an empty string. If the class is an inner class then the returned
+     * @param cls The class to get the short name for.
+     * @return The class name without the package name or an empty string. If the class is an inner class then the returned
      *         value will contain the outer class or classes separated with {@code .} (dot) character.
      */
     public static String getShortClassName(final Class<?> cls) {
         if (cls == null) {
             return StringUtils.EMPTY;
         }
-        return getShortClassName(cls.getName());
+        return CLASS_VALUE_AVAILABLE ? ShortClassNameCache.get(cls) : computeShortClassName(cls);
     }
 
     /**
      * Gets the class name of the {@code object} without the package name or names.
      *
-     * <p>
-     * The method looks up the class of the object and then converts the name of the class invoking
-     * {@link #getShortClassName(Class)} (see relevant notes there).
-     * </p>
-     *
-     * @param object the class to get the short name for, may be {@code null}
-     * @param valueIfNull the value to return if the object is {@code null}
-     * @return the class name of the object without the package name, or {@code valueIfNull} if the argument {@code object}
-     *         is {@code null}
+     * @param object The class to get the short name for, may be {@code null}.
+     * @param valueIfNull The value to return if the object is {@code null}.
+     * @return The class name of the object without the package name, or {@code valueIfNull} if the argument {@code object}
+     *         is {@code null}.
      */
     public static String getShortClassName(final Object object, final String valueIfNull) {
         if (object == null) {
@@ -983,9 +1259,8 @@ public class ClassUtils {
      * Gets the class name minus the package name from a String.
      *
      * <p>
-     * The string passed in is assumed to be a class name - it is not checked. The string has to be formatted the way as the
-     * JDK method {@code Class.getName()} returns it, and not the usual way as we write it, for example in import
-     * statements, or as it is formatted by {@code Class.getCanonicalName()}.
+     * The string passed in is assumed to be a class name, but is not fully validated. It must use the format returned by {@link Class#getName()},
+     * rather than the form used in import statements or returned by {@link Class#getCanonicalName()}.
      * </p>
      *
      * <p>
@@ -1001,14 +1276,15 @@ public class ClassUtils {
      *
      * <p>
      * Note that this method differs from {@link #getSimpleName(Class)} in that this will return, for example
-     * {@code "Map.Entry"} whilst the {@link Class} variant will simply return {@code "Entry"}. In this example
+     * {@code "Map.Entry"} while the {@link Class} variant will simply return {@code "Entry"}. In this example
      * the argument {@code className} is the string {@code java.util.Map$Entry} (note the {@code $} sign).
      * </p>
      *
-     * @param className the className to get the short name for. It has to be formatted as returned by
-     *        {@code Class.getName()} and not {@code Class.getCanonicalName()}
-     * @return the class name of the class without the package name or an empty string. If the class is an inner class then
+     * @param className The className to get the short name for. It has to be formatted as returned by
+     *        {@code Class.getName()} and not {@code Class.getCanonicalName()}.
+     * @return The class name of the class without the package name or an empty string. If the class is an inner class then
      *         value contains the outer class or classes and the separator is replaced to be {@code .} (dot) character.
+     * @throws IllegalArgumentException Thrown if the name consists only of {@code '['} characters.
      */
     public static String getShortClassName(String className) {
         if (StringUtils.isEmpty(className)) {
@@ -1017,10 +1293,16 @@ public class ClassUtils {
         final StringBuilder arrayPrefix = new StringBuilder();
         // Handle array encoding
         if (className.startsWith("[")) {
-            while (className.charAt(0) == '[') {
-                className = className.substring(1);
+            // Strip the prefix once to avoid copying the string for each dimension.
+            int dim = 0;
+            while (dim < className.length() && className.charAt(dim) == '[') {
+                dim++;
                 arrayPrefix.append("[]");
             }
+            if (dim == className.length()) {
+                throw new IllegalArgumentException(String.format("Invalid class name %s", className));
+            }
+            className = className.substring(dim);
             // Strip Object type encoding
             if (className.charAt(0) == 'L' && className.charAt(className.length() - 1) == ';') {
                 className = className.substring(1, className.length() - 1);
@@ -1039,10 +1321,10 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code cls.getSimpleName()}
+     * Gets the simple class name, handling {@code null} safely.
      *
-     * @param cls the class for which to get the simple name; may be null
-     * @return the simple class name or the empty string in case the argument is {@code null}
+     * @param cls The class for which to get the simple name; may be null.
+     * @return The simple class name or the empty string in case the argument is {@code null}.
      * @since 3.0
      * @see Class#getSimpleName()
      */
@@ -1051,11 +1333,11 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code cls.getSimpleName()}
+     * Gets the simple class name, handling {@code null} safely.
      *
-     * @param cls the class for which to get the simple name; may be null
-     * @param valueIfNull the value to return if null
-     * @return the simple class name or {@code valueIfNull} if the argument {@code cls} is {@code null}
+     * @param cls The class for which to get the simple name; may be null.
+     * @param valueIfNull The value to return if null.
+     * @return The simple class name or {@code valueIfNull} if the argument {@code cls} is {@code null}.
      * @since 3.0
      * @see Class#getSimpleName()
      */
@@ -1064,7 +1346,7 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code object.getClass().getSimpleName()}
+     * Gets the object's simple class name, handling {@code null} safely.
      *
      * <p>
      * It is to note that this method is overloaded and in case the argument {@code object} is a {@link Class} object then
@@ -1074,8 +1356,8 @@ public class ClassUtils {
      * in that case.
      * </p>
      *
-     * @param object the object for which to get the simple class name; may be null
-     * @return the simple class name or the empty string in case the argument is {@code null}
+     * @param object The object for which to get the simple class name; may be null.
+     * @return The simple class name or the empty string in case the argument is {@code null}.
      * @since 3.7
      * @see Class#getSimpleName()
      */
@@ -1084,11 +1366,11 @@ public class ClassUtils {
     }
 
     /**
-     * Null-safe version of {@code object.getClass().getSimpleName()}
+     * Gets the object's simple class name, handling {@code null} safely.
      *
-     * @param object the object for which to get the simple class name; may be null
-     * @param valueIfNull the value to return if {@code object} is {@code null}
-     * @return the simple class name or {@code valueIfNull} if the argument {@code object} is {@code null}
+     * @param object The object for which to get the simple class name; may be null.
+     * @param valueIfNull The value to return if {@code object} is {@code null}.
+     * @return The simple class name or {@code valueIfNull} if the argument {@code object} is {@code null}.
      * @since 3.0
      * @see Class#getSimpleName()
      */
@@ -1100,8 +1382,8 @@ public class ClassUtils {
      * Gets an {@link Iterable} that can iterate over a class hierarchy in ascending (subclass to superclass) order,
      * excluding interfaces.
      *
-     * @param type the type to get the class hierarchy from
-     * @return Iterable an Iterable over the class hierarchy of the given class
+     * @param type The type to get the class hierarchy from.
+     * @return Iterable an Iterable over the class hierarchy of the given class.
      * @since 3.2
      */
     public static Iterable<Class<?>> hierarchy(final Class<?> type) {
@@ -1111,9 +1393,9 @@ public class ClassUtils {
     /**
      * Gets an {@link Iterable} that can iterate over a class hierarchy in ascending (subclass to superclass) order.
      *
-     * @param type the type to get the class hierarchy from
-     * @param interfacesBehavior switch indicating whether to include or exclude interfaces
-     * @return Iterable an Iterable over the class hierarchy of the given class
+     * @param type The type to get the class hierarchy from.
+     * @param interfacesBehavior switch indicating whether to include or exclude interfaces.
+     * @return Iterable an Iterable over the class hierarchy of the given class.
      * @since 3.2
      */
     public static Iterable<Class<?>> hierarchy(final Class<?> type, final Interfaces interfacesBehavior) {
@@ -1211,14 +1493,12 @@ public class ClassUtils {
      * </p>
      *
      * <p>
-     * <strong>Since Lang 3.0,</strong> this method will default behavior for calculating assignability between primitive
-     * and wrapper types <em>corresponding to the running Java version</em>; i.e. autoboxing will be the default behavior in
-     * VMs running Java versions &gt; 1.5.
+     * This method enables autoboxing by default when calculating assignability between primitive and wrapper types.
      * </p>
      *
-     * @param cls the Class to check, may be null
-     * @param toClass the Class to try to assign into, returns false if null
-     * @return {@code true} if assignment possible
+     * @param cls The Class to check, may be null.
+     * @param toClass The Class to try to assign into, returns false if null.
+     * @return {@code true} if assignment possible.
      */
     public static boolean isAssignable(final Class<?> cls, final Class<?> toClass) {
         return isAssignable(cls, toClass, true);
@@ -1249,10 +1529,10 @@ public class ClassUtils {
      * Specification</a></em>, sections 5.1.1, 5.1.2 and 5.1.4 for details.
      * </p>
      *
-     * @param cls the Class to check, may be null
-     * @param toClass the Class to try to assign into, returns false if null
-     * @param autoboxing whether to use implicit autoboxing/unboxing between primitives and wrappers
-     * @return {@code true} if assignment possible
+     * @param cls The Class to check, may be null.
+     * @param toClass The Class to try to assign into, returns false if null.
+     * @param autoboxing whether to use implicit autoboxing/unboxing between primitives and wrappers.
+     * @return {@code true} if assignment possible.
      */
     public static boolean isAssignable(Class<?> cls, final Class<?> toClass, final boolean autoboxing) {
         if (toClass == null) {
@@ -1344,14 +1624,12 @@ public class ClassUtils {
      * </p>
      *
      * <p>
-     * <strong>Since Lang 3.0,</strong> this method will default behavior for calculating assignability between primitive
-     * and wrapper types <em>corresponding to the running Java version</em>; i.e. autoboxing will be the default behavior in
-     * VMs running Java versions &gt; 1.5.
+     * This method enables autoboxing by default when calculating assignability between primitive and wrapper types.
      * </p>
      *
-     * @param classArray the array of Classes to check, may be {@code null}
-     * @param toClassArray the array of Classes to try to assign into, may be {@code null}
-     * @return {@code true} if assignment possible
+     * @param classArray The array of Classes to check, may be {@code null}.
+     * @param toClassArray The array of Classes to try to assign into, may be {@code null}.
+     * @return {@code true} if assignment possible.
      */
     public static boolean isAssignable(final Class<?>[] classArray, final Class<?>... toClassArray) {
         return isAssignable(classArray, toClassArray, true);
@@ -1388,8 +1666,8 @@ public class ClassUtils {
      * Specification</a></em>, sections 5.1.1, 5.1.2 and 5.1.4 for details.
      * </p>
      *
-     * @param classArray the array of Classes to check, may be {@code null}
-     * @param toClassArray the array of Classes to try to assign into, may be {@code null}
+     * @param classArray The array of Classes to check, may be {@code null}
+     * @param toClassArray The array of Classes to try to assign into, may be {@code null}
      * @param autoboxing whether to use implicit autoboxing/unboxing between primitives and wrappers
      * @return {@code true} if assignment possible
      */
@@ -1408,10 +1686,25 @@ public class ClassUtils {
     }
 
     /**
+     * Tests whether {@link ClassValue} is available; it is missing on Android before API level 34.
+     *
+     * @return whether {@link ClassValue} is available.
+     */
+    private static boolean isClassValueAvailable() {
+        try {
+            Class.forName("java.lang.ClassValue", false, ClassUtils.class.getClassLoader());
+            return true;
+        } catch (final ClassNotFoundException | LinkageError | SecurityException e) {
+            // ClassValue is missing, cannot be linked, or we are not allowed to look (security manager): compute the name on every call instead.
+            return false;
+        }
+    }
+
+    /**
      * Tests whether the specified class an inner class or static nested class.
      *
-     * @param cls the class to check, may be null
-     * @return {@code true} if the class is an inner or static nested class, false if not or {@code null}
+     * @param cls The class to check, may be null.
+     * @return {@code true} if the class is an inner or static nested class, false if not or {@code null}.
      */
     public static boolean isInnerClass(final Class<?> cls) {
         return cls != null && cls.getEnclosingClass() != null;
@@ -1457,8 +1750,8 @@ public class ClassUtils {
     /**
      * Converts the specified array of primitive Class objects to an array of its corresponding wrapper Class objects.
      *
-     * @param classes the class array to convert, may be null or empty.
-     * @return an array which contains for each given class, the wrapper class or the original class if class is not a primitive. {@code null} if null input.
+     * @param classes The class array to convert, may be null or empty.
+     * @return An array which contains for each given class, the wrapper class or the original class if class is not a primitive. {@code null} if null input.
      *         Empty array if an empty array passed in.
      * @since 2.1
      */
@@ -1479,40 +1772,12 @@ public class ClassUtils {
      * NOTE: From v2.2, this method handles {@code Void.TYPE}, returning {@code Void.TYPE}.
      * </p>
      *
-     * @param cls the class to convert, may be null.
-     * @return the wrapper class for {@code cls} or {@code cls} if {@code cls} is not a primitive. {@code null} if null input.
+     * @param cls The class to convert, may be null.
+     * @return The wrapper class for {@code cls} or {@code cls} if {@code cls} is not a primitive. {@code null} if null input.
      * @since 2.1
      */
     public static Class<?> primitiveToWrapper(final Class<?> cls) {
         return cls != null && cls.isPrimitive() ? PRIMITIVE_WRAPPER_MAP.get(cls) : cls;
-    }
-
-    /**
-     * Converts a class name to a JLS style class name.
-     *
-     * @param className the class name
-     * @return the converted name
-     * @throws NullPointerException if the className is null
-     */
-    private static String toCanonicalName(final String className) {
-        String canonicalName = StringUtils.deleteWhitespace(className);
-        Objects.requireNonNull(canonicalName, "className");
-        final String arrayMarker = "[]";
-        if (canonicalName.endsWith(arrayMarker)) {
-            final StringBuilder classNameBuffer = new StringBuilder();
-            while (canonicalName.endsWith(arrayMarker)) {
-                canonicalName = canonicalName.substring(0, canonicalName.length() - 2);
-                classNameBuffer.append("[");
-            }
-            final String abbreviation = ABBREVIATION_MAP.get(canonicalName);
-            if (abbreviation != null) {
-                classNameBuffer.append(abbreviation);
-            } else {
-                classNameBuffer.append("L").append(canonicalName).append(";");
-            }
-            canonicalName = classNameBuffer.toString();
-        }
-        return canonicalName;
     }
 
     /**
@@ -1523,8 +1788,8 @@ public class ClassUtils {
      * This method returns {@code null} for a {@code null} input array.
      * </p>
      *
-     * @param array an {@link Object} array
-     * @return a {@link Class} array, {@code null} if null array input
+     * @param array An {@link Object} array.
+     * @return A {@link Class} array, {@code null} if null array input.
      * @since 2.4
      */
     public static Class<?>[] toClass(final Object... array) {
@@ -1535,6 +1800,76 @@ public class ClassUtils {
             return ArrayUtils.EMPTY_CLASS_ARRAY;
         }
         return ArrayUtils.setAll(new Class[array.length], i -> array[i] == null ? null : array[i].getClass());
+    }
+    /**
+     * Converts a class name to a JLS style class name without normalizing whitespace.
+     *
+     * @param className The class name.
+     * @return The converted name.
+     * @throws NullPointerException     Thrown if the className is null.
+     * @throws IllegalArgumentException Thrown if the class name represents an array with more dimensions than the JVM supports, 255.
+     * @throws IllegalArgumentException Thrown if the class name length is greater than 65,535.
+     */
+    private static String toEncodedName(final String className) {
+        String canonicalName = className;
+        Objects.requireNonNull(canonicalName, "className");
+        if (canonicalName.isEmpty()) {
+            throw new IllegalArgumentException("Class name is empty");
+        }
+        final String encodedArrayOpen = "[";
+        final String encodedClassNameStart = "L";
+        final String encodedClassNameEnd = ";";
+        final boolean encodedName = canonicalName.startsWith(encodedArrayOpen) && canonicalName.endsWith(encodedClassNameEnd);
+        if (encodedName) {
+            final int arrIdx = canonicalName.indexOf(encodedClassNameStart);
+            if (arrIdx > MAX_JVM_ARRAY_DIMENSION) {
+                throw new IllegalArgumentException("Array dimension greater than JVM specification maximum of 255.");
+            }
+            if (arrIdx < 0) {
+                throw new IllegalArgumentException("Expected 'L' after '[' for an array style string.");
+            }
+            final int cnLen = canonicalName.length() - (arrIdx + 2); // account for the ending ';'
+            if (cnLen > MAX_CLASS_NAME_LENGTH) {
+                throw new IllegalArgumentException(String.format("Class name greater than maximum length %,d", MAX_CLASS_NAME_LENGTH));
+            }
+        }
+        final String arrayMarker = "[]";
+        final int arrIdx = canonicalName.indexOf(arrayMarker);
+        // The class name length without array markers.
+        final int cnLen = arrIdx > 0 ? arrIdx : canonicalName.length();
+        if (cnLen > MAX_CLASS_NAME_LENGTH && !encodedName) {
+            throw new IllegalArgumentException(String.format("Class name greater than maximum length %,d", MAX_CLASS_NAME_LENGTH));
+        }
+        // Check primitive array descriptors like "[[[I" for excessive dimensions.
+        final int componentIndex = canonicalName.length() - 1;
+        if (componentIndex > MAX_JVM_ARRAY_DIMENSION
+                && REVERSE_ABBREVIATION_MAP.containsKey(canonicalName.substring(componentIndex))
+                && StringUtils.indexOfAnyBut(canonicalName, '[') == componentIndex) {
+            throw new IllegalArgumentException("Array dimension greater than JVM specification maximum of 255.");
+        }
+        if (canonicalName.endsWith(arrayMarker)) {
+            // Reject malformed inputs like "java.lang.String[]junk[]" or
+            // "java.lang.String[]][]" where the suffix is not composed of
+            // repeated "[]" pairs.
+            final String tail = canonicalName.substring(arrIdx);
+            if (!ARRAY_TAIL_PATTERN.matcher(tail).matches()) {
+                throw new IllegalArgumentException("Malformed array name: " + canonicalName);
+            }
+            final int dims =  (canonicalName.length() - arrIdx) / 2;
+            if (dims > MAX_JVM_ARRAY_DIMENSION) {
+                throw new IllegalArgumentException("Array dimension greater than JVM specification maximum of 255.");
+            }
+            final StringBuilder classNameBuffer = new StringBuilder(StringUtils.repeat(encodedArrayOpen, dims));
+            canonicalName = canonicalName.substring(0, arrIdx);
+            final String abbreviation = ABBREVIATION_MAP.get(canonicalName);
+            if (abbreviation != null) {
+                classNameBuffer.append(abbreviation);
+            } else {
+                classNameBuffer.append(encodedClassNameStart).append(canonicalName).append(encodedClassNameEnd);
+            }
+            canonicalName = classNameBuffer.toString();
+        }
+        return canonicalName;
     }
 
     /**
@@ -1549,14 +1884,13 @@ public class ClassUtils {
      * character that are to be copied is less than or equal to the desired length.
      * </p>
      *
-     * @param runAheadTarget the target index (where the characters were copied to) pointing after the last character copied
-     *        when the current part was copied
-     * @param source the source index (where the characters were copied from) pointing after the last character copied when
-     *        the current part was copied
-     * @param originalLength the original length of the class full name, which is abbreviated
-     * @param desiredLength the desired length of the abbreviated class name
-     * @return {@code true} if it can be kept in its original length {@code false} if the current part has to be abbreviated
-     *         and
+     * @param runAheadTarget The target index (where the characters were copied to) pointing after the last character copied
+     *        when the current part was copied.
+     * @param source The source index (where the characters were copied from) pointing after the last character copied when
+     *        the current part was copied.
+     * @param originalLength The original length of the class full name, which is abbreviated.
+     * @param desiredLength The desired length of the abbreviated class name.
+     * @return {@code true} if it can be kept in its original length; {@code false} if the current part has to be abbreviated.
      */
     private static boolean useFull(final int runAheadTarget, final int source, final int originalLength, final int desiredLength) {
         return source >= originalLength || runAheadTarget + originalLength - source <= desiredLength;
@@ -1569,8 +1903,8 @@ public class ClassUtils {
      * This method invokes {@code wrapperToPrimitive()} for each element of the passed in array.
      * </p>
      *
-     * @param classes the class array to convert, may be null or empty
-     * @return an array which contains for each given class, the primitive class or <strong>null</strong> if the original class is not a wrapper class.
+     * @param classes The class array to convert, may be null or empty.
+     * @return An array which contains for each given class, the primitive class or {@code null} if the original class is not a wrapper class.
      *         {@code null} if null input. Empty array if an empty array passed in.
      * @see #wrapperToPrimitive(Class)
      * @since 2.4
@@ -1589,13 +1923,13 @@ public class ClassUtils {
      * Converts the specified wrapper class to its corresponding primitive class.
      *
      * <p>
-     * This method is the counter part of {@code primitiveToWrapper()}. If the passed in class is a wrapper class for a
-     * primitive type, this primitive type will be returned (e.g. {@code Integer.TYPE} for {@code Integer.class}). For other
-     * classes, or if the parameter is <strong>null</strong>, the return value is <strong>null</strong>.
+     * This method is the counterpart of {@code primitiveToWrapper()}. If the passed in class is a wrapper class for a
+     * primitive type, this primitive type will be returned (for example, {@code Integer.TYPE} for {@code Integer.class}). For other
+     * classes, or if the parameter is {@code null}, the return value is {@code null}.
      * </p>
      *
-     * @param cls the class to convert, may be <strong>null</strong>
-     * @return the corresponding primitive type if {@code cls} is a wrapper class, <strong>null</strong> otherwise
+     * @param cls The class to convert, may be {@code null}.
+     * @return The corresponding primitive type if {@code cls} is a wrapper class, {@code null} otherwise.
      * @see #primitiveToWrapper(Class)
      * @since 2.4
      */

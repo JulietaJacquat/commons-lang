@@ -29,6 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -54,7 +57,11 @@ import org.apache.commons.lang3.function.Suppliers;
 import org.apache.commons.lang3.mutable.MutableInt;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.apache.commons.lang3.text.StrBuilder;
+import org.apache.commons.lang3.time.DurationUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 
 /**
  * Tests {@link ObjectUtils}.
@@ -92,7 +99,7 @@ class ObjectUtilsTest extends AbstractLangTest {
         /**
          * Create a new NonComparableCharSequence instance.
          *
-         * @param value the CharSequence value
+         * @param value The CharSequence value
          */
         NonComparableCharSequence(final String value) {
             Validate.notNull(value);
@@ -289,9 +296,7 @@ class ObjectUtilsTest extends AbstractLangTest {
     void testCloneOfUncloneable() {
         final UncloneableString string = new UncloneableString("apache");
         final CloneFailedException e = assertThrows(CloneFailedException.class, () -> ObjectUtils.clone(string));
-        assertNotNull(e);
-        assertNotNull(e.getCause());
-        assertEquals(NoSuchMethodException.class, e.getCause().getClass());
+        assertInstanceOf(NoSuchMethodException.class, e.getCause());
     }
 
     @Test
@@ -307,6 +312,8 @@ class ObjectUtilsTest extends AbstractLangTest {
         assertSame(baz, ObjectUtils.median(cmp, foo, bar, baz));
         assertSame(baz, ObjectUtils.median(cmp, foo, bar, baz, blah));
         assertSame(blah, ObjectUtils.median(cmp, foo, bar, baz, blah, wah));
+        // duplicates are counted, not collapsed
+        assertSame(foo, ObjectUtils.median(cmp, foo, foo, bar));
     }
 
     @Test
@@ -397,7 +404,7 @@ class ObjectUtilsTest extends AbstractLangTest {
         assertIllegalArgumentException(() -> ObjectUtils.CONST_BYTE(128), "CONST_BYTE(128): IllegalArgumentException should have been thrown.");
         assertIllegalArgumentException(() -> ObjectUtils.CONST_SHORT(-32769),
                 "CONST_SHORT(-32769): IllegalArgumentException should have been thrown.");
-        assertIllegalArgumentException(() -> ObjectUtils.CONST_BYTE(32768),
+        assertIllegalArgumentException(() -> ObjectUtils.CONST_SHORT(32768),
                 "CONST_SHORT(32768): IllegalArgumentException should have been thrown.");
     }
 
@@ -672,6 +679,7 @@ class ObjectUtilsTest extends AbstractLangTest {
         assertFalse(ObjectUtils.isEmpty(NON_EMPTY_MAP));
         assertFalse(ObjectUtils.isEmpty(Optional.of(new Object())));
         assertFalse(ObjectUtils.isEmpty(Optional.ofNullable(new Object())));
+        assertFalse(ObjectUtils.isEmpty(1234));
     }
 
     @Test
@@ -736,6 +744,12 @@ class ObjectUtilsTest extends AbstractLangTest {
                 Integer.valueOf(9)));
         assertEquals(Integer.valueOf(6),
             ObjectUtils.median(Integer.valueOf(5), Integer.valueOf(6), Integer.valueOf(7), Integer.valueOf(8)));
+        // duplicates are counted, not collapsed
+        assertEquals(Integer.valueOf(3),
+            ObjectUtils.median(Integer.valueOf(1), Integer.valueOf(2), Integer.valueOf(3), Integer.valueOf(3),
+                Integer.valueOf(3), Integer.valueOf(4)));
+        assertEquals(Integer.valueOf(5),
+            ObjectUtils.median(Integer.valueOf(5), Integer.valueOf(5), Integer.valueOf(5), Integer.valueOf(1)));
     }
 
     @Test
@@ -798,7 +812,7 @@ class ObjectUtilsTest extends AbstractLangTest {
     @Test
     void testNull() {
         assertNotNull(ObjectUtils.NULL);
-        // 1 Check that NULL really is a Null i.e. the definition has not been changed
+        // 1 Check that NULL really is a Null, that is, the definition has not been changed.
         assertInstanceOf(ObjectUtils.Null.class, ObjectUtils.NULL);
         assertSame(ObjectUtils.NULL, SerializationUtils.clone(ObjectUtils.NULL));
     }
@@ -829,9 +843,7 @@ class ObjectUtilsTest extends AbstractLangTest {
     void testPossibleCloneOfUncloneable() {
         final UncloneableString string = new UncloneableString("apache");
         final CloneFailedException e = assertThrows(CloneFailedException.class, () -> ObjectUtils.cloneIfPossible(string));
-        assertNotNull(e);
-        assertNotNull(e.getCause());
-        assertEquals(NoSuchMethodException.class, e.getCause().getClass());
+        assertInstanceOf(NoSuchMethodException.class, e.getCause());
     }
 
     @Test
@@ -880,7 +892,33 @@ class ObjectUtilsTest extends AbstractLangTest {
     }
 
     @Test
-    void testWaitDuration() {
+    void testWaitDuration() throws InterruptedException {
+        final Object lock = new Object();
+        try (MockedStatic<DurationUtils> mocked = mockStatic(DurationUtils.class)) {
+            // Let zeroIfNull run for real so the Duration reaches accept unchanged.
+            mocked.when(() -> DurationUtils.zeroIfNull(any())).thenCallRealMethod();
+            // accept is mocked to do nothing, so no actual waiting occurs.
+            final int millis = 1_500;
+            synchronized (lock) {
+                ObjectUtils.wait(lock, Duration.ofMillis(millis));
+            }
+            // Verify accept was called with the expected Duration.
+            mocked.verify(() -> DurationUtils.accept(any(), eq(Duration.ofMillis(millis))));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { -1, -999_999, -1_000_001 })
+    void testWaitDurationRejectsNegativeDuration(final long nanos) {
+        final Object lock = new Object();
+        synchronized (lock) {
+            assertIllegalArgumentException(() -> ObjectUtils.wait(lock, Duration.ofNanos(nanos)));
+        }
+    }
+
+    @Test
+    void testWaitDurationThrows() throws InterruptedException {
+        assertThrows(IllegalArgumentException.class, () -> ObjectUtils.wait(new Object(), Duration.ofSeconds(-10)));
         assertThrows(IllegalMonitorStateException.class, () -> ObjectUtils.wait(new Object(), Duration.ZERO));
     }
 

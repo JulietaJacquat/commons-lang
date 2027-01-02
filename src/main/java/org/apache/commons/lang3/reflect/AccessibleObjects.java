@@ -24,10 +24,23 @@ import java.lang.reflect.AccessibleObject;
  */
 class AccessibleObjects {
 
+    /**
+     * Tests whether {@code accessibleObject} is non-null and {@link AccessibleObject#isAccessible()} returns true.
+     *
+     * @param accessibleObject The accessible object.
+     * @return The value of the object's {@code accessible} flag
+     */
     static boolean isAccessible(final AccessibleObject accessibleObject) {
         return accessibleObject == null || accessibleObject.isAccessible();
     }
 
+    /**
+     * Sets accessibility using {@link AccessibleObject#setAccessible(boolean)} only if {@link AccessibleObject#isAccessible()} returns false. This avoids a
+     * permission check if there is a security manager.
+     *
+     * @param accessibleObject The accessible object.
+     * @return Whether {@link AccessibleObject#setAccessible(boolean)} was called.
+     */
     static boolean setAccessible(final AccessibleObject accessibleObject) {
         if (!isAccessible(accessibleObject)) {
             accessibleObject.setAccessible(true);

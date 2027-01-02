@@ -39,14 +39,14 @@ public interface DateParser {
     /**
      * Gets the locale used by this parser.
      *
-     * @return the locale
+     * @return The locale
      */
     Locale getLocale();
 
     /**
      * Gets the pattern used by this parser.
      *
-     * @return the pattern, {@link java.text.SimpleDateFormat} compatible.
+     * @return The pattern, {@link java.text.SimpleDateFormat} compatible.
      */
     String getPattern();
 
@@ -58,7 +58,7 @@ public interface DateParser {
      * the format pattern.
      * </p>
      *
-     * @return the time zone
+     * @return The time zone
      */
     TimeZone getTimeZone();
 
@@ -66,22 +66,31 @@ public interface DateParser {
      * Equivalent to DateFormat.parse(String).
      *
      * See {@link java.text.DateFormat#parse(String)} for more information.
+     *
      * @param source A {@link String} whose beginning should be parsed.
      * @return A {@link Date} parsed from the string.
-     * @throws ParseException if the beginning of the specified string cannot be parsed.
+     * @throws ParseException Thrown if the beginning of the specified string cannot be parsed.
      */
     Date parse(String source) throws ParseException;
 
     /**
-     * Equivalent to DateFormat.parse(String, ParsePosition).
+     * Parses a date starting at the index specified by {@code pos}.
      *
-     * See {@link java.text.DateFormat#parse(String, ParsePosition)} for more information.
+     * <p>
+     * On success, this method returns the parsed date and sets the index to the position immediately after the parsed text.
+     * To require the entire remaining input to match, check that the result is non-{@code null} and {@code pos.getIndex() == source.length()}.
+     * </p>
      *
-     * @param source A {@link String}, part of which should be parsed.
-     * @param pos A {@link ParsePosition} object with index and error index information
-     * as described above.
-     * @return A {@link Date} parsed from the string. In case of error, returns null.
-     * @throws NullPointerException if text or pos is null.
+     * <p>
+     * On failure, this method returns {@code null} and sets the {@linkplain ParsePosition#getErrorIndex() error index} to indicate where parsing failed.
+     * The {@linkplain ParsePosition#getIndex() parse index} can advance even on failure.
+     * </p>
+     *
+     * @param source The text to parse.
+     * @param pos The starting position, updated during parsing.
+     * @return The parsed date, or {@code null} if parsing fails.
+     * @throws NullPointerException if {@code source} or {@code pos} is {@code null}.
+     * @see java.text.DateFormat#parse(String, ParsePosition)
      */
     Date parse(String source, ParsePosition pos);
 
@@ -91,12 +100,17 @@ public interface DateParser {
      * Not all source text needs to be consumed.  Upon parse failure, ParsePosition error index is updated to
      * the offset of the source text which does not match the supplied format.
      *
+     * <p>
+     * A successful parse can leave a non-lenient calendar with invalid field values. The calendar may reject those values only when it computes its time,
+     * for example in a subsequent call to {@link Calendar#getTime()}. Applying a week date can cause the calendar to validate its fields and throw an
+     * {@link IllegalArgumentException} during parsing, even when the week date fields themselves are valid.
+     * </p>
+     *
      * @param source The text to parse.
      * @param pos On input, the position in the source to start parsing, on output, updated position.
      * @param calendar The calendar into which to set parsed fields.
      * @return true, if source has been parsed (pos parsePosition is updated); otherwise false (and pos errorIndex is updated)
-     * @throws IllegalArgumentException when Calendar has been set to be not lenient, and a parsed field is
-     * out of range.
+     * @throws IllegalArgumentException if the calendar detects invalid field values while applying a week date during parsing.
      *
      * @since 3.5
      */
@@ -106,8 +120,8 @@ public interface DateParser {
      * Parses text from a string to produce a Date.
      *
      * @param source A {@link String} whose beginning should be parsed.
-     * @return a {@link java.util.Date} object.
-     * @throws ParseException if the beginning of the specified string cannot be parsed.
+     * @return A {@link java.util.Date} object.
+     * @throws ParseException Thrown if the beginning of the specified string cannot be parsed.
      * @see java.text.DateFormat#parseObject(String)
      */
     Object parseObject(String source) throws ParseException;
@@ -116,8 +130,8 @@ public interface DateParser {
      * Parses a date/time string according to the given parse position.
      *
      * @param source A {@link String} whose beginning should be parsed.
-     * @param pos the parse position.
-     * @return a {@link java.util.Date} object.
+     * @param pos The parse position.
+     * @return A {@link java.util.Date} object.
      * @see java.text.DateFormat#parseObject(String, ParsePosition)
      */
     Object parseObject(String source, ParsePosition pos);

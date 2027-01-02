@@ -70,13 +70,13 @@ import org.apache.commons.lang3.exception.UncheckedException;
  */
 public class RandomUtils {
 
-    private static RandomUtils INSECURE = new RandomUtils(ThreadLocalRandom::current);
+    private static final RandomUtils INSECURE = new RandomUtils(ThreadLocalRandom::current);
 
-    private static RandomUtils SECURE = new RandomUtils(SecureRandom::new);
+    private static final RandomUtils SECURE = new RandomUtils(SecureRandom::new);
 
     private static final Supplier<Random> SECURE_STRONG_SUPPLIER = () -> RandomUtils.SECURE_RANDOM_STRONG.get();
 
-    private static RandomUtils SECURE_STRONG = new RandomUtils(SECURE_STRONG_SUPPLIER);
+    private static final RandomUtils SECURE_STRONG = new RandomUtils(SECURE_STRONG_SUPPLIER);
 
     private static final ThreadLocal<SecureRandom> SECURE_RANDOM_STRONG = ThreadLocal.withInitial(() -> {
         try {
@@ -88,15 +88,15 @@ public class RandomUtils {
 
     /**
      * Gets the singleton instance based on {@link ThreadLocalRandom#current()}; <b>which is not cryptographically
-     * secure</b>; use {@link #secure()} to use an algorithms/providers specified in the
-     * {@code securerandom.strongAlgorithms} {@link Security} property.
+     * secure</b>; for more secure processing use {@link #secure()} or {@link #secureStrong()}.
      * <p>
      * The method {@link ThreadLocalRandom#current()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link ThreadLocalRandom#current()}.
+     * @return The singleton instance based on {@link ThreadLocalRandom#current()}.
      * @see ThreadLocalRandom#current()
      * @see #secure()
+     * @see #secureStrong()
      * @since 3.17.0
      */
     public static RandomUtils insecure() {
@@ -106,9 +106,9 @@ public class RandomUtils {
     /**
      * Generates a random boolean value.
      *
-     * @return the random boolean
+     * @return The random boolean.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static boolean nextBoolean() {
@@ -118,10 +118,10 @@ public class RandomUtils {
     /**
      * Generates an array of random bytes.
      *
-     * @param count the size of the returned array
-     * @return the random byte array
-     * @throws IllegalArgumentException if {@code count} is negative
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The size of the returned array.
+     * @return The random byte array.
+     * @throws IllegalArgumentException Thrown if {@code count} is negative.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static byte[] nextBytes(final int count) {
@@ -129,12 +129,12 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random double between 0 (inclusive) and Double.MAX_VALUE (exclusive).
+     * Generates a random double between 0 (inclusive) and {@link Double#MAX_VALUE} ({@value Double#MAX_VALUE} exclusive).
      *
-     * @return the random double
+     * @return The random double.
      * @see #nextDouble(double, double)
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static double nextDouble() {
@@ -143,13 +143,16 @@ public class RandomUtils {
 
     /**
      * Generates a random double within the specified range.
+     * <p>
+     * If the bounds are equal, returns the common bound. If {@code startInclusive} is finite and {@code endExclusive} is positive infinity, returns
+     * {@link Double#MAX_VALUE}.
+     * </p>
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random double
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random double.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static double nextDouble(final double startInclusive, final double endExclusive) {
@@ -157,12 +160,12 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random float between 0 (inclusive) and Float.MAX_VALUE (exclusive).
+     * Generates a random float between 0 (inclusive) and {@link Float#MAX_VALUE} ({@value Float#MAX_VALUE} exclusive).
      *
-     * @return the random float
+     * @return The random float.
      * @see #nextFloat(float, float)
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static float nextFloat() {
@@ -172,12 +175,16 @@ public class RandomUtils {
     /**
      * Generates a random float within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random float
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * <p>
+     * If the bounds are equal, returns the common bound. If {@code startInclusive} is finite and {@code endExclusive} is positive infinity,
+     * returns {@link Float#MAX_VALUE}.
+     * </p>
+     *
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random float.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static float nextFloat(final float startInclusive, final float endExclusive) {
@@ -185,12 +192,12 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random int between 0 (inclusive) and Integer.MAX_VALUE (exclusive).
+     * Generates a random int between 0 (inclusive) and {@link Integer#MAX_VALUE} ({@value Integer#MAX_VALUE} exclusive).
      *
-     * @return the random integer
+     * @return The random integer.
      * @see #nextInt(int, int)
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static int nextInt() {
@@ -200,12 +207,11 @@ public class RandomUtils {
     /**
      * Generates a random integer within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random integer
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random integer.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static int nextInt(final int startInclusive, final int endExclusive) {
@@ -213,12 +219,12 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random long between 0 (inclusive) and Long.MAX_VALUE (exclusive).
+     * Generates a random long between 0 (inclusive) and {@link Long#MAX_VALUE} ({@value Long#MAX_VALUE} exclusive).
      *
-     * @return the random long
+     * @return The random long.
      * @see #nextLong(long, long)
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static long nextLong() {
@@ -228,12 +234,11 @@ public class RandomUtils {
     /**
      * Generates a random long within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random long
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random long.
+     * @deprecated Use {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static long nextLong(final long startInclusive, final long endExclusive) {
@@ -241,13 +246,13 @@ public class RandomUtils {
     }
 
     /**
-     * Gets the singleton instance based on {@link SecureRandom#SecureRandom()} which uses an algorithms/providers
-     * specified in the {@code securerandom.strongAlgorithms} {@link Security} property.
+     * Gets the singleton instance based on {@link SecureRandom#SecureRandom()} which uses the default algorithm
+     * and provider of {@link SecureRandom}.
      * <p>
      * The method {@link SecureRandom#SecureRandom()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link SecureRandom#SecureRandom()}.
+     * @return The singleton instance based on {@link SecureRandom#SecureRandom()}.
      * @see SecureRandom#SecureRandom()
      * @since 3.16.0
      */
@@ -266,7 +271,7 @@ public class RandomUtils {
      * The method {@link SecureRandom#getInstanceStrong()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link SecureRandom#getInstanceStrong()}.
+     * @return The singleton instance based on {@link SecureRandom#getInstanceStrong()}.
      * @see SecureRandom#getInstanceStrong()
      * @since 3.17.0
      */
@@ -301,7 +306,7 @@ public class RandomUtils {
     /**
      * Generates a random boolean value.
      *
-     * @return the random boolean
+     * @return The random boolean.
      * @since 3.16.0
      */
     public boolean randomBoolean() {
@@ -311,9 +316,9 @@ public class RandomUtils {
     /**
      * Generates an array of random bytes.
      *
-     * @param count the size of the returned array
-     * @return the random byte array
-     * @throws IllegalArgumentException if {@code count} is negative
+     * @param count The size of the returned array.
+     * @return The random byte array.
+     * @throws IllegalArgumentException Thrown if {@code count} is negative.
      * @since 3.16.0
      */
     public byte[] randomBytes(final int count) {
@@ -324,9 +329,9 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random double between 0 (inclusive) and Double.MAX_VALUE (exclusive).
+     * Generates a random double between 0 (inclusive) and {@link Double#MAX_VALUE} ({@value Double#MAX_VALUE} exclusive).
      *
-     * @return the random double
+     * @return The random double.
      * @see #randomDouble(double, double)
      * @since 3.16.0
      */
@@ -337,11 +342,15 @@ public class RandomUtils {
     /**
      * Generates a random double within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random double
+     * <p>
+     * If the bounds are equal, returns the common bound. If {@code startInclusive} is finite and {@code endExclusive} is positive infinity,
+     * returns {@link Double#MAX_VALUE}.
+     * </p>
+     *
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random double.
      * @since 3.16.0
      */
     public double randomDouble(final double startInclusive, final double endExclusive) {
@@ -350,13 +359,15 @@ public class RandomUtils {
         if (startInclusive == endExclusive) {
             return startInclusive;
         }
-        return startInclusive + (endExclusive - startInclusive) * random().nextDouble();
+        final double result = startInclusive + (endExclusive - startInclusive) * random().nextDouble();
+        // Rounding in the scaling above can reach endExclusive; clamp to the greatest value below endExclusive.
+        return result < endExclusive ? result : Math.nextDown(endExclusive);
     }
 
     /**
      * Generates a random float between 0 (inclusive) and Float.MAX_VALUE (exclusive).
      *
-     * @return the random float
+     * @return The random float.
      * @see #randomFloat(float, float)
      * @since 3.16.0
      */
@@ -367,11 +378,16 @@ public class RandomUtils {
     /**
      * Generates a random float within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random float
+     * <p>
+     * If the bounds are equal, returns the common bound. If {@code startInclusive} is finite and {@code endExclusive} is positive infinity,
+     * returns {@link Float#MAX_VALUE}.
+     * </p>
+     *
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random float.
+     * @since 3.16.0
      */
     public float randomFloat(final float startInclusive, final float endExclusive) {
         Validate.isTrue(endExclusive >= startInclusive, "Start value must be smaller or equal to end value.");
@@ -379,13 +395,15 @@ public class RandomUtils {
         if (startInclusive == endExclusive) {
             return startInclusive;
         }
-        return startInclusive + (endExclusive - startInclusive) * random().nextFloat();
+        final float result = startInclusive + (endExclusive - startInclusive) * random().nextFloat();
+        // Rounding in the scaling above can reach endExclusive; clamp to the greatest value below endExclusive.
+        return result < endExclusive ? result : Math.nextDown(endExclusive);
     }
 
     /**
-     * Generates a random int between 0 (inclusive) and Integer.MAX_VALUE (exclusive).
+     * Generates a random int between 0 (inclusive) and {@link Integer#MAX_VALUE} ({@value Integer#MAX_VALUE} exclusive).
      *
-     * @return the random integer
+     * @return The random integer.
      * @see #randomInt(int, int)
      * @since 3.16.0
      */
@@ -396,11 +414,10 @@ public class RandomUtils {
     /**
      * Generates a random integer within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random integer
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random integer.
      * @since 3.16.0
      */
     public int randomInt(final int startInclusive, final int endExclusive) {
@@ -413,9 +430,9 @@ public class RandomUtils {
     }
 
     /**
-     * Generates a random long between 0 (inclusive) and Long.MAX_VALUE (exclusive).
+     * Generates a random long between 0 (inclusive) and {@link Long#MAX_VALUE} ({@value Long#MAX_VALUE}, exclusive).
      *
-     * @return the random long
+     * @return The random long.
      * @see #randomLong(long, long)
      * @since 3.16.0
      */
@@ -427,7 +444,7 @@ public class RandomUtils {
      * Generates a {@code long} value between 0 (inclusive) and the specified value (exclusive).
      *
      * @param n Bound on the random number to be returned. Must be positive.
-     * @return a random {@code long} value between 0 (inclusive) and {@code n} (exclusive).
+     * @return A random {@code long} value between 0 (inclusive) and {@code n} (exclusive).
      */
     private long randomLong(final long n) {
         // Extracted from o.a.c.rng.core.BaseProvider.nextLong(long)
@@ -443,11 +460,10 @@ public class RandomUtils {
     /**
      * Generates a random long within the specified range.
      *
-     * @param startInclusive the smallest value that can be returned, must be non-negative
-     * @param endExclusive   the upper bound (not included)
-     * @throws IllegalArgumentException if {@code startInclusive > endExclusive} or if {@code startInclusive} is
-     *                                  negative
-     * @return the random long
+     * @param startInclusive The smallest value that can be returned, must be non-negative.
+     * @param endExclusive   The upper bound (not included).
+     * @throws IllegalArgumentException Thrown if {@code startInclusive > endExclusive} or if {@code startInclusive} is negative.
+     * @return The random long.
      * @since 3.16.0
      */
     public long randomLong(final long startInclusive, final long endExclusive) {

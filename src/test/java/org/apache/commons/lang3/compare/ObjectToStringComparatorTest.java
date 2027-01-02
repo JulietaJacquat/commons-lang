@@ -19,8 +19,10 @@ package org.apache.commons.lang3.compare;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 import org.apache.commons.lang3.AbstractLangTest;
@@ -46,10 +48,57 @@ class ObjectToStringComparatorTest extends AbstractLangTest {
     }
 
     @Test
-    void testNull() {
-        final List<Thing> things = Arrays.asList(null, new Thing("y"), null);
+    void testCompareNulls() {
+        final Comparator<Object> comp = ObjectToStringComparator.INSTANCE;
+        assertEquals(0, comp.compare(null, null));
+        final Object o1 = new Thing(null);
+        final Object o2 = new Thing(null);
+        assertEquals(0, comp.compare(o1, o1));
+        assertEquals(0, comp.compare(o1, o2));
+    }
+
+    @Test
+    void testCompareNullWithNonNull() {
+        final Comparator<Object> comp = ObjectToStringComparator.INSTANCE;
+        final Object o1 = new Thing(null);
+        final Object o2 = new Thing("");
+        assertEquals(0, comp.compare(o1, o1));
+        assertEquals(0, comp.compare(o2, o2));
+        assertEquals(1, comp.compare(o1, o2));
+        assertEquals(-1, comp.compare(o2, o1));
+        assertEquals(1, comp.compare(null, o2));
+        assertEquals(-1, comp.compare(o2, null));
+    }
+
+    @Test
+    void testNullLeft() {
+        final Thing thing = new Thing("y");
+        final List<Thing> things = Arrays.asList(null, thing);
         things.sort(ObjectToStringComparator.INSTANCE);
         assertEquals("y", things.get(0).string);
+        assertEquals(2, things.size());
+        assertSame(thing, things.get(0));
+        assertNull(things.get(1));
+    }
+
+    @Test
+    void testNullRight() {
+        final Thing thing = new Thing("y");
+        final List<Thing> things = Arrays.asList(thing, null);
+        things.sort(ObjectToStringComparator.INSTANCE);
+        assertEquals(2, things.size());
+        assertSame(thing, things.get(0));
+        assertNull(things.get(1));
+    }
+
+    @Test
+    void testNulls() {
+        final Thing thing = new Thing("y");
+        final List<Thing> things = Arrays.asList(null, thing, null);
+        things.sort(ObjectToStringComparator.INSTANCE);
+        assertEquals("y", things.get(0).string);
+        assertEquals(3, things.size());
+        assertSame(thing, things.get(0));
         assertNull(things.get(1));
         assertNull(things.get(2));
     }

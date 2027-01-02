@@ -82,11 +82,11 @@ public class RandomStringUtils {
 
     private static final Supplier<RandomUtils> SECURE_SUPPLIER = RandomUtils::secure;
 
-    private static RandomStringUtils INSECURE = new RandomStringUtils(RandomUtils::insecure);
+    private static final RandomStringUtils INSECURE = new RandomStringUtils(RandomUtils::insecure);
 
-    private static RandomStringUtils SECURE = new RandomStringUtils(SECURE_SUPPLIER);
+    private static final RandomStringUtils SECURE = new RandomStringUtils(SECURE_SUPPLIER);
 
-    private static RandomStringUtils SECURE_STRONG = new RandomStringUtils(RandomUtils::secureStrong);
+    private static final RandomStringUtils SECURE_STRONG = new RandomStringUtils(RandomUtils::secureStrong);
 
     private static final char[] ALPHANUMERICAL_CHARS = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l',
             'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
@@ -104,15 +104,15 @@ public class RandomStringUtils {
 
     /**
      * Gets the singleton instance based on {@link ThreadLocalRandom#current()}; <b>which is not cryptographically
-     * secure</b>; use {@link #secure()} to use an algorithms/providers specified in the
-     * {@code securerandom.strongAlgorithms} {@link Security} property.
+     * secure</b>; for more secure processing use {@link #secure()} or {@link #secureStrong()}.
      * <p>
      * The method {@link ThreadLocalRandom#current()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link ThreadLocalRandom#current()}.
+     * @return The singleton instance based on {@link ThreadLocalRandom#current()}.
      * @see ThreadLocalRandom#current()
      * @see #secure()
+     * @see #secureStrong()
      * @since 3.16.0
      */
     public static RandomStringUtils insecure() {
@@ -126,10 +126,10 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of all characters.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #next(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count) {
@@ -140,15 +140,15 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of alpha-numeric characters as indicated by the arguments.
+     * Characters will be chosen from the set of alphanumeric characters as indicated by the arguments.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count   The length of random string to create.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #next(int, boolean, boolean)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count, final boolean letters, final boolean numbers) {
@@ -162,11 +162,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of characters specified.
      * </p>
      *
-     * @param count the length of random string to create
-     * @param chars the character array containing the set of characters to use, may be null
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @param chars The character array containing the set of characters to use, may be null.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
+     * @deprecated Use {@link #next(int, char...)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count, final char... chars) {
@@ -177,17 +177,17 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of alpha-numeric characters as indicated by the arguments.
+     * Characters will be chosen from the set of alphanumeric characters as indicated by the arguments.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param start   the position in set of chars to start at
-     * @param end     the position in set of chars to end before
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count   The length of random string to create.
+     * @param start   The position in set of chars to start at.
+     * @param end     The position in set of chars to end before.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #next(int, int, int, boolean, boolean)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count, final int start, final int end, final boolean letters,
@@ -204,16 +204,16 @@ public class RandomStringUtils {
      * instance.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param start   the position in set of chars to start at
-     * @param end     the position in set of chars to end before
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @param chars   the set of chars to choose randoms from. If {@code null}, then it will use the set of all chars.
-     * @return the random string
-     * @throws ArrayIndexOutOfBoundsException if there are not {@code (end - start) + 1} characters in the set array.
-     * @throws IllegalArgumentException       if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count   The length of random string to create.
+     * @param start   The position in set of chars to start at.
+     * @param end     The position in set of chars to end before.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @param chars   The set of chars to choose randoms from. If {@code null}, then it will use the set of all chars.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws ArrayIndexOutOfBoundsException Thrown if there are not {@code (end - start) + 1} characters in the set array.
+     * @throws IllegalArgumentException       Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
+     * @deprecated Use {@link #next(int, int, int, boolean, boolean, char...)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count, final int start, final int end, final boolean letters,
@@ -239,53 +239,52 @@ public class RandomStringUtils {
      * generated repeatedly and predictably.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param start   the position in set of chars to start at (inclusive)
-     * @param end     the position in set of chars to end before (exclusive)
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @param chars   the set of chars to choose randoms from, must not be empty. If {@code null}, then it will use the
-     *                set of all chars.
-     * @param random  a source of randomness.
-     * @return the random string
-     * @throws ArrayIndexOutOfBoundsException if there are not {@code (end - start) + 1} characters in the set array.
-     * @throws IllegalArgumentException       if {@code count} &lt; 0 or the provided chars array is empty.
+     * @param count   The length of random string to create.
+     * @param start   The position in set of chars to start at (inclusive).
+     * @param end     The position in set of chars to end before (exclusive).
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param digits if {@code true}, generated string may include digit characters.
+     * @param chars   The set of chars to choose from. If {@code null}, the set of all chars is used.
+     * @param random  A source of randomness.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws ArrayIndexOutOfBoundsException Thrown if there are not {@code (end - start) + 1} characters in the set array.
+     * @throws IllegalArgumentException       Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
      * @since 2.0
      */
-    public static String random(int count, int start, int end, final boolean letters, final boolean numbers,
+    public static String random(int count, int start, int end, final boolean letters, final boolean digits,
             final char[] chars, final Random random) {
         if (count == 0) {
             return StringUtils.EMPTY;
         }
         if (count < 0) {
-            throw new IllegalArgumentException("Requested random string length " + count + " is less than 0.");
+            throw new IllegalArgumentException(String.format("Requested random string length %,d is less than 0.", count));
         }
         if (chars != null && chars.length == 0) {
             throw new IllegalArgumentException("The chars array must not be empty");
         }
-
         if (start == 0 && end == 0) {
             if (chars != null) {
                 end = chars.length;
-            } else if (!letters && !numbers) {
+            } else if (!letters && !digits) {
                 end = Character.MAX_CODE_POINT;
             } else {
                 end = 'z' + 1;
                 start = ' ';
             }
         } else if (end <= start) {
-            throw new IllegalArgumentException(
-                    "Parameter end (" + end + ") must be greater than start (" + start + ")");
+            throw new IllegalArgumentException(String.format("Parameter end (%,d) must be greater than start (%,d)", end, start));
         } else if (start < 0 || end < 0) {
             throw new IllegalArgumentException("Character positions MUST be >= 0");
+        } else if (chars != null && start >= chars.length) {
+            throw new IllegalArgumentException("start >= chars.length");
+        } else if (chars != null && end > chars.length) {
+            throw new IllegalArgumentException("end > chars.length");
         }
-
         if (end > Character.MAX_CODE_POINT) {
             // Technically, it should be `Character.MAX_CODE_POINT+1` as `end` is excluded
             // But the character `Character.MAX_CODE_POINT` is private use, so it would anyway be excluded
             end = Character.MAX_CODE_POINT;
         }
-
         // Optimizations and tests when chars == null and using ASCII characters (end <= 0x7f)
         if (chars == null && end <= 0x7f) {
             // Optimize generation of full alphanumerical characters
@@ -293,28 +292,34 @@ public class RandomStringUtils {
             // In turn, this would make us reject the sampling with probability 1 - 62 / 2^7 > 1 / 2
             // Instead we can pick directly from the right set of 62 characters, which requires
             // picking a 6-bit integer and only rejecting with probability 2 / 64 = 1 / 32
-            if (letters && numbers && start <= ASCII_0 && end >= ASCII_z + 1) {
+            if (letters && digits && start <= ASCII_0 && end >= ASCII_z + 1) {
                 return random(count, 0, 0, false, false, ALPHANUMERICAL_CHARS, random);
             }
-
-            if (numbers && end <= ASCII_0 || letters && end <= ASCII_A) {
+            // Only reject when none of the requested categories is reachable; otherwise a letters && digits
+            // request would throw on a range that holds one category but not the other (for example, [ASCII_0, ASCII_A)).
+            if ((!digits || end <= ASCII_0) && (!letters || end <= ASCII_A) && (digits || letters)) {
                 throw new IllegalArgumentException(
-                        "Parameter end (" + end + ") must be greater then (" + ASCII_0 + ") for generating digits "
-                                + "or greater then (" + ASCII_A + ") for generating letters.");
+                        String.format("Parameter end (%,d) must be greater than (%,d) for generating digits or greater than (%,d) for generating letters.", end,
+                                ASCII_0, ASCII_A));
             }
-
             // Optimize start and end when filtering by letters and/or numbers:
             // The range provided may be too large since we filter anyway afterward.
             // Note the use of Math.min/max (as opposed to setting start to '0' for example),
-            // since it is possible the range start/end excludes some of the letters/numbers,
-            // e.g., it is possible that start already is '1' when numbers = true, and start
+            // since it is possible the range start/end excludes some of the letters/numbers.
+            // For example, it is possible that start already is '1' when numbers = true, and start
             // needs to stay equal to '1' in that case.
             // Note that because of the above test, we will always have start < end
             // even after this optimization.
-            if (letters && numbers) {
+            if (letters && digits) {
                 start = Math.max(ASCII_0, start);
                 end = Math.min(ASCII_z + 1, end);
-            } else if (numbers) {
+                // The clamp can empty the range when it sits above the alphanumerics (for example, [ASCII_z + 1, 0x7f)),
+                // unlike the single-category branches below which are validated by the reachability loops further
+                // down. Reject here so the caller gets a clear range error instead of nextBits(0) failing later.
+                if (start >= end) {
+                    throw new IllegalArgumentException(String.format("No letters or digits exist between start %,d and end %,d.", start, end));
+                }
+            } else if (digits) {
                 // just numbers, no letters
                 start = Math.max(ASCII_0, start);
                 end = Math.min(ASCII_9 + 1, end);
@@ -324,7 +329,51 @@ public class RandomStringUtils {
                 end = Math.min(ASCII_z + 1, end);
             }
         }
-
+        if (chars == null) {
+            // start/end are code points: validate using Character.isLetter/isDigit on the
+            // code-point range rather than on the loop index.
+            if (letters && !digits) {
+                boolean ok = false;
+                for (int i = start; i < end; i++) {
+                    if (Character.isLetter(i)) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) {
+                    throw new IllegalArgumentException(String.format("No letters exist between start %,d and end %,d.", start, end));
+                }
+            }
+            if (!letters && digits) {
+                boolean ok = false;
+                for (int i = start; i < end; i++) {
+                    if (Character.isDigit(i)) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) {
+                    throw new IllegalArgumentException(String.format("No digits exist between start %,d and end %,d.", start, end));
+                }
+            }
+        } else if (letters || digits) {
+            // chars != null. start/end are indices into chars[]; validate the actual
+            // chars contain at least one element matching some requested letter/digit
+            // category to avoid an infinite generation loop when the array lacks every
+            // requested category.
+            boolean hasMatch = false;
+            for (int i = start; i < end; i++) {
+                final char c = chars[i];
+                if (letters && Character.isLetter(c) || digits && Character.isDigit(c)) {
+                    hasMatch = true;
+                    break;
+                }
+            }
+            if (!hasMatch) {
+                throw new IllegalArgumentException(String.format("No %s%s%s exist in chars[%,d..%,d).", letters ? "letters" : "",
+                        letters && digits ? " or " : "", digits ? "digits" : "", start, end));
+            }
+        }
         final StringBuilder builder = new StringBuilder(count);
         final int gap = end - start;
         final int gapBits = Integer.SIZE - Integer.numberOfLeadingZeros(gap);
@@ -339,52 +388,68 @@ public class RandomStringUtils {
         // 3. Divide by 5 to convert to bytes (normally this would be by 8, dividing by 5 allows for about 60% extra space)
         // 4. Add base padding (10) to handle small counts efficiently
         // 5. Ensure we don't exceed Integer.MAX_VALUE / 5 + 10 to provide a good balance between overflow prevention and
-        //    making the cache extremely large
+        // making the cache extremely large
         final long desiredCacheSize = ((long) count * gapBits + CACHE_PADDING_BITS) / BITS_TO_BYTES_DIVISOR + BASE_CACHE_SIZE_PADDING;
         final int cacheSize = (int) Math.min(desiredCacheSize, Integer.MAX_VALUE / BITS_TO_BYTES_DIVISOR + BASE_CACHE_SIZE_PADDING);
         final CachedRandomBits arb = new CachedRandomBits(cacheSize, random);
-
+        // Bound consecutive rejected draws so impossible requests eventually fail.
+        // Assuming independent uniform draws and at least one value acceptable for
+        // the remaining output length, the acceptance probability is at least
+        // 1 / 2^gapBits. A budget of 64 times that sample space makes the probability
+        // of exhausting the budget less than exp(-64) per accepted code point.
+        // Reset the counter after each accepted code point.
+        final long maxRejections = 64L << gapBits;
+        long rejections = 0;
         while (count-- != 0) {
             // Generate a random value between start (included) and end (excluded)
             final int randomValue = arb.nextBits(gapBits) + start;
             // Rejection sampling if value too large
             if (randomValue >= end) {
                 count++;
+                if (++rejections > maxRejections) {
+                    throw new IllegalArgumentException(
+                            String.format("No acceptable code points found in range [%,d, %,d) within %,d attempts.", start, end, maxRejections));
+                }
                 continue;
             }
-
             final int codePoint;
             if (chars == null) {
                 codePoint = randomValue;
-
                 switch (Character.getType(codePoint)) {
                 case Character.UNASSIGNED:
                 case Character.PRIVATE_USE:
                 case Character.SURROGATE:
                     count++;
+                    if (++rejections > maxRejections) {
+                        throw new IllegalArgumentException(
+                                String.format("No acceptable code points found in range [%,d, %,d) within %,d attempts.", start, end, maxRejections));
+                    }
                     continue;
                 }
-
             } else {
                 codePoint = chars[randomValue];
             }
-
             final int numberOfChars = Character.charCount(codePoint);
             if (count == 0 && numberOfChars > 1) {
                 count++;
+                if (++rejections > maxRejections) {
+                    throw new IllegalArgumentException(
+                            String.format("No acceptable code points found in range [%,d, %,d) within %,d attempts.", start, end, maxRejections));
+                }
                 continue;
             }
-
-            if (letters && Character.isLetter(codePoint) || numbers && Character.isDigit(codePoint)
-                    || !letters && !numbers) {
+            if (letters && Character.isLetter(codePoint) || digits && Character.isDigit(codePoint) || !letters && !digits) {
                 builder.appendCodePoint(codePoint);
-
                 if (numberOfChars == 2) {
                     count--;
                 }
-
+                rejections = 0;
             } else {
                 count++;
+                if (++rejections > maxRejections) {
+                    throw new IllegalArgumentException(
+                            String.format("No acceptable code points found in range [%,d, %,d) within %,d attempts.", start, end, maxRejections));
+                }
             }
         }
         return builder.toString();
@@ -394,15 +459,15 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of characters specified by the string, must not be empty. If null, the set
-     * of all characters is used.
+     * Characters will be chosen from the set of characters specified by the string. If {@code chars} is {@code null},
+     * the set of all characters is used.
      * </p>
      *
-     * @param count the length of random string to create
-     * @param chars the String containing the set of characters to use, may be null, but must not be empty
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0 or the string is empty.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @param chars The String containing the set of characters to use, may be null.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
+     * @deprecated Use {@link #next(int, String)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String random(final int count, final String chars) {
@@ -416,10 +481,10 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #nextAlphabetic(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAlphabetic(final int count) {
@@ -433,11 +498,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z).
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextAlphabetic(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAlphabetic(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -451,10 +516,10 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z) and the digits 0-9.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #nextAlphanumeric(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAlphanumeric(final int count) {
@@ -468,11 +533,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z) and the digits 0-9.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextAlphanumeric(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAlphanumeric(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -487,10 +552,10 @@ public class RandomStringUtils {
      * (inclusive).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #nextAscii(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAscii(final int count) {
@@ -505,11 +570,11 @@ public class RandomStringUtils {
      * (inclusive).
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextAscii(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomAscii(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -521,14 +586,14 @@ public class RandomStringUtils {
      *
      * <p>
      * Characters will be chosen from the set of characters which match the POSIX [:graph:] regular expression character
-     * class. This class contains all visible ASCII characters (i.e. anything except spaces and control characters).
+     * class. This class contains all visible ASCII characters (that is, anything except spaces and control characters).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextGraph(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomGraph(final int count) {
@@ -542,11 +607,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Graph} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextGraph(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomGraph(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -560,10 +625,10 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of numeric characters.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
+     * @deprecated Use {@link #nextNumeric(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomNumeric(final int count) {
@@ -577,11 +642,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Digit} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextNumeric(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomNumeric(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -593,14 +658,14 @@ public class RandomStringUtils {
      *
      * <p>
      * Characters will be chosen from the set of characters which match the POSIX [:print:] regular expression character
-     * class. This class includes all visible ASCII characters and spaces (i.e. anything except control characters).
+     * class. This class includes all visible ASCII characters and spaces (that is, anything except control characters).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextPrint(int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomPrint(final int count) {
@@ -614,11 +679,11 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Print} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
-     * @deprecated Use {@link #secure()}, {@link #secureStrong()},or {@link #insecure()}.
+     * @deprecated Use {@link #nextPrint(int, int)} from {@link #secure()}, {@link #secureStrong()}, or {@link #insecure()}.
      */
     @Deprecated
     public static String randomPrint(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -632,7 +697,7 @@ public class RandomStringUtils {
      * The method {@link SecureRandom#SecureRandom()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link SecureRandom#SecureRandom()}.
+     * @return The singleton instance based on {@link SecureRandom#SecureRandom()}.
      * @see SecureRandom#SecureRandom()
      * @since 3.16.0
      */
@@ -647,7 +712,7 @@ public class RandomStringUtils {
      * The method {@link SecureRandom#getInstanceStrong()} is called on-demand.
      * </p>
      *
-     * @return the singleton instance based on {@link SecureRandom#getInstanceStrong()}.
+     * @return The singleton instance based on {@link SecureRandom#getInstanceStrong()}.
      * @see SecureRandom#getInstanceStrong()
      * @since 3.17.0
      */
@@ -683,9 +748,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of all characters.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.16.0
      */
     public String next(final int count) {
@@ -696,14 +761,14 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of alpha-numeric characters as indicated by the arguments.
+     * Characters will be chosen from the set of alphanumeric characters as indicated by the arguments.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count   The length of random string to create.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.16.0
      */
     public String next(final int count, final boolean letters, final boolean numbers) {
@@ -717,10 +782,10 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of characters specified.
      * </p>
      *
-     * @param count the length of random string to create
-     * @param chars the character array containing the set of characters to use, may be null
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @param chars The character array containing the set of characters to use, may be null.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
      * @since 3.16.0
      */
     public String next(final int count, final char... chars) {
@@ -734,16 +799,16 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of alpha-numeric characters as indicated by the arguments.
+     * Characters will be chosen from the set of alphanumeric characters as indicated by the arguments.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param start   the position in set of chars to start at
-     * @param end     the position in set of chars to end before
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count   The length of random string to create.
+     * @param start   The position in set of chars to start at.
+     * @param end     The position in set of chars to end before.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.16.0
      */
     public String next(final int count, final int start, final int end, final boolean letters, final boolean numbers) {
@@ -759,15 +824,15 @@ public class RandomStringUtils {
      * instance.
      * </p>
      *
-     * @param count   the length of random string to create
-     * @param start   the position in set of chars to start at
-     * @param end     the position in set of chars to end before
-     * @param letters if {@code true}, generated string may include alphabetic characters
-     * @param numbers if {@code true}, generated string may include numeric characters
-     * @param chars   the set of chars to choose randoms from. If {@code null}, then it will use the set of all chars.
-     * @return the random string
-     * @throws ArrayIndexOutOfBoundsException if there are not {@code (end - start) + 1} characters in the set array.
-     * @throws IllegalArgumentException       if {@code count} &lt; 0.
+     * @param count   The length of random string to create.
+     * @param start   The position in set of chars to start at.
+     * @param end     The position in set of chars to end before.
+     * @param letters if {@code true}, generated string may include alphabetic characters.
+     * @param numbers if {@code true}, generated string may include numeric characters.
+     * @param chars   The set of chars to choose randoms from. If {@code null}, then it will use the set of all chars.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws ArrayIndexOutOfBoundsException Thrown if there are not {@code (end - start) + 1} characters in the set array.
+     * @throws IllegalArgumentException       Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
      */
     public String next(final int count, final int start, final int end, final boolean letters, final boolean numbers,
             final char... chars) {
@@ -778,14 +843,14 @@ public class RandomStringUtils {
      * Creates a random string whose length is the number of characters specified.
      *
      * <p>
-     * Characters will be chosen from the set of characters specified by the string, must not be empty. If null, the set
-     * of all characters is used.
+     * Characters will be chosen from the set of characters specified by the string. If {@code chars} is {@code null},
+     * the set of all characters is used.
      * </p>
      *
-     * @param count the length of random string to create
-     * @param chars the String containing the set of characters to use, may be null, but must not be empty
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0 or the string is empty.
+     * @param count The length of random string to create.
+     * @param chars The String containing the set of characters to use, may be null.
+     * @return The random string, or an empty string if {@code count} is zero.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0, or if {@code count} is positive and {@code chars} is empty.
      * @since 3.16.0
      */
     public String next(final int count, final String chars) {
@@ -802,9 +867,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      */
     public String nextAlphabetic(final int count) {
         return next(count, true, false);
@@ -817,9 +882,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z).
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
      */
     public String nextAlphabetic(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -833,9 +898,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z) and the digits 0-9.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      */
     public String nextAlphanumeric(final int count) {
         return next(count, true, true);
@@ -848,9 +913,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of Latin alphabetic characters (a-z, A-Z) and the digits 0-9.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
      */
     public String nextAlphanumeric(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -865,9 +930,9 @@ public class RandomStringUtils {
      * (inclusive).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      */
     public String nextAscii(final int count) {
         return next(count, 32, 127, false, false);
@@ -881,9 +946,9 @@ public class RandomStringUtils {
      * (inclusive).
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
      */
     public String nextAscii(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -895,16 +960,16 @@ public class RandomStringUtils {
      *
      * <p>
      * Characters will be chosen from the set of characters which match the POSIX [:graph:] regular expression character
-     * class. This class contains all visible ASCII characters (i.e. anything except spaces and control characters).
+     * class. This class contains all visible ASCII characters (that is, anything except spaces and control characters).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.5
      */
     public String nextGraph(final int count) {
-        return next(count, 33, 126, false, false);
+        return next(count, 33, 127, false, false);
     }
 
     /**
@@ -914,9 +979,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Graph} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
      */
     public String nextGraph(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -930,9 +995,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of numeric characters.
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      */
     public String nextNumeric(final int count) {
         return next(count, false, true);
@@ -945,9 +1010,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Digit} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.5
      */
     public String nextNumeric(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -959,17 +1024,17 @@ public class RandomStringUtils {
      *
      * <p>
      * Characters will be chosen from the set of characters which match the POSIX [:print:] regular expression character
-     * class. This class includes all visible ASCII characters and spaces (i.e. anything except control characters).
+     * class. This class includes all visible ASCII characters and spaces (that is, anything except control characters).
      * </p>
      *
-     * @param count the length of random string to create
-     * @return the random string
-     * @throws IllegalArgumentException if {@code count} &lt; 0.
+     * @param count The length of random string to create.
+     * @return The random string.
+     * @throws IllegalArgumentException Thrown if {@code count} &lt; 0.
      * @since 3.5
      * @since 3.16.0
      */
     public String nextPrint(final int count) {
-        return next(count, 32, 126, false, false);
+        return next(count, 32, 127, false, false);
     }
 
     /**
@@ -979,9 +1044,9 @@ public class RandomStringUtils {
      * Characters will be chosen from the set of \p{Print} characters.
      * </p>
      *
-     * @param minLengthInclusive the inclusive minimum length of the string to generate
-     * @param maxLengthExclusive the exclusive maximum length of the string to generate
-     * @return the random string
+     * @param minLengthInclusive The inclusive minimum length of the string to generate.
+     * @param maxLengthExclusive The exclusive maximum length of the string to generate.
+     * @return The random string.
      * @since 3.16.0
      */
     public String nextPrint(final int minLengthInclusive, final int maxLengthExclusive) {
@@ -991,7 +1056,7 @@ public class RandomStringUtils {
     /**
      * Gets the Random.
      *
-     * @return the Random.
+     * @return The Random.
      */
     private Random random() {
         return randomUtils().random();
@@ -1000,7 +1065,7 @@ public class RandomStringUtils {
     /**
      * Gets the RandomUtils.
      *
-     * @return the RandomUtils.
+     * @return The RandomUtils.
      */
     private RandomUtils randomUtils() {
         return random.get();

@@ -44,13 +44,599 @@ The <action> type attribute can be add,update,fix,remove.
     <title>Apache Commons Lang Release Notes</title>
   </properties>
   <body>
-  <release version="3.19.0" date="YYYY-MM-DD" description="This is a feature and maintenance release. Java 8 or later is required.">
+  <release version="3.23.0" date="YYYY-MM-DD" description="This is a feature and maintenance release. Java 8 or later is required.">
+    <!-- FIX -->
+    <action                   type="fix" dev="ggregory" due-to="maria-zortea">Javadoc: Use DiffBuilder.builder() in nested diff example.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc fixes: DiffBuilder, ReflectionDiffBuilder, TimedSemaphore.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, gaurav kumar pandey">Fix null parameter-type array handling in MethodUtils and ConstructorUtils lookups, including varargs matching and overload comparison.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">[LANG-1425] Clarify DateUtils millisecond parsing (#1871).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Fix premature overflow in Fraction.divideBy (#1865).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, alhuda">Accept a null delimiter in StringUtils.join(Object[], String, int, int) (#1873).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix premature overflow in Fraction.pow for negative powers of unreduced fractions with an Integer.MIN_VALUE numerator, with exhaustive coverage of representable powers below -1 and tests for overflow boundaries.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify reduction and overflow behavior in Fraction.divideBy, Fraction.invert, and Fraction.pow.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Add parameterized Fraction.divideBy boundary tests against BigInteger and verify overflow when inverting an unreduced minimum-value numerator.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix a duplicated Fraction.add overflow test to exercise both positive and negative Integer.MAX_VALUE operands.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Add parameterized BigInteger boundary tests for Fraction.add, Fraction.subtract, and Fraction.multiplyBy.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Add boundary and antisymmetry tests for Fraction.compareTo using exact arithmetic, including equal values with different representations.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Expand Fraction.pow tests for negative bases, extreme exponents, and zero raised to zero.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Parameterize Fraction factory and unary-operation tests while preserving expected representations, invalid inputs, and reduction identity checks.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Improve Fraction double-conversion test diagnostics and verify preserved ArithmeticException causes for all six unrepresentable-string regression cases.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix premature overflow in Fraction.getFraction(double) and decimal-string parsing for representable Integer.MIN_VALUE numerators, with boundary tests for every denominator from 1 through 10,000.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Complete Fraction coverage for integer-string parsing, negation overflow, GCD boundaries, and double-conversion limits; remove redundant iteration guards.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct Fraction overflow and parsing Javadoc, exception messages, and serialization test documentation.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Preserve equivalent generic upper bounds in TypeUtils (#1866).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Handle incompatible array types in DiffBuilder (#1867).</action>
+    <action                   type="fix" dev="ggregory" due-to="Hai Zhang, Gary Gregory, Amar Ghugare" issue="LANG-1730">Parse GMT independently of platform aliases (#1874).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Fix abbreviation overflow for extreme negative offsets (#1875).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent buffer estimate overflow and excessive initial capacities in StringUtils.replaceEach(String, String[], String[]), including unused replacement rules.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent buffer estimate overflow and excessive initial capacities in StringUtils.replaceEachRepeatedly(String, String[], String[]), including unused replacement rules; clarify the iteration-limit Javadoc.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(boolean[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(boolean[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(byte[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(byte[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(char[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(char[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(double[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(double[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(float[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(float[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(int[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(int[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(long[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(long[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(short[], char) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity estimate overflow and excessive initial capacities in StringUtils.join(short[], char, int, int) when the actual result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent length-check overflow in StringUtils.unwrap(String, String) for very large wrapping tokens.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct the null-marker example, null-marker handling, and minimum width in StringUtils.abbreviate(String, String, int).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct the null-marker example, null-marker handling, and minimum widths in StringUtils.abbreviate(String, String, int, int).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Correct NumberUtils.createNumber(String) result types for negative hexadecimal minima: Integer.MIN_VALUE now returns Integer instead of Long, and Long.MIN_VALUE returns Long instead of BigInteger; numeric values are unchanged (#1877).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, simpleqt">Fix integer overflow in StringUtils.join range handling.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent capacity overflow in StringUtils.wrapIfMissing(String, String) when only one wrapper is missing and the result is representable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent premature length overflow in StringUtils.repeat(String, String, int) when the final result is representable but the intermediate result with a trailing separator is not.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent loop-counter and edit-cost overflow in StringUtils.getLevenshteinDistance for CharSequence inputs of Integer.MAX_VALUE length, with and without a threshold.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent score overflow in StringUtils.getFuzzyDistance(CharSequence, CharSequence, Locale), throwing ArithmeticException when the score exceeds Integer.MAX_VALUE.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Fix class loader resolution when cloning dynamic proxies.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent empty-search index overflow in Strings.CI.indexOf for CharSequence inputs of Integer.MAX_VALUE length.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent search-bound overflow in CharSequenceUtils.lastIndexOf, including calls through Strings.CS.lastIndexOf.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Bound speculative initial capacity in Strings.replace by the possible match count and a 20% growth limit, avoiding premature memory exhaustion for large replacements.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct Strings Javadoc for case sensitivity, null ordering, prefix and suffix matching, and search bounds.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Preserve interrupt status in BackgroundInitializer.isInitialized (#1879).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Restrict MethodUtils.invokeStaticMethod to static overloads; both static invocation variants now throw NoSuchMethodException instead of NullPointerException when only an instance method matches (#1881).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Handle Object methods locally in EventListenerSupport proxies, preventing NullPointerException from equals and hashCode and returning an identity string from toString.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Preserve negative durations in DurationUtils.accept so ThreadUtils.sleep, ThreadUtils.sleepQuietly, ThreadUtils.join, and ObjectUtils.wait reject negative sub-millisecond timeouts (#1882).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Preserve defining class loaders throughout object graphs in SerializationUtils.clone() and roundtrip().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Faris Basha TM">Javadoc: Fix dead links to the 3.6 release notes (#1885).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, joao-jordy">Avoid repeated array prefix copies in ClassUtils.getShortClassName(String) (#1886).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, joao-jordy">Throw IllegalArgumentException instead of StringIndexOutOfBoundsException for bracket-only names in ClassUtils.getPackageName(String) and getShortClassName(String) (#1887).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Clear stale stop timestamps when restarting StopWatch after reset(), and clarify stop timestamp getter Javadoc (#1888).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare" issue="LANG-1840">Fix NPE in MultilineRecursiveToStringStyle for null map entries (#1889).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Javadoc: Fix examples in ObjectUtils.getFirstNonNull and BooleanUtils.toBooleanObject(Integer) (#1890).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Amar Ghugare">Handle assignable arrays and null reference elements in reflective variable arity invocations, preserving explicit argument types and reference identity.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Biheto">Optimize StringUtils.replaceEach scanning and text copying (#1894).</action>
+    <action                   type="fix" dev="ggregory" due-to="lifuxiaojiedegou, Gary Gregory">[javadoc] Clarify null array handling in ArrayUtils.removeAll (#1895).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify that ArrayUtils null array and element handling is method-specific and may include exceptions.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct ArrayUtils.add(T[], T) and addFirst(T[], T) descriptions to state that both arguments being null throws IllegalArgumentException.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct the ArrayUtils.add(T[], int, T) append example to use the array length as the insertion index.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify that all ArrayUtils.insert overloads return a clone without validating the index when values is null or empty and the input array is non-null.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify that ArrayUtils.nullTo(T[], T[]) returns the supplied default array directly for null or empty input, including null and nonempty defaults.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct ArrayUtils.nullToEmpty(T[], Class) to document allocating a new empty array for null input and preserving non-null input arrays.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct ArrayUtils.toPrimitive(Short[]) and toPrimitive(Short[], short) return descriptions to specify short[] instead of byte[].</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify that ArrayUtils.toMap(Object[]) accepts Map.Entry or Object[] entries and rejects primitive array entries.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct ArrayUtils.setAll(T[], Supplier) to describe a supplier that receives no index.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct ArrayUtils.indexesOf(boolean[], boolean, int) to describe an empty BitSet instead of the -1 index sentinel.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Remove incorrect integer-rounding descriptions from both ArrayUtils.indexesOf overloads with a double tolerance.</action>
+    <action                   type="fix" dev="ggregory" due-to="crowmagnumb, Gary Gregory">Render enum values using toString() in recursive toString styles, including constants with class bodies (#1509, #1898).</action>
+    <action issue="LANG-1465" type="fix" dev="ggregory" due-to="xia0c, Gary Gregory">Javadoc: Clarify ZZ time zone parsing and the Z and XX alternatives in DateUtils.</action>
+    <action                   type="fix" dev="ggregory" due-to="Sergi Parpal, Gary Gregory">Javadoc: StopWatch: split() can be called more than once (#1899).</action>
+    <action                   type="fix" dev="ggregory" due-to="Josh Curry, Gary Gregory">Avoid reading the reflection accessibility property for nonreflective builders; resolve unset defaults once per instance on first access and retain them across subsequent use.</action>
+    <action                   type="fix" dev="ggregory" due-to="wenwenwu999-maker, Gary Gregory">[javadoc] Document null locales in StringUtils lowerCase and upperCase #1906⁠.</action>
+    <action                   type="fix" dev="ggregory" due-to="wenwenwu999-maker, Gary Gregory">[javadoc] Clarify surrogate handling in StringUtils.abbreviateMiddle (#1907).</action>
+    <action issue="LANG-1843" type="fix" dev="ggregory" due-to="Sergi Parpal, hutiefang76, Gary Gregory">Fix incorrect negative count message in RandomStringUtils.random.</action>
+    <action issue="LANG-1842" type="fix" dev="ggregory" due-to="Sergi Parpal, hutiefang76, Gary Gregory">Trim custom format names consistently in ExtendedMessageFormat.</action>
+    <action issue="LANG-1841" type="fix" dev="ggregory" due-to="Sergi Parpal, wenwenwu999-maker, Gary Gregory">Return false for null in StrBuilder.equalsIgnoreCase (#1912).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Return null from StrSubstitutor.replace(Object, Properties) when both arguments are null.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Return null from MethodUtils.getAccessibleMethod(Class, Method) when the implementing class is null.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct MethodUtils.getAnnotation to require a non-null method.</action>
+    <action                   type="fix" dev="ggregory" due-to="dhairya05, Gary Gregory">Javadoc: Correct the head() example in StringUtils.ordinalIndexOf and clarify its input assumptions (#1914).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Clarify String and newline assumptions in the StringUtils.lastOrdinalIndexOf tail() recipe.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct the failable stream examples in both Streams classes.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct the collection filtering recipe in Streams.instancesOf.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct constructor and factory method names in the LockingVisitors logger examples.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct regex recipe quoting in StringUtils and RegExUtils and use CharSequence-compatible examples.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Correct BooleanUtils.toBooleanObject(int) example method names and return description.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Javadoc: Replace the nonexistent CharSetUtils.evaluateSet usage example with squeeze.</action>
+    <action                   type="fix" dev="ggregory" due-to="Sergi Parpal, Gary Gregory">Javadoc: HashCodeBuilder.append(boolean) adds 0 for true, 1 for false #1915⁠.</action>
+    <action issue="LANG-1855" type="fix" dev="ggregory" due-to="Deepak Ranganathan, Gary Gregory">Cache ClassUtils.getShortClassName(Class) results per class (#1913).</action>
+    <action issue="LANG-1845" type="fix" dev="ggregory" due-to="Sergi Parpal, Gary Gregory">Keep array elements when ArrayUtils.removeAll receives null indices.</action>
+    <action issue="LANG-1847" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Reject instance fields in writeDeclaredStaticField #1919⁠.</action>
+    <action issue="LANG-1846" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Prefer the nearest superclass method declaration in MethodUtils.getMatchingMethod, handle bridge methods, and resolve inherited overload ties #1920.</action>
+    <action issue="LANG-1848" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Normalize whitespace before resolving primitive types (#1921).</action>
+    <action                   type="fix" dev="ggregory" due-to="Sergi Parpal, Gary Gregory">Javadoc: Four corrections in DateUtils, DurationFormatUtils and StrSubstitutor (#1926).</action>
+    <action issue="LANG-1849" type="fix" dev="ggregory" due-to="Sergi Parpal, akilhassane, Gary Gregory">Report the real index in Validate.noNullElements(Iterable) (#1928).</action>
+    <action issue="LANG-1851" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Throw IllegalArgumentException for primitive array descriptors with more than 255 dimensions in ClassUtils.getClass and getClassStrict (#1929).</action>
+    <action                   type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Preserve caller Calendar state, calendar type, and week settings across FastDatePrinter formatting overloads, resolving the original instant before changing time zones.</action>
+    <action issue="LANG-1853" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Javadoc: Clarify zero-length random strings with empty character sets (#1932).</action>
+    <action issue="LANG-1852" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Reject null field names consistently in DiffBuilder (#1935).</action>
+    <action issue="LANG-1854" type="fix" dev="ggregory" due-to="Sergi Parpal, Tiefang Hu, Gary Gregory">Javadoc: Clarify Calendar validation during parsing in DateParser, FastDateParser, and FastDateFormat (#1934).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Honor the AbstractReflection.forceAccessible system property in HashCodeBuilder.reflectionHashCode() to keep hash codes consistent with EqualsBuilder.reflectionEquals().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Use String.equals() by default for recursive string comparisons in EqualsBuilder.builder().get(), matching new EqualsBuilder().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Use String.hashCode() in HashCodeBuilder.reflectionHashCode() so equal strings produce equal hashes regardless of their cached hash codes.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Read AbstractReflection.forceAccessible only when CompareToBuilder.reflectionCompare() reaches the first field to compare and reuse the setting for inherited fields.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Honor forceAccess in FieldUtils when looking up, reading, or writing public fields declared by private or package-private types.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Propagate field read and comparison failures in ReflectionDiffBuilder.build() and discard differences added by the failed call.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Default the initial value to 17 and the multiplier to 37 in HashCodeBuilder.builder(), matching new HashCodeBuilder().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Read accessible public fields in reflection builders when AbstractReflection.forceAccessible is false. ReflectionToStringBuilder now displays their values instead of null.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Propagate IllegalArgumentException thrown during comparisons in EqualsBuilder.reflectionEquals() and reflectionAppend().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ReflectionToStringBuilder.getIncludeFieldNames() and getExcludeFieldNames() by returning null when the corresponding filter is unset or cleared.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid calling toString() twice in ToStringStyle.JSON_STYLE when a value returns a JSON object or array.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ToStringStyle.JSON_STYLE, which could produce invalid JSON by calling toString() on empty collections and maps.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid calling accept() twice in MultilineRecursiveToStringStyle.appendDetail() when a value is rejected for recursive formatting.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Stop CompareToBuilder.reflectionCompare() at the first difference to avoid NoClassDefFoundError when a superclass field type is unavailable.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ToStringStyle.JSON_STYLE, which produced invalid JSON by writing unquoted object identities for cyclic references.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix an extra level of nesting when appending a self-referential array through the Object[] overloads of ToStringBuilder.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix CompareToBuilder.append() returning opposite orderings for mutually referential arrays passed as Object[] and Object.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix HashCodeBuilder.append() producing different hash codes for the same cyclic array passed as Object[] and Object.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ToStringBuilder and ReflectionToStringBuilder leaving stale root objects in the thread-local registry or removing an existing registration when a custom ToStringStyle throws from appendStart() or appendEnd().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clear stale thread-local registrations and traversal state after DiffResult.toString() fails, so later calls print values instead of object identities. Preserve registrations held by enclosing builders.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ReflectionToStringBuilder adding an extra level of nesting to cyclic object arrays with ToStringStyle.SIMPLE_STYLE and ToStringStyle.NO_CLASS_NAME_STYLE.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix DiffBuilder.append(String, DiffResult) comparing nested values again and dropping recorded differences when mutable values become equal. Avoid ConcurrentModificationException when appending a result from the same builder.</action>
+    <action                   type="fix" dev="ggregory" due-to="João Victor Emmanuell, Gary Gregory">[javadoc] Fix typos (#1945).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ToStringStyle.appendSuper() and appendToString() duplicating field separators or truncating the preceding value with custom separators when fieldSeparatorAtEnd is enabled.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Release root registrations and traversal state when a direct call to ToStringStyle.appendStart() fails, so later calls print values instead of object identities.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ReflectionToStringBuilder leaving stale cycle detection state when a configuration setter throws during construction, causing later calls to print object identities instead of values.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ReflectionToStringBuilder producing invalid JSON by enclosing a root array in object braces when using ToStringStyle.JSON_STYLE.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Quote NaN, Infinity, and -Infinity for primitive and boxed float and double values in ToStringStyle.JSON_STYLE to avoid invalid JSON.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix ToStringStyle.appendSuper() and appendToString() copying part of an array class name into the output when the content starts with a bracket.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix a StackOverflowError in recursive EqualsBuilder comparisons of a plain Object with an array.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix DiffBuilder dropping differences when equals() uses ReflectionDiffBuilder to compare the same objects.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix CompareToBuilder treating unequal objects as equal when a comparator delegates to another comparator or natural ordering through a builder.</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.isAssignable(Type, Type) rejecting generic arrays as Cloneable and Serializable (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent boxing, unboxing, and primitive widening when TypeUtils.isAssignable(Type, Type) compares array component types (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.isAssignable(Type, Type) from applying unchecked conversion to raw type arguments when checking wildcard bounds (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting fixed raw type arguments that require unchecked conversion, including when an outer wildcard's upper bound and the declared bound have the same raw type (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting wildcard arguments whose raw upper bounds require unchecked conversion. This fix applies to unbounded type parameters when the assigned type and declared bound share the same generic declaration (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting nested type arguments that require unchecked conversion when an outer wildcard's upper bound and the declared bound have matching generic declarations (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting fixed parameterized arguments that require unchecked conversion from an explicitly declared raw lower bound. For lower-bounded wildcard arguments, the fix applies when the assigned type and declared bound share the same generic declaration (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting unchecked conversion from a raw member type to the same member of a parameterized owner when checking direct type arguments against mapped wildcard bounds (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting unchecked conversion from a raw member type qualified by its declaring class to the same member inherited through a parameterized superclass when checking direct arguments against mapped wildcard bounds (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting unchecked conversion from a raw array component to a parameterization of the same generic declaration when checking direct arguments against a mapped array lower bound (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting conflicting class arguments in array components of the same generic declaration when checking direct arguments against a mapped array lower bound (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting unchecked conversion from a mapped raw type to a parameterization of the same declaration in a wildcard upper bound nested inside a lower bound. The check applies to direct arguments with matching nested declarations and unbounded type parameters (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting conflicting class arguments in parameterizations of the same declaration in a mapped wildcard upper bound nested inside a lower bound. The check applies to direct arguments with matching nested declarations and unbounded type parameters (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting incompatible class bounds on inherited wildcards when checking direct arguments against a mapped array lower bound. The check applies to a single unbounded type parameter used in matching extends or super wildcards (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting incompatible class bounds on inherited wildcards in a mapped upper bound nested inside a lower bound. The check applies to direct arguments with matching nested declarations and an unbounded parameter at the position being checked. The mapped type must have a single unbounded type parameter used in matching extends or super wildcards (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting a fixed non-array class argument in place of an inherited array argument when checking direct arguments against a mapped array lower bound. For a mapped component S&lt;E&gt; with a single class argument, the check follows a chain of single-parameter supertypes where one step introduces E[] and the others forward their parameter unchanged (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) reordering access-ordered maps during bound substitution and mapped wildcard owner checks, which can throw ConcurrentModificationException (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting an original type variable's array in a direct lower bound after that variable maps to an independent type variable. The check applies to fixed array arguments and lower-bounded wildcard arguments (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting an original type variable in a wildcard upper bound nested inside a direct lower bound after that variable maps to an independent type variable. The check applies to fixed nested arguments and lower-bounded wildcard arguments with matching declarations and an unbounded parameter at the position being checked (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.typesSatisfyVariables(Map) from looping on unrelated swapped variables absent from the source type's argument map when unchecked conversions are allowed (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.typesSatisfyVariables(Map) from looping on redundant comparisons of swapped source parameters when checking inherited type arguments against parameterized bounds with no owner (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.typesSatisfyVariables(Map) from repeatedly resolving the element type of a directly declared bound P extends List&lt;F&gt; when checking List&lt;X&gt; or ArrayList&lt;X&gt;. The fix applies when X is a class or type variable and the swap returns to the same instance of F's replacement after two assignments (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.typesSatisfyVariables(Map) from repeatedly resolving the element type of a directly declared bound P extends List&lt;F&gt; when checking raw ArrayList after swapping type variables. The fix applies when the swap returns to the same instance of F's replacement after two assignments (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TypeUtils.typesSatisfyVariables(Map) from looping when checking a non-generic class against a declared bound P extends List&lt;F&gt;. The selected inheritance path must reach List&lt;Object&gt; through the class's direct superclass ArrayList&lt;Object&gt; and contain no raw types. The swap must return to the same instance of F's replacement after two assignments (#1947).</action>
+    <action issue="LANG-1857" type="fix" dev="ggregory" due-to="Gary Gregory">Fix TypeUtils.typesSatisfyVariables(Map) accepting a direct Map&lt;V, K&gt; for a declared bound Q extends Map&lt;F, F&gt; after swapping F with Map's value parameter V. The check applies to ownerless direct Map candidates with class or type-variable arguments (#1947).</action>
+    <action                   type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Preserve child failures and continue closing siblings when MultiBackgroundInitializer.close() encounters a ConcurrentException without a cause (#1949).</action>
+    <action                   type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Fix FluentBitSet.setInclusive() to throw IndexOutOfBoundsException when fromIndex exceeds toIndex by one (#1950).</action>
+    <action                   type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Fix ThresholdCircuitBreaker.incrementAndCheckState(Long) opening when the counter exactly reaches a threshold of Long.MAX_VALUE or when a zero-threshold breaker rejects a negative or null increment (#1951).</action>
+    <action                   type="fix" dev="ggregory" due-to="DaZuiZui, Gary Gregory">Prevent DurationFormatUtils from merging literals across optional block boundaries in formatDuration() and formatPeriod() (#1952).</action>
+    <action                   type="fix" dev="ggregory" due-to="Arnout Engelen, Gary Gregory">Bound FastDateParser strategy caches to limit memory retention when parsing dates with many distinct locales (#1954).</action>
+    <action issue="LANG-1432" type="fix" dev="ggregory" due-to="Simon Xianyu, Naman Singh, Gary Gregory">Fix FastDateParser and FastDateFormat misinterpreting ambiguous standard time zone abbreviations such as CST when they match the configured time zone.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Map null arguments in the Processor constructor to Arch.UNKNOWN and Type.UNKNOWN to prevent NullPointerException in Processor.toString().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the capitalization of org.jcp.xml.dsig.secureValidation in SystemProperties.ORG_JCP_XML_DSIG_SECURE_VALIDATION.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the capitalization of java.util.logging.SimpleFormatter.format in SystemProperties.JAVA_UTIL_LOGGING_SIMPLE_FORMATTER_FORMAT.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid a NullPointerException in SystemProperties.getLineSeparator(Supplier) when access to line.separator is denied and the supplier is null.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent SystemProperties.getLineSeparator(Supplier) from invoking the default supplier twice when it throws a SecurityException.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Read networkaddress.cache.* TTL values from Java security properties instead of system properties in the three SystemProperties network address cache getters.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify how SystemProperties.isPropertySet(String) treats empty and whitespace-only values in the Javadoc.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Document the default values for SystemProperties.getBoolean(), getInt(), and getLong() when a property is absent, empty, or inaccessible.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify the default value parameters and return values of SystemProperties.getJavaSpecificationVersion(String) and SystemProperties.getUserName(String) in the Javadoc.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the Javadoc link for SystemProperties.JAVA_NIO_CHANNELS_SPI_ASYNCHRONOUS_CHANNEL_PROVIDER.</action>
+    <action                   type="fix" dev="ggregory" due-to="baimocn, Gary Gregory">Return an empty string instead of throwing ArrayIndexOutOfBoundsException for empty ranges beyond the end of primitive arrays in StringUtils.join() (#1956).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid unnecessary StringBuilder allocation and possible OutOfMemoryError in Strings.replace(), Strings.replaceOnce(), and Strings.remove() when the search string matches the entire input.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid unnecessary allocation and possible OutOfMemoryError in Strings.CS.indexOf(), Strings.CS.contains(), and Strings.CS.containsAny() when the search sequence is too long to match.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Map search and replacement characters by Unicode code point in StringUtils.replaceChars(String, String, String) to avoid splitting surrogate pairs.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.rotate(String, int) now measures shifts in Unicode code points to keep surrogate pairs intact. This can change the result for strings containing supplementary characters.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix both StringUtils.indexOfDifference() overloads to report the start of a surrogate pair when only the high surrogate matches, regardless of argument order. This prevents StringUtils.difference() and StringUtils.getCommonPrefix() from splitting the pair.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent row length overflow in both StringUtils.getLevenshteinDistance() overloads. When both inputs have length Integer.MAX_VALUE, the methods now return zero for identical references and throw IllegalArgumentException for distinct objects.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix StringUtils.indexOfAny(), StringUtils.containsAny(), and StringUtils.containsNone() so an unpaired high surrogate matches regardless of its position in the search set.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct StringUtils Javadoc examples and return descriptions for containsAny(), containsNone(), containsOnly(), and join(). Clarify that indexOfAnyBut() compares Unicode code points and returns a UTF-16 index.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid creating an intermediate String in StringUtils.toCodePoints(CharSequence) for StringBuilder and custom CharSequence inputs.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix StringUtils.strip(), StringUtils.stripStart(), StringUtils.stripEnd(), and StringUtils.stripAll() so an unpaired surrogate is removed only when it also occurs unpaired in stripChars.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the Javadoc for StringUtils.getJaroWinklerDistance() to clarify that it returns a similarity score and recommend JaroWinklerSimilarity in Apache Commons Text.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify in the Javadoc that when an empty search starts past the end of the input, StringUtils.indexOf() returns the input length and StringUtils.indexOfIgnoreCase() returns -1.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the IllegalStateException message in StringUtils.replaceEachRepeatedly() to report when the iteration limit is exceeded.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reduce memory allocation in StringUtils.capitalize(String) and StringUtils.uncapitalize(String) by avoiding an intermediate array of all input code points.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid allocating output buffers in StringUtils.deleteWhitespace(String) and StringUtils.replaceChars(String, String, String) when no characters match.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid creating an intermediate substring in StringUtils.chop(String) when removing a trailing CRLF sequence.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify in the StringUtils Javadoc how lastIndexOf() handles negative start positions and empty searches, and correct the return description for lastIndexOfIgnoreCase(). Preserve Unicode escapes in the isAsciiPrintable() and trimAsciiControl() examples.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reduce memory allocation in StringUtils.swapCase(String) by avoiding an intermediate array of code points and returning the original String when no code points change case.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Prevent StringUtils.abbreviate() from throwing IllegalArgumentException when the offset splits a surrogate pair and the remaining text fits with only a leading marker.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify the StringUtils Javadoc for case changes and retained diacritics in stripAccents(), separators and null handling in join(), and single-pass replacement and array length checks in replaceEach().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Clarify in the Javadoc that StringUtils.getDigits(String) uses Character.isDigit(int) to recognize Unicode digits, including those represented by surrogate pairs.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Correct the StringUtils Javadoc for null and empty inputs in startsWithAny() and endsWithAny(). Clarify how replaceEach() and replaceEachRepeatedly() handle empty arguments and mismatched array lengths.</action>
+    <action issue="LANG-1858" type="fix" dev="ggregory" due-to="Gagan Saini, Gary Gregory">Fix DurationUtils.since(Temporal) throwing DateTimeException for OffsetDateTime and ZonedDateTime arguments (#1959).</action>
+    <action issue="LANG-674"  type="fix" dev="ggregory" due-to="sachtayal, Gary Gregory">Document that NumberUtils.createNumber(String), isCreatable(String), and isParsable(String) accept only '.' as the decimal separator, regardless of the default locale (#1960).</action>
+    <action                   type="fix" dev="ggregory" due-to="Prashanth, Gary Gregory">Reject negative bit positions and element counts in Conversion (#1957).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix FastDateParser selecting an incorrect time zone when a shorter time zone name matches the prefix of a longer name.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Remove the unmatched closing parenthesis from the output of StopWatch.Split.toString().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix FastDateParser to honor the last year field in patterns that mix calendar years (y) and week years (Y), matching SimpleDateFormat.</action>
+    <!-- ADD -->
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ExceptionUtils.getThrowableList(Throwable, Function&lt;? super Throwable, ? extends Throwable&gt;) to traverse exception chains using a custom function to find each cause.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add support for 32-bit ARM, LoongArch, MIPS, IBM S/390, and SPARC processors to Processor and ArchUtils.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add 17 architecture aliases to ArchUtils for AArch64, ARM, x86, IA-64, MIPS, PowerPC, and SPARC.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getJavaSecurityDebug() to read the java.security.debug system property.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getJavaSecurityKerberosConf() to read the java.security.krb5.conf system property.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getJavaSecurityKerberosKdc() to read the java.security.krb5.kdc system property.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getJavaSecurityKerberosRealm() to read the java.security.krb5.realm system property.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add constants and getters to SystemProperties for 22 additional system properties documented in Java 27.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add constants and getters to SystemProperties for 49 system properties documented in the Java 27 JSSE Reference Guide.</action>
+    <!-- UPDATE -->
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory">Bump Apache Commons Parent from 107 to 109 (#1940).</action>
+    <action                   type="update" dev="ggregory" due-to="Dependabot, Gary Gregory">Bump org.easymock:easymock from 5.6.0 to 5.7.0 #6485.</action>
+    <action                   type="update" dev="ggregory" due-to="Josh Curry, Gary Gregory">Optimize cycle detection in hash, equality, comparison, and diff builders with shared per-thread identity guards (#1903).</action>
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory">Use fully populated cycle-guard maps for membership checks, remove unused pair lookups, and strengthen deep-cycle cleanup tests and builder benchmarks.</action>
+    <action                   type="update" dev="ggregory" due-to="baimocn, Gary Gregory">Return an empty, modifiable list from EnumUtils.getEnumList(Class) when the enum class is null (#1953).</action>
+  </release>
+  <release version="3.22.0" date="2026-11-08" description="This is a feature and maintenance release. Java 8 or later is required.">
+    <!-- FIX -->
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Include 0x7E (~) in RandomStringUtils nextGraph and nextPrint (#1808).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Default unbounded WildcardType upper bound to Object in TypeUtils (#1807).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Take FastDatePrinter era names from the locale's calendar (#1800).</action>
+    <action issue="LANG-1655" type="fix" dev="ggregory" due-to="Efe, Gary Gregory">Preserve Korean text in stripAccents (#1799).</action>
+    <action issue="LANG-1835" type="fix" dev="ggregory" due-to="William Degrange, zemiles, Gary Gregory">Ignore synthetic methods in AnnotationUtils (#1810).</action>
+    <action issue="LANG-1836" type="fix" dev="ggregory" due-to="William Degrange, Sharang Gupta, Gary Gregory">Make TypeUtils.containsTypeVariables and unrollVariables honour the owner type of a ParameterizedType (#1812).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Recurse into nested annotation arrays in AnnotationUtils.hashCode (#1814).</action>
+    <action                   type="fix" dev="ggregory" due-to="Tarun Kishore, Gary Gregory">[javadoc] Correct CharUtils default-value conversion descriptions (#1816).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Preserve enclosing context and member names in ClassUtils.getShortClassName(Class) (#1818).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep RandomUtils's randomDouble() and randomFloat() below the exclusive upper bound (#1817).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Use standalone month names for month-only patterns in FastDatePrinter (#1815).</action>
+    <action                   type="fix" dev="ggregory" due-to="XenoAmess, Gary Gregory">Fix TypeUtils.isAssignable rejecting Class&lt;X&gt; to Class&lt;?&gt; assignments (#1820).</action>
+    <action issue="LANG-1837" type="fix" dev="ggregory" due-to="Aosen Xiong, Gary Gregory">Prevent null returns from lazily initialized string caches.</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Escape CharSequence values in ToStringStyle.JSON_STYLE (#1821).</action>
+    <action issue="LANG-796"  type="fix" dev="ggregory" due-to="Nicola Barbiero, Adrian Crum, Thomas Neidhart, Joerg Schaible, Duncan Jones, Josh Chaitin-Pollak, gaurav kumar pandey, Gary Gregory">Clarify DateUtils calendar arithmetic and daylight saving time behavior.</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Treat an unmatched quote as closed in ExtendedMessageFormat (#1819).</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Prevent StringUtils padding from splitting surrogate pairs (#1813).</action>
+    <action issue="LANG-441"  type="fix" dev="ggregory" due-to="Sebb, Valentin Rocher, Adarsh Kumar Omrey, Gary Gregory">DateUtils Javadoc does not fully define round() behavior.</action>
+    <action issue="LANG-1838" type="fix" dev="ggregory" due-to="Aryan R. Ganjoo, Gary Gregory">Fix resource paths for unnamed packages (#1824).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep EventCountCircuitBreaker event count from wrapping on int overflow (#1825).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Reject varargs candidates with too few arguments in MemberUtils (#1828).</action>
+    <action issue="LANG-1323" type="fix" dev="ggregory" due-to="Aryan R. Ganjoo, Gary Gregory">Align built type hashes with JDK reflection (#1826).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep array encoding intact in ClassUtils.getAbbreviatedName (#1829).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Reject leading whitespace in NumberUtils.createNumber (#1833).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep StrSubstitutor from treating a value's trailing $ as an escape (#1834).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix FastDateParser normalization of out-of-range ISO day-of-week values (#1839).</action>
+    <action                   type="fix" dev="ggregory" due-to="Aminark, Gary Gregory">[javadoc] Correct StringUtils example methods and overloads (#1836).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Stop ExceptionUtils.removeCommonFrames at the first differing frame (#1831).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Use StackTraceElement objects to build compact root cause stack traces, avoiding text parsing and preventing exception message text from being mistaken for stack frames.</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Restrict LocaleUtils.toLocale to ASCII language, country, and numeric area codes; previously accepted non-ASCII codes now cause IllegalArgumentException (#1838).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate ExceptionUtils.removeCommonFrames(), which is now used only by tests. Root-cause stack trace generation compares StackTraceElement objects directly.</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep DateUtils.ceiling and round inside a DST overlap hour (#1842).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep RandomStringUtils.random rejection cap from failing valid ranges (#1843).</action>
+    <action                   type="fix" dev="ggregory" due-to="Pendela Phanindra Rao, Gary Gregory">[javadoc] Correct hexadecimal output examples in Conversion (#1844).</action>
+    <action                   type="fix" dev="ggregory" due-to="Mohd Irshad, Gary Gregory">Fix Conversion hex method Javadoc (#1845).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make FastDatePrinter time-zone tests deterministic (#1854).</action>
+    <action issue="LANG-1839" type="fix" dev="ggregory" due-to="Gary Gregory, Raju Gupta">Fix recursive toString traversal cleanup (#1855).</action>
+    <action issue="LANG-1341" type="fix" dev="ggregory" due-to="Gary Gregory, Reassoonn">Javadoc: Clarify superclass equality in EqualsBuilder.</action>
+    <action issue="LANG-1423" type="fix" dev="ggregory" due-to="Gary Gregory, Reassoonn">Javadoc: Include wrapping operations in StringUtils overview (#1850).</action>
+    <action issue="LANG-980"  type="fix" dev="ggregory" due-to="Gary Gregory, Sebb">Use enum constants for duration format units in DurationFormatUtils.</action>
+    <action issue="LANG-1198" type="fix" dev="ggregory" due-to="Gary Gregory, Reassoonn">Javadoc: Clarify stripEnd character-set semantics (#1851).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, simpleqt">Keep FastDateFormat able to parse the '+hh:mm' offsets its own 'Z' patterns format (#1857).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Pad BMP code points to four hex digits in UnicodeEscaper.toUtf16Escape (#1858).</action>
+    <!-- ADD -->
+    <action issue="LANG-1790" type="add" dev="ggregory" due-to="Mert Kirpici, Ivan Šarić, Gary Gregory">Add optional FIFO ordering for TimedSemaphore blocking acquisitions.</action>
+    <!-- UPDATE -->
+    <action type="update" dev="ggregory" due-to="Gary Gregory">Bump org.apache.commons:commons-parent from 105 to 107.</action>
+  </release>
+  <release version="3.21.0" date="2026-09-25" description="This is a feature and maintenance release. Java 8 or later is required.">
+    <!-- FIX -->
+    <action                   type="fix" dev="ggregory" due-to="Javid Khan, Gary Gregory">Stop ExtendedMessageFormat seekNonWs reading past the pattern end.</action>
+    <action                   type="fix" dev="ggregory" due-to="ThrawnCA">Fix spelling and grammar in StringUtils #1486.</action>
+    <action                   type="fix" dev="ggregory" due-to="Michael Hausegger, Gary Gregory">Add ConversionTest assertions to increase coverage #1489.</action>
+    <action                   type="fix" dev="ggregory" due-to="Boda65665, Gary Gregory">Use Class&lt;?&gt; instead of Class&lt;? extends Object&gt; in MethodUtils #1491.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Arnout Engelen, Piotr P. Karwasz, Vladimir Sitnikov, Gilles Sadowski">ClassUtils now throws IllegalArgumentException if a class name represents an array with more dimensions than the JVM supports, 255:
+      getClass(ClassLoader, String, boolean),
+      ClassUtils.getClass(ClassLoader, String),
+      ClassUtils.getClass(String, boolean),
+      ClassUtils.getClass(String),
+      #1494.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Arnout Engelen, Piotr P. Karwasz, Vladimir Sitnikov, Gilles Sadowski">ClassUtils now throws IllegalArgumentException if a class name length is greater than 65,535:
+      getClass(ClassLoader, String, boolean),
+      ClassUtils.getClass(ClassLoader, String),
+      ClassUtils.getClass(String, boolean),
+      ClassUtils.getClass(String),
+      #1495.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix console compiler warning: TypeUtils.java:[361,33] non-varargs call of varargs method with inexact argument type for last parameter.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix console compiler warning: ReflectionDiffBuilderTest.java:[172,52] non-varargs call of varargs method with inexact argument type for last parameter.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix Apache RAT plugin console warnings.</action>
+    <action issue="LANG-1793" type="fix" dev="ggregory" due-to="IcoreE">Fix Javadoc description in CharUtils.isAsciiAlphanumeric() #1501.</action>
+    <action issue="LANG-1794" type="fix" dev="ggregory" due-to="IcoreE">Fix Javadoc for RandomUtils.secure(), it incorrectly mentions securerandom.strongAlgorithms #1503.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ReflectionDiffBuilder.getExcludeFieldNames() when instance created with ReflectionDiffBuilder.ReflectionDiffBuilder(T, T, ToStringStyle).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fail-fast for a null DiffBuilder in ReflectionDiffBuilder.ReflectionDiffBuilder(DiffBuilder, String[]) instead of getting a NullPointerException in ReflectionDiffBuilder instance methods.</action>
+    <action                   type="fix" dev="ggregory" due-to="Michael Hausegger, Gary Gregory">Fix NumberUtilsTest#testMaxDouble() and testMaxFloat() #4959.</action>
+    <action issue="LANG-1797" type="fix" dev="ggregory" due-to="IcoreE">Fix Javadoc for IEEE754rUtils.max(float...) and IEEE754rUtils.max(double...).</action>
+    <action issue="LANG-1798" type="fix" dev="ggregory" due-to="IcoreE, Gary Gregory">Fix StringUtilsSubstringTest.testCountMatches_char() to call the correct method.</action>
+    <action issue="LANG-1799" type="fix" dev="ggregory" due-to="IcoreE, Gary Gregory">Make private static variables final in RandomStringUtils #1513.</action>
+    <action                   type="fix" dev="ggregory" due-to="David Du, Gary Gregory">Speed up StringUtils.getDigits(String) #1515.</action>
+    <action                   type="fix" dev="ggregory" due-to="David Du, Gary Gregory">Remove redundant length check in StringUtils.isBlank(CharSequence) #1516.</action>
+    <action issue="LANG-1800" type="fix" dev="ggregory" due-to="IcoreE">Incorrect grammar and unclear wording in RandomStringUtils#random method #1520.</action>
+    <action issue="LANG-1802" type="fix" dev="ggregory" due-to="Gary Gregory, IcoreE">Fix collision in CharRange.hashCode().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix race condition in Fraction.hashCode().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix race condition in Range.hashCode().</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Akshat_Agg">Document safer deserialization option in Javadoc for SerializationUtils.</action>
+    <action issue="LANG-1729" type="fix" dev="ggregory" due-to="Gary Gregory, Andrei Anischevici, Akshat_Agg">NumberUtils.isParsable(String) returns true for full width Unicode digits for inputs with a decimal point.</action>
+    <action issue="LANG-1803" type="fix" dev="ggregory" due-to="IcoreE">Fix incorrect method invocation in ObjectUtilsTest and Javadoc reference in RandomStringUtils.</action>
+    <action issue="LANG-1695" type="fix" dev="ggregory" due-to="Guillaume Nodet, Harshit Goel, Gary Gregory">Allow trailing decimal point in NumberUtils.isParsable(String) #1531.</action>
+    <action issue="LANG-1804" type="fix" dev="ggregory" due-to="IcoreE, Gary Gregory">Fix CharSet#getInstance returns null instead of EMPTY when input setStrs is null #1530.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Speedup CharSequenceUtils.toCharArray(CharSequence) for StringBuilder input: 160-205% improvement (2-3x faster), see CharSequenceUtilsBenchmark.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Speedup CharSequenceUtils.toCharArray(CharSequence) for StringBuffer input: 300-4,250% improvement (4-44x faster), see CharSequenceUtilsBenchmark.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Speedup CharSequenceUtils.toCharArray(CharSequence) for String input: ~1-2% improvement (essentially identical).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Streamline StringUtils.truncate(String, int, int).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, sekharchowdary774">Fix Javadoc comma spacing #1538.</action>
+    <action issue="LANG-1807" type="fix" dev="ggregory" due-to="Zhongxin Yan, Gary Gregory">Make private static variables final in RandomUtils.</action>
+    <action issue="LANG-1448" type="fix" dev="ggregory" due-to="David W. Burhans, Gary Gregory, kamGP92">Javadoc: Normalize some varargs examples.</action>
+    <action issue="LANG-1805" type="fix" dev="ggregory" due-to="Gary Gregory, jher235">Speedup StringUtils.join(AllPrimitiveTypes[], char, int, int), see StringUtilsJoinBenchmark, based on #1532. Also better StringBuilder allocation</action>
+    <action issue="LANG-1749" type="fix" dev="ggregory" due-to="jinwoo choi, Gary Gregory, YuMing Ma, Ivan Šarić">TypeUtils.isAssignable returns a wrong result for ParameterizedType when raw class is "Class" #1548.</action>
+    <action issue="LANG-1700" type="fix" dev="ggregory" due-to="seokhyeon moon, Gary Gregory, Ivan Šarić">Improve handling of parameterized types and variable unrolling.</action>
+    <action issue="LANG-1811" type="fix" dev="ggregory" due-to="Raju Gupta, Gary Gregory">ArrayUtils.shuffle() throws NullPointerException for null array input.</action>
+    <action                   type="fix" dev="ggregory" due-to="Dennis Ginter, Gary Gregory">[javadoc] Fix incorrect exception type in CharUtils Javadoc examples #1563.</action>
+    <action issue="LANG-1806" type="fix" dev="ggregory" due-to="Dennis Ginter, Gary Gregory">[javadoc] Fix incorrect class names in RegExUtils Javadoc examples #1564.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Jagdish Singh Bisht">NumberUtils.isParsable("1.f") should return true #1560.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, David Du">Simplify literal assignments in ArrayFillTest #1567.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, David Du">Make ArrayUtils methods implementation consistent with other overloads #1568.</action>
+    <action                   type="fix" dev="ggregory" due-to="ThrawnCA, Gary Gregory">Fix handling of null marker in StringUtils.abbreviate(String, String, int, int) #1571.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Better exception messages from FastDateParser.parse(String).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, David Du">Simplify NumberUtils.isParsable(String) #1570.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">RandomStringUtils.random() methods may not return when asked to generate only letters or only numbers while provided with a range that contains neither.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Akshat Upadhyay">Fix Javadoc parameter comments in StringUtils.truncate() methods #1536.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Dhaneesh.M">Improve test coverage for TypeUtils.isAssignable() #1574.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Dhaneesh.M">Improve branch coverage for Processor (isAarch64, isRISCV); add ProcessorTest #1578.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, 烂泥扶上墙">Fix ClassNotFoundException message in ClassUtils.getClass(String) #1577.</action>
+    <action                   type="fix" dev="ggregory" due-to="Ivan Ponomarev">Fix Javadoc in DoubleRange.of(Double, Double) to reflect actual exception type thrown #1581.</action>
+    <action issue="LANG-1452" type="fix" dev="ggregory" due-to="Gary Gregory, Aleksey Novozhilov, Sara">RecursiveToStringStyle and MultilineRecursiveToStringStyle shouldn't recurse into a java.math.BigDecimal #1584.</action>
+    <action issue="LANG-1814" type="fix" dev="ggregory" due-to="Ivan Ponomarev">ArrayUtils.subarray(..) may overflow index arithmetic and violate contract for extreme index values.</action>
+    <action issue="LANG-1816" type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">ArrayUtils contains/indexOf/indexesOf with tolerance fail to match NaN values #1589.</action>
+    <action                   type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">Fix StringIndexOutOfBoundsException message in StrBuilder.append(char[], int, int).</action>
+    <action issue="LANG-1818" type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">Fix ClassUtils.getShortClassName(Class) to correctly handle $ in valid class names #1591.</action>
+    <action                   type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">ThreadUtils.sleepQuietly(Duration) now restores the current thread's interrupt flag when catching InterruptedException.</action>
+    <action issue="LANG-1817" type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">UncheckedFutureImpl clears thread interrupt status when wrapping InterruptedException #1590.</action>
+    <action                   type="fix" dev="ggregory" due-to="ThrawnCA, Gary Gregory">Fix StringUtils.abbreviate(String, String, int) contract violations #1572.</action>
+    <action                   type="fix" dev="ggregory" due-to="TK_ENDO, Arnout Engelen, Gary Gregory">Add test coverage for negative-day adjustment in DurationFormatUtils #1596.</action>
+    <action                   type="fix" dev="ggregory" due-to="Mohammad Bireybi, Gary Gregory">[Javadoc] Add usage examples to CharSet.contains(char) #1605.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">CharSet now maintains iteration order.</action>
+    <action issue="LANG-771"  type="fix" dev="ggregory" due-to="Ryan Holmes, Makarand Hinge, Gary Gregory">DateUtils.ceiling does not behave correctly for dates on the boundaries.</action>
+    <action issue="LANG-1819" type="fix" dev="ggregory" due-to="Partha Protim Paul, Gary Gregory">[LANG-] Javadoc ArrayUtils.removeAll() null input behavior #1614.</action>
+    <action issue="LANG-1813" type="fix" dev="ggregory" due-to="Ivan Ponomarev, Gary Gregory">ArrayUtils#hashCode() Javadoc incorrectly states “null returns zero” (actual result is 629).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate Validate.Validate().</action>
+    <action                   type="fix" dev="ggregory" due-to="Partha Paul, Gary Gregory" issue="LANG-1820">[javadoc] Fix ObjectUtils.anyNull(Object) for empty arrays.</action>
+    <action                   type="fix" dev="ggregory" due-to="Lars Helge Øverland, Gary Gregory">Fix StopWatch's stopInstant match stopTimeNanos when split is called #1610.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in StopWatch.getStopTime().</action>
+    <action                   type="fix" dev="ggregory" due-to="Volkmar W. Pogatzki, Gary Gregory">Add "ppc64le" to ArchUtils #1625. See https://bugs.gentoo.org/972590
+      Bug 972590 - dev-java/commons-lang-3.20.0:
+      java.lang.NullPointerException: Cannot invoke
+      "org.apache.commons.lang3.arch.Processor.toString()" because "&lt;local1&gt;"</action>
+    <action issue="LANG-1821" type="fix" dev="ggregory" due-to="FloydDsilva, Gary Gregory, Rob Tompkins">NumberUtils.isCreatable(String) should match NumberUtils.createNumber(String), exactly #1626.</action>
+    <action                   type="fix" dev="ggregory" due-to="尹茂椿萱, Gary Gregory">NumberUtils.isCreatable fails for hexadecimal numbers with long type qualifier.</action>
+    <action                   type="fix" dev="ggregory" due-to="ax1nch, Gary Gregory">NumberUtils.createNumber() performance: Short-circuit check based on pre-derived candidate Double #1628.</action>
+    <action issue="LANG-1823" type="fix" dev="ggregory" due-to="尹茂椿萱, Gary Gregory">LocaleUtils.toLocale cannot parse valid JDK Locale string containing '#' #1630.</action>
+    <action issue="LANG-879"  type="fix" dev="ggregory" due-to="Matthew T. Adams, Gary Gregory">LocaleUtils test fails with new Locale "ja_JP_JP_#u-ca-japanese" of JDK7.</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Fix typo in SystemProperties.JDK_XML_ENTITY_REPLACEMENT_LIMIT (#1631).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Recompute Range cached hash codes on deserialization while retaining endpoint and comparator validation (#1633).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Harden Fraction.readObject() to reject bad cached hash code (#1634).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">NumberUtils.createNumber(String): Float shortcut can bypass exact decimal parsing (#1635).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StringUtils.joins() for primitive types can throw OOME before index check (#1636).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Annotation lookup in MethodUtils.getAnnotation(Method, Class, boolean, boolean) matches unrelated overloads via assignable-parameter resolution (#1637).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">RandomStringUtils.random(...): A custom chars array throws IllegalArgumentException because validation loops treat the loop index as a char code point instead of an index into the chars array (#1638).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">RandomStringUtils.random(...): Can hang when the specified [start, end) range contains ONLY rejected code points (UNASSIGNED, PRIVATE_USE, SURROGATE). The loop increments count and retries indefinitely (#1638).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">TimedSemaphore.shutdown() must wake threads blocked in acquire() (#1639).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">NaN bypass in primitive double range validators (#1640).</action>
+    <action issue="LANG-1826" type="fix" dev="ggregory" due-to="Cyl, Gary Gregory, Piotr Karwasz">StringUtils.repeat(String, [String,] int) now throws IllegalArgumentException instead of NegativeArraySizeException (#1644).</action>
+    <action issue="LANG-1825" type="fix" dev="ggregory" due-to="Daniel Skiles, Gary Gregory">EqualsBuilder.reflectionAppend ttries to set visibility on excluded fields #1647.</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">ToStringStyle.appendDetail(StringBuffer,String,Collection) bypass cycle registry. #1648.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ToStringStyle.appendDetail(StringBuffer,String,Map) bypass cycle registry. #1648.</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">WordUtils.wrap() zero-width wrapOn regex match causes infinite loop (#1649).WordUtils.wrap() zero-width wrapOn regex match causes infinite loop (#1649).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">HashCodeBuilder.append(Object) StackOverflowError on mutually-referential objects (#1650).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">AtomicSafeInitializer.get() busy-spin without yield burns CPU during slow initialization (#1651).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StrBuilder.readFrom(Readable) exposes stale internal buffer to Readable parameter (#1652).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">EqualsBuilder.reflectionEquals() array branch missing cycle guard causes stack overflow on self-referential Object arrays (#1653).</action>
+    <action                   type="fix" dev="pkarwasz" due-to="Piotr Karwasz">WordUtils.wrap() leaves separator characters in the output when the wrapOn regex match is longer than one character (#1655).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StringUtils.indexOfAny(CharSequence, int, char...) should not throw for a bad index (#1656).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StrBuilder.deleteImpl(int, int, int) doesn't clear its unused bytes. (#1654).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">LocaleUtils.parseLocale(String) operator precedence bug allows invalid language with numeric country (#1658).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">DurationUtils.toMillisInt() throws ArithmeticException on long overflows before clamping (#1657).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">FastDatePrinter WeekYear rule calls Calendar.getWeekYear() may throw UnsupportedOperationException (#1659).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">DateUtils.parseDateWithLeniency() doesn't reset its time zone (#1660).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">FormattableUtils.append re-parses literal output as format string (#1661).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">ClassUtils.getShortClassName(String) can throw NoClassDefFoundError on malformed inner classes (#1665).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">TimeZones.GMT is a mutable public static final field (#1666).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">CompareToBuilder lacks cycle guard on Object[] recursion. (#1669).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">ClassUtils.toCleanName(String) resolves malformed array suffixes (#1670).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StrBuilder.setLength(int) shrink-branch leaves residual chars in buffer tail (#1671).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">StrBuilder.replaceImpl() shrink-branch leaves residual chars in buffer tail (#1672).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">NumericEntityUnescaper.translate() throws IllegalArgumentException for values out of range (#1673).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">FastTimeZone.getGmtTimeZone() Javadoc promises null on no-match; regex always matches (#1674).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Range.readObject() does not null-check comparator, minimum, or maximum (#1675).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make the StopWatch more reliable for tracking nanos, adjust suspend test (#1677).</action>
+    <action issue="LANG-1801" type="fix" dev="ggregory" due-to="Zhongxin Yan, Gary Gregory">RandomStringUtils.random() does not strictly validate start and end (#1682).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix CharSequenceUtils.lastIndexOf for supplementary code points #1684.</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Range.readObject() does not re-assert the comparator/ordering invariant (#1686).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">Fraction.readObject() does not re-assert denominator != 0 (#1688).</action>
+    <action                   type="fix" dev="ggregory" due-to="Omkhar Arasaratnam, Gary Gregory">FastDateParser.readObject(ObjectInputStream) now validates the same (#1692).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix StringUtils.indexOfAny() matching an unpaired trailing high surrogate (#1687).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix LookupTranslator code point consumption for supplementary keys (#1691).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Re-assert CharRange start &lt;= end invariant in readObject (#1693).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">FluentBitSet.readObject(ObjectInputStream) should validate constructor invariants (#1694).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">EventListenerSupport.readObject(ObjectInputStream) should validate constructor invariants (#1695).</action>
+    <action                   type="fix" dev="ggregory" due-to="mfg92">Correct JavaDoc in Strings.java concerning case-sensitivity (#1696).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix case-insensitive Strings.replace() dropping length-changing matches (#1697).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz">Fix int overflow in StringUtils.midString() and StrBuilder.midString() length handling (#1699).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Javid Khan">Throw IllegalArgumentException for trailing whitespace in ExtendedMessageFormat argument index (#1701).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Reject doubled leading sign in NumberUtils.createBigInteger (#1702).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix RandomStringUtils.random() false rejection of letters and digits (#1703).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix substringAfter(Last) for supplementary code points (#1707).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Strip L suffix for oversized hex literals in createNumber (#1712).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix spurious overflow in Fraction.add/subtract for coprime denominators (#1709).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Drop trailing empty token from splitByWholeSeparator (#1710).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix indexOfDifference splitting a surrogate pair (#1713).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix int mask sign extension in BitField long methods (#1711).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Account for duplicate values in ObjectUtils.median() (#1715).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix silent int overflow in Fraction.getFraction(double) (#1717).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Find NaN in ArrayUtils.lastIndexOf for double and float arrays (#1718).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Reject sign characters in UnicodeUnescaper hex values (#1721).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep abbreviate and truncate off surrogate pair boundaries (#1719).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep initials from splitting a supplementary code point (#1722).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix int overflow in DurationFormatUtils.formatPeriod (#1720).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix CsvUnescaper bounds error on a single quote field (#1723).</action>
+    <action issue="LANG-1824" type="fix" dev="ggregory" due-to="Dhruv Aggarwal, Gary Gregory">Fix Strings.replace overflow on large replacements (#1716).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Classify supplementary code points in StringUtils is* predicates (#1724).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Emit surrogate pair for supplementary code points in UnicodeEscaper (#1726).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix MethodUtils.getMatchingMethod false ambiguity on boxed arguments (#1727).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fold supplementary code points in CharSequenceUtils.regionMatches (#1725).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix WordUtils.containsAllWords missing words across line breaks (#1732).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Handle supplementary code points in WordUtils case methods (#1728).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix StringUtils.getDigits dropping supplementary digits (#1729).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep StrBuilder.reverse from splitting surrogate pairs (#1730).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix NumberUtils min/max varargs dropping the sign of zero (#1733).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Handle supplementary code points in StringUtils.splitByCharacterType() (#1734).</action>
+    <action issue="LANG-1828" type="fix" dev="ggregory" due-to="Dhruv Aggarwal, Gary Gregory">Fix OOM in StringUtils.leftPad/rightPad when size is Integer.MIN_VALUE (#1736).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix Strings.CI.indexOf() returning out-of-range index for empty search (#1737).</action>
+    <action issue="LANG-1827" type="fix" dev="ggregory" due-to="Sarankumar Baskar, Gary Gregory">Support escaped single quotes ('') in DurationFormatUtils format patterns (#1700).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep DurationFormatUtils.lexx() from merging repeated fields split by a literal (#1738).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Reject hex letters in NumericEntityUnescaper decimal scan (#1739).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep FastDateParser numeric parse from throwing on int overflow (#1741).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep FastDateParser.parse error message intact for Japanese imperial locale (#1743).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Keep ExtendedMessageFormat from rejecting a quoted format style (#1744).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Match String case folding in StrBuilder.equalsIgnoreCase (#1745).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix FieldUtils.getField false ambiguity on inherited interface field (#1748).</action>
+    <action                   type="fix" dev="ggregory" due-to="Sarankumar Baskar, Gary Gregory">Skip Chuvash locale parser tests on Java 27 (#1746).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix ArrayUtils.reverse range underflow on Integer.MIN_VALUE end (#1750).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix sign extension in BitField.getValue for top-bit fields (#1749).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix int overflow in FluentBitSet.setInclusive at Integer.MAX_VALUE (#1751).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Add messages when throwing NullPointerException.</action>
+    <action                   type="fix" dev="ggregory" due-to="Konrad Windszus">[Javadoc] Fix Failable class comment to clarify comparison of lambda versions (#1752).</action>
+    <action issue="LANG-1829" type="fix" dev="ggregory" due-to="Maksym Korshun">Add tests for DateUtils.truncatedCompareTo and truncatedEquals (#1753).</action>
+    <action issue="LANG-1830" type="fix" dev="ggregory" due-to="Maksym Korshun">Avoid repeated regex compilation in ClassUtils.toCleanName() (#1754).</action>
+    <action                   type="fix" dev="ggregory" due-to="Maksym Korshun, Gary Gregory">Add missing test for ObjectUtils.isEmpty(Object) and wait(Object, Duration) (#1755, #1756).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix negative week year formatting in FastDatePrinter (#1762).</action>
+    <action                   type="fix" dev="ggregory" due-to="kdelay, Gary Gregory">Keep abbreviateMiddle off surrogate pair boundaries (#1758).</action>
+    <action issue="LANG-1815" type="fix" dev="ggregory" due-to="Maksym Korshun, Gary Gregory">Fix AnnotationUtils.equals for package-private annotations (#1760).</action>
+    <action                   type="fix" dev="ggregory" due-to="hunghhdev">Fix two Javadoc errors in StringUtils (#1763).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Reject non-ASCII hex characters in Conversion.hexDigitToInt (#1767).</action>
+    <action                   type="fix" dev="ggregory" due-to="renechoi, Gary Gregory">Fix the overflow bound direction in Instants.toMillisSince(Instant) (#1766).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix spurious overflow in Fraction.multiplyBy for unreduced operands (#1769).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix low surrogate false match in StringUtils containsAny/containsNone/indexOfAny (#1771).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep StringUtils.chop from splitting a trailing surrogate pair (#1770).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep StringUtils stripStart and stripEnd off surrogate pair boundaries (#1773).</action>
+    <action                   type="fix" dev="ggregory" due-to="codeAnqiang-ma, Gary Gregory">Fix the month/day example in DurationFormatUtils.formatPeriod Javadoc (#1772).</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Fix typos in Javadoc and example comments (#1774).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix CharRange.contains(CharRange) for negated argument ranges (#1775).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix SpotBugs USO_UNSAFE_METHOD_SYNCHRONIZATION in CharSet.</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Keep StopWatch.formatSplitTime from clamping splits to int millis (#1777).</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Keep StringUtils left, right, mid, and overlay off surrogate pair boundaries (#1776).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gaurav Pandey, Gary Gregory">Align ReflectionDiffBuilder with AbstractReflection and add cycle detection to prevent StackOverflowError on cyclic object graphs.</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Fix DurationFormatUtils.formatPeriod() calculation when pattern omits 'M' (#1780).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">FastDateParser parses 'Y' (week year) as plain calendar year; asymmetric with FastDatePrinter and with SimpleDateFormat; boundary dates shift by a full year, silently (f002).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">UnicodeUnescaper.unescapeJava/EcmaScript/Json: malformed \u sequences throw undeclared IllegalArgumentException, AND non-ASCII digit spellings of \u escapes are silently accepted; both arms of one missing ASCII-hex prescan (f004).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.replaceEachRepeatedly derives its recursion budget from the input itself; the documented StackOverflowError protection fails on large tables, and expanding rules amplify text 64x even at the default TTL (f005).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">EventUtils.EventBindingInvocationHandler.invoke() dispatches Object.hashCode/equals/toString into the bound business method (empty-eventTypes default), or returns null -> NPE from hash collections (non-empty) (f006).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">LocaleUtils static caches no longer grows on invalid input to LocaleUtils.countriesByLanguage(String) (f007).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">LocaleUtils static caches no longer grows on invalid input to LocaleUtils.countriesByLanguage(String) (f007).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ExtendedMessageFormat.applyPattern() is quadratic: full pattern.toCharArray() per token (f008).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">WordUtils.wrap(wrapLongWords=false, the 2-arg default) copies the entire remaining string every iteration. (f009).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">FastDateParser.parse throws undeclared IllegalArgumentException, NullPointerException, and IllegalStateException on crafted date strings (f010).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Memoizer: default caches the first failure forever, has no size bound or eviction, and runs the user computation inside the ConcurrentHashMap bin lock (blocking unrelated keys, deadlocking reentrant use) (f011).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringEscapeUtils.escapeEcmaScript() misses backtick/template-literal (`, ${) and inline-script parser-state sequences (&lt;!--, &lt;script) - claim 'Deals correctly with quotes' is falsified by ES6 (f012).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StrSubstitutor (deprecated) recursive expansion has a cycle check but no fan-out, depth, or size bound (f013).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">DurationFormatUtils.formatPeriod walks the calendar one year per iteration, Long.MAX_VALUE endMillis forces ~292 million Calendar round trips on one thread (f014).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">JavaVersion.get() throws NumberFormatException where javadoc promises null (f015).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Match Javadoc to code in SystemProperties.getProperty() and SystemUtils.getEnvironmentVariable() and update inline comments (f016).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix LockingVisitors Javadoc to match code (f017).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">DoubleRange/Range accept NaN endpoints, silently producing a half-unbounded range, contains()/fit() fail open for every value above the minimum (f018).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">BitField long-mask fields silently mis-answer int/short/byte accessors: shifts masked mod 32, and sign extension makes above-bit-31 flags read as set on any negative holder (f019).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ClassUtils.getClass() name normalization (whitespace stripping + dot-to-dollar rewriting) defeats host-side class-name string checks (f020).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fraction.getFraction(String) throws undeclared ArithmeticException on crafted numeric strings ('9999999999.5', '1/0', mixed-number overflow) (f021).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringEscapeUtils.escapeHtml4/3 apostrophe gap: single-quoted and unquoted HTML attribute contexts are trivially breakable, and the javadoc discloses the gap only as an HTML4 entity-legality footnote (f022).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ArrayUtils.addAll/insert length arithmetic overflows (undeclared NegativeArraySizeException) while sibling concat is overflow-checked (f023).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">FormattableUtils.append pads right-justified output with insert(0) per char; O(width^2); '%500000s' costs ~1.25e11 char moves (f024).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Attacker-controlled exception message forges frames in getRootCauseStackTrace output AND suppresses all real frames, beyond cosmetic log spoofing (f025).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StrBuilder.indexOf materializes the whole builder as a String per call; deleteAll/replaceAll multiply it into ~750 GB churn on a 1 MB builder (f026).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ThresholdCircuitBreaker accepts negative increments and overflows its accumulator, silently keeping the breaker closed (f027).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ExceptionUtils.getThrowableList() cycle check is O(n^2) over deep cause chains; all chain-walking consumers inherit it (f031).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reflection builders' cycle registry unregisters per-visit: cycle-SAFE but DAG-exponential, a 40-level reference diamond drives ~2^40 traversals and unbounded output (f032).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">FastDateFormat static caches grow without bound per distinct pattern/zone/locale, untrusted patterns pin several KB each, forever (f033).</action>
+    <action                   type="fix" dev="ggregory" due-to="Jeff Lenamon, Gary Gregory">Fix Fraction.add and subtract for operands not in lowest terms (#1784).</action>
+    <action                   type="fix" dev="ggregory" due-to="Jeff Lenamon, Gary Gregory">Fix MethodUtils.invokeMethod on instances of non-public classes (#1783).</action>
+    <action                   type="fix" dev="ggregory" due-to="Jeff Lenamon, Gary Gregory">Fraction.add and subtract return the reduced form when an operand is zero (#1787).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Return null for out-of-range offset in FastTimeZone.getGmtTimeZone (#1788).</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Fix TypeUtils.toString() recursion and bound handling on recursive generic types (#1789).</action>
+    <action                   type="fix" dev="ggregory" due-to="尹茂椿萱, makarandhinge, Gary Gregory" issue="LANG-1834">Fix Fraction reduction for Integer.MIN_VALUE (#1794).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Defensively clone the TimeZone in FastDatePrinter and FastDateParser (#1795).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Defensively clone time zones used as FastDateFormat cache keys to prevent caller mutations from returning formatters with stale time zone rules.</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Fix ConstructorUtils.getMatchingAccessibleConstructor on non-public classes (#1793).</action>
+    <action                   type="fix" dev="ggregory" due-to="gaurav kumar pandey, Gary Gregory">Fix NumberUtils.createNumber() and isCreatable() for positive Long literals with explicit '+' sign (#1796).</action>
+    <!-- ADD -->
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add JavaVersion.JAVA_27.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_27.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">JavaVersion.get(String) now support Java 26, 27 and 28.</action>
+    <action issue="LANG-1810" type="add" dev="ggregory" due-to="Yelim Koo, Gary Gregory">Deprecate ArrayUtils.SOFT_MAX_ARRAY_LENGTH in favor of SAFE_MAX_ARRAY_LENGTH #1559.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory, Theodora Anastasia Lazaridou">Add long support to BitField #1561.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ArrayUtils.getDimensions(Object).</action>
+    <action issue="LANG-1707" type="add" dev="ggregory" due-to="Ivan Malutin, Gilles Sadowski, Gary Gregory">Add ArrayUtils.concat() methods for concatenating multiple arrays #1519.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add FailableConsumer.accept(FailableConsumer, T) (#1641).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add AutoCloseables #1643.</action>
+    <action issue="LANG-1711" type="add" dev="ggregory" due-to="Gary Gregory">Make object accessibility optional with AbstractReflection.AbstractBuilder.setForceAccessible(boolean) (#1558).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ArrayFill.clear(char[]) (#1667).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DurationUtils.toMillisLong(Duration) (#1679).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add Instants.toEpochMillis(Instant) (#1680).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add StringUtils.trimAsciiControl(String) (#1681).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add Instants.toMillisSince(Instant) (#1683).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add CharUtils isHex(int), isAsciiNumeric(int), isOctal(int) (#1685).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add and use Instants.toInstant(Instant[, Instant]) (#1690).</action>
+    <action issue="LANG-1833" type="add" dev="ggregory" due-to="Maksym Korshun">Handle ParsePosition index beyond source string length cleanly (#1757).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix StrBuilder.lastIndexOf(String) start index for an empty search (#1759).</action>
+    <action                   type="fix" dev="ggregory" due-to="alhudz, Gary Gregory">Fix int overflow in Conversion count and position bounds guards (#1779).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ClassUtils.getClassStrict(ClassLoader, String, boolean) (f020).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ClassUtils.getClassStrict(String) (f020).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory, gaurav kumar pandey">Fix TypeUtils.isAssignable() for wildcards with multiple upper bounds (#1782).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add JavaVersion.JAVA_28.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_28.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Preserve serialization compatibility with 3.20.0 for Range, IntegerRange, LongRange, and DoubleRange by retaining Range serialVersionUID 1L. Streams written by 3.21.0 RC1 with UID 2L require reading with RC1 and exporting endpoint and comparator values before rebuilding ranges with this release.</action>
+    <!-- UPDATE -->
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory, Dependabot">Bump org.apache.commons:commons-parent from 92 to 105 #1498.</action>
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory">[test] Bump org.apache.commons:commons-text from 1.14.0 to 1.15.0.</action>
+  </release>
+  <release version="3.20.0" date="2025-11-12" description="This is a feature and maintenance release. Java 8 or later is required.">
+    <!-- FIX -->
+    <action                   type="fix" dev="ggregory" due-to="mayuming, Gary Gregory">Optimize ObjectToStringComparator.compare() method #1449.</action>
+    <action                   type="fix" dev="ggregory" due-to="Marcono1234, Gary Gregory">[javadoc] Improve StringUtils Javadoc #1450.</action>
+    <action                   type="fix" dev="ggregory" due-to="mayuming, Gary Gregory">Fix internal inverted logic in private isEnum() method and correct its usage in getFirstEnum() #1454.</action>
+    <action                   type="fix" dev="ggregory" due-to="William Degrange, Gary Gregory, Rob Spoor">Use accessors in ToStringStyle so subclasses can effectively override them.</action>
+    <action                   type="fix" dev="ggregory" due-to="jack5505, Gary Gregory">`LocaleUtils.toLocale(String)` for a 2 letter country code now returns a value instead of throwing an `IllegalArgumentException`.</action>
+    <action                   type="fix" dev="ggregory" due-to="mayuming, Gary Gregory">Fix typo in StringUtils.truncate() IllegalArgumentException message and test assertion messages.</action>
+    <action                   type="fix" dev="ggregory" due-to="mayuming, Gary Gregory">Fix test fixture in ReflectionDiffBuilderTest.testTransientFieldDifference() #1464.</action>
+    <action issue="LANG-1789" type="fix" dev="ggregory" due-to="Hylke van der Schaaf, Gary Gregory">NullPointerException when generating NoSuchMethodException in MethodUtils.</action>
+    <action issue="LANG-1786" type="fix" dev="ggregory" due-to="Daniel Migowski, Gary Gregory, Lenny Primak">Map deprecated TimeZone short IDs and avoid JRE WARNINGs to the console #1483.</action>
+    <action issue="LANG-1792" type="fix" dev="ggregory" due-to="Mykhailo Hryb, Gary Gregory">TypeUtils.toString() skips angle brackets for Class type.</action>
+    <action                   type="fix" dev="ggregory" due-to="Sebastian Peters, Gary Gregory">Mention JDK 25 LTS as a tested version in the release notes #1485.</action>
+    <!-- ADD -->
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getPath(String, Supplier&lt;Path&gt;).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add JavaVersion.JAVA_25.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add JavaVersion.JAVA_26.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_25.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_26.</action>
+    <action                   type="add" dev="ggregory" due-to="jack5505, Gary Gregory">Add MutablePair.ofNonNull(Map.Entry).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add TimedSemaphore.builder(), Builder, and deprecate constructors.</action>
+    <action issue="LANG-1504" type="add" dev="ggregory" due-to="Edwin Delgado H, Gary Gregory">Adding labels and history to split StopWatch #1473.</action>
+    <!-- UPDATE -->
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory, Dependabot">Bump org.apache.commons:commons-parent from 88 to 92 #1472, #1484.</action>
+    <action                   type="update" dev="ggregory" due-to="Gary Gregory">[test] Bump commons-io:commons-io from 2.21.0 to 2.22.0.</action>
+  </release>
+  <release version="3.19.0" date="2025-09-19" description="This is a feature and maintenance release. Java 8 or later is required.">
     <!-- FIX -->
     <action issue="LANG-1778" type="fix" dev="ggregory" due-to="wuwu2000">MethodUtils.getMatchingMethod() doesn't respect the hierarchy of methods #1414.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.reflect.MethodUtils.getMethodObject(Class&lt;?&gt;, String, Class&lt;?&gt;...) now returns null instead of throwing a NullPointerException, as it does for other exception types.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reduce spurious failures in org.apache.commons.lang3.ArrayUtilsTest methods that test ArrayUtils.shuffle() methods.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">MethodUtils.getMethodObject(Class&lt;?&gt;, String, Class&lt;?&gt;...) now returns null instead of throwing a NullPointerException, as it does for other exception types.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reduce spurious failures in ArrayUtilsTest methods that test ArrayUtils.shuffle() methods.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">MethodUtils cannot find or invoke a public method on a public class implemented in its package-private superclass.</action>
-    <action                   type="fix" dev="ggregory" due-to="Stanislav Fort, Gary Gregory">org.apache.commons.lang3.concurrent.AtomicSafeInitializer.get() can spin internally if the FailableSupplier given to org.apache.commons.lang3.concurrent.AbstractConcurrentInitializer.AbstractBuilder.setInitializer(FailableSupplier) throws a RuntimeException.</action>
+    <action                   type="fix" dev="ggregory" due-to="Stanislav Fort, Gary Gregory">AtomicSafeInitializer.get() can spin internally if the FailableSupplier given to AbstractConcurrentInitializer.AbstractBuilder.setInitializer(FailableSupplier) throws a RuntimeException.</action>
     <action issue="LANG-1783" type="fix" dev="ggregory" due-to="Arnout Engelen, Stanislav Fort, Gary Gregory">WordUtils.containsAllWords​() may throw PatternSyntaxException.</action>
     <action issue="LANG-1782" type="fix" dev="ggregory" due-to="Joe Ferner, Gary Gregory">MethodUtils cannot find or invoke vararg methods without providing vararg types or values #1427.</action>
     <action                   type="fix" dev="ggregory" due-to="Joe Ferner, Gary Gregory">MethodUtils cannot find or invoke vararg methods of interface types.</action>
@@ -65,32 +651,67 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate NumberUtils.compare(int, int) in favor of Integer.compare(int, int).</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate NumberUtils.compare(long, long) in favor of Long.compare(long, long).</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate NumberUtils.compare(short, short) in favor of Short.compare(short, short).</action>
-    <!-- FIX Javadoc -->
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.AWT_TOOLKIT.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_AWT_FONTS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_AWT_GRAPHICSENV.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_AWT_HEADLESS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_AWT_PRINTERJOB.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_COMPILER.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_ENDORSED_DIRS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate obsolete system property constant SystemProperties.JAVA_EXT_DIRS.</action>    <!-- FIX Javadoc -->
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getAwtToolkit()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaAwtFonts()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaAwtGraphicsenv()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaAwtHeadless()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaAwtPrinterjob()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaCompiler()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaEndorsedDirs()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemProperties.getJavaExtDirs()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate method for obsolete system property constant SystemUtils.isJavaAwtHeadless()</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_AWT_FONTS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_AWT_GRAPHICSENV.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_AWT_HEADLESS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_AWT_PRINTERJOB.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_COMPILER.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_ENDORSED_DIRS.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate constants for obsolete system property SystemUtils.JAVA_EXT_DIRS.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">[javadoc] General improvements.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">[javadoc] Fix thrown exception documentation for org.apache.commons.lang3.reflect.MethodUtils.getMethodObject(Class&lt;?&gt;, String, Class&lt;?&gt;...).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">[javadoc] Fix thrown exception documentation for MethodUtils.getMethodObject(Class&lt;?&gt;, String, Class&lt;?&gt;...).</action>
     <action                   type="fix" dev="ggregory" due-to="Scott Parish">[javadoc] Strings::equalsAny: CI doc string should show it's insensitive #1416.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">[javadoc] General Javadoc improvements.</action>
     <action issue="LANG-1780" type="fix" dev="ggregory" due-to="tza">[javadoc] Fix Strings Javadoc #1419.</action>
     <action                   type="fix" dev="ppkarwasz" due-to="Sebastian Steiner">[javadoc] Fix typo in Javadoc of Strings instances #1406.</action>
     <action                   type="fix" dev="ggregory" due-to="Hassan A Hashim">[javadoc] Fix Javadocs in ClassUtils #1410.</action>
     <action                   type="fix" dev="ggregory" due-to="mfg92">[javadoc] Fix @deprecated link for StringUtils#startsWithAny #1424.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Replace old feather logotype with new oak logotype.</action>
     <!-- ADD -->
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.ArrayUtils.SOFT_MAX_ARRAY_LENGTH.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.SystemUtils.IS_OS_NETWARE.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.reflect.MethodUtils.getAccessibleMethod(Class, Method).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ArrayUtils.SOFT_MAX_ARRAY_LENGTH.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_OS_NETWARE.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add MethodUtils.getAccessibleMethod(Class, Method).</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add documentation to site for CVE-2025-48924 ClassUtils.getClass(...) can throw a StackOverflowError on very long inputs.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.StringUtils.indexOfAny(CharSequence, int, char...).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.concurrent.ConcurrentException.ConcurrentException(String).</action>
-    <action                   type="add" dev="ggregory" due-to="Finger, Gary Gregory, Piotr P. Karwasz">Add org.apache.commons.lang3.time.DateUtils.toLocalDateTime(Date[, TimeZone]) #1385.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.time.DateUtils.toOffsetDateTime(Date[, TimeZone]).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.time.DateUtils.toZonedDateTime(Date[, TimeZone]).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add StringUtils.indexOfAny(CharSequence, int, char...).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ConcurrentException.ConcurrentException(String).</action>
+    <action                   type="add" dev="ggregory" due-to="Finger, Gary Gregory, Piotr P. Karwasz">Add DateUtils.toLocalDateTime(Date[, TimeZone]) #1385.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DateUtils.toOffsetDateTime(Date[, TimeZone]).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DateUtils.toZonedDateTime(Date[, TimeZone]).</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ByteConsumer.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSupplier.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add FailableByteConsumer.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add FailableByteSupplier.</action>
+    <action issue="LANG-1784" type="add" dev="ggregory" due-to="Rich Dougherty, Gary Gregory">Add Functions methods for null-safe mapping and chaining #1435.</action>
+    <action issue="LANG-1784" type="add" dev="ggregory" due-to="Rich Dougherty, Gary Gregory">Add Failable methods for null-safe mapping and chaining #1435.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DoubleRange.fit(double).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add IntegerRange.fit(int).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add LongRange.fit(long).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DurationUtils.get(String, TemporalUnit, long).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DurationUtils.getMillis(String, long).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add DurationUtils.getSeconds(String, long).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getBoolean(Class, String, boolean).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getInt(Class, String, int).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.getLong(Class, String, long).</action>
     <!-- UPDATE -->
     <action type="update" dev="ggregory" due-to="Gary Gregory">[test] Bump org.apache.commons:commons-text from 1.13.1 to 1.14.0.</action>
-    <action type="update" dev="ggregory" due-to="Gary Gregory">Bump org.apache.commons:commons-parent from 85 to 87.</action>
+    <action type="update" dev="ggregory" due-to="Gary Gregory">Bump org.apache.commons:commons-parent from 85 to 88.</action>
   </release>
   <release version="3.18.0" date="2025-07-06" description="This is a feature and maintenance release. Java 8 or later is required.">
     <!-- FIX -->
@@ -99,7 +720,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Speed up and sanitize StopWatchTest.</action>
     <action                   type="fix" dev="ggregory" due-to="Fabrice Benhamouda">Fix handling of non-ASCII letters and numbers in RandomStringUtils #1273.</action>
     <action                   type="fix" dev="ggregory" due-to="OSS-Fuzz, Gary Gregory">Rewrite ClassUtils.getClass(...) without recursion to avoid StackOverflowError on very long inputs.
-                              OSS-Fuzz Issue 42522972: apache-commons-text:StringSubstitutorInterpolatorFuzzer: Security exception in org.apache.commons.lang3.ClassUtils.getClass.</action>
+                              OSS-Fuzz Issue 42522972: apache-commons-text:StringSubstitutorInterpolatorFuzzer: Security exception in ClassUtils.getClass.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Remove trailing whitespace in StopWatch exception messages.</action>
     <action issue="LANG-1754" type="fix" dev="ggregory" due-to="vhbcm">Use getAllSuperclassesAndInterfaces() in getMatchingMethod() #1289.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Add details to the ArrayFill Javadoc.</action>
@@ -123,8 +744,8 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1759" type="fix" dev="ggregory" due-to="Maxim Butov, Gary Gregory">SerializationUtils.clone(Object) throws ClassCastException when called with a Serializable lambda.</action>
     <action issue="LANG-1759" type="fix" dev="ggregory" due-to="IBue, Gary Gregory, Piotr P. Karwasz">[StringUtils::indexOfAnyBut] redesign due to inconsistent/faulty behavior regarding UTF-16 surrogates #1327.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Undeprecate ObjectUtils.toString(Object).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix Spotbugs [ERROR] Medium: The field org.apache.commons.lang3.builder.DiffBuilder$SDiff.leftSupplier is transient but isn't set by deserialization [org.apache.commons.lang3.builder.DiffBuilder$SDiff] In DiffBuilder.java SE_TRANSIENT_FIELD_NOT_RESTORED.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix Spotbugs [ERROR] Medium: The field org.apache.commons.lang3.builder.DiffBuilder$SDiff.rightSupplier is transient but isn't set by deserialization [org.apache.commons.lang3.builder.DiffBuilder$SDiff] In DiffBuilder.java SE_TRANSIENT_FIELD_NOT_RESTORED.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix Spotbugs [ERROR] Medium: The field DiffBuilder$SDiff.leftSupplier is transient but isn't set by deserialization [DiffBuilder$SDiff] In DiffBuilder.java SE_TRANSIENT_FIELD_NOT_RESTORED.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix Spotbugs [ERROR] Medium: The field DiffBuilder$SDiff.rightSupplier is transient but isn't set by deserialization [DiffBuilder$SDiff] In DiffBuilder.java SE_TRANSIENT_FIELD_NOT_RESTORED.</action>
     <action issue="LANG-1762" type="fix" dev="ggregory" due-to="Alonso Gonzalez, Gary Gregory">StopWatch methods should not delegate to deprecated methods.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Don't call TypeUtils.toString(Type) on every array item in TypeUtils.parameterize[WithOwner](Type, Class, Map, Type>) unless required.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Remove -nouses directive from maven-bundle-plugin. OSGi package imports now state 'uses' definitions for package imports, this doesn't affect JPMS (from org.apache.commons:commons-parent:80).</action>
@@ -135,27 +756,27 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reimplement StringUtils.toCodePoints(CharSequence) to use java.lang.CharSequence.codePoints().</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reimplement StringUtils.capitalize(String) to use java.lang.CharSequence.codePoints().</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Reimplement StringUtils.uncapitalize(String) to use java.lang.CharSequence.codePoints().</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.ClassUtils.getCanonicalName(String) now throws an IllegalArgumentException for array dimensions greater than 255.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">ClassUtils.getCanonicalName(String) now throws an IllegalArgumentException for array dimensions greater than 255.</action>
     <action                   type="fix" dev="ggregory" due-to="Sridhar Balijepalli, Piotr P. Karwasz">Fix Javadoc typo and improve clarity in defaultIfBlank method #1376.</action>
     <action issue="LANG-1773" type="fix" dev="ggregory" due-to="Éamonn McManus, Gary Gregory">Apache Commons Lang no longer builds on Android #1381.</action>
     <action issue="LANG-1772" type="fix" dev="ggregory" due-to="James Winters, Piotr P. Karwasz, Gary Gregory">Restrict size of cache to prevent overflow errors #1379.</action>
-    <action issue="LANG-1772" type="fix" dev="ggregory" due-to="Gary Gregory">Reimplement org.apache.commons.lang3.ClassUtils.hierarchy(Class, Interfaces) using an AtomicReference.</action>
+    <action issue="LANG-1772" type="fix" dev="ggregory" due-to="Gary Gregory">Reimplement ClassUtils.hierarchy(Class, Interfaces) using an AtomicReference.</action>
     <action                   type="fix" dev="ggregory" due-to="Ken Dombeck">Fix Javadoc code examples in DiffBuilder and ReflectionDiffBuilder #1400.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix generics in org.apache.commons.lang3.stream.Streams.toArray(Class) signature.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix generics in Streams.toArray(Class) signature.</action>
     <action issue="LANG-1727" type="fix" dev="ggregory" due-to="Elliotte Rusty Harold, Gary Gregory">EventListenerSupport doesn't document ordering of events.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in org.apache.commons.lang3.SystemUtils.IS_OS_ANDROID.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in org.apache.commons.lang3.SystemUtils.isJavaVersionAtLeast(JavaVersion).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in org.apache.commons.lang3.SystemUtils.isJavaVersionAtMost(JavaVersion).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in SystemUtils.IS_OS_ANDROID.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in SystemUtils.isJavaVersionAtLeast(JavaVersion).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in SystemUtils.isJavaVersionAtMost(JavaVersion).</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Return the default enum if a SecurityException is caught in getEnumSystemProperty().</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in org.apache.commons.lang3.EnumUtils.getEnum(Class, String, E).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.EnumUtils.getFirstEnumIgnoreCase(Class, String, Function, E) now returns the given default enum on null enumClass input.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.EnumUtils.getEnumIgnoreCase(Class, String, E) now returns the given default enum on null enumClass input.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.EnumUtils.getEnumIgnoreCase(Class, String) now returns the given default enum on null enumClass input.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in org.apache.commons.lang3.compare.ComparableUtils.ComparableCheckBuilder.equalTo(A).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in org.apache.commons.lang3.compare.ComparableUtils.ComparableCheckBuilder.greaterThan(A).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in org.apache.commons.lang3.compare.ComparableUtils.ComparableCheckBuilder.greaterThanOrEqualTo(A).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in org.apache.commons.lang3.compare.ComparableUtils.ComparableCheckBuilder.lessThan(A).</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in org.apache.commons.lang3.compare.ComparableUtils.ComparableCheckBuilder.lessThanOrEqualTo(A).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix edge-case NullPointerException in EnumUtils.getEnum(Class, String, E).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">EnumUtils.getFirstEnumIgnoreCase(Class, String, Function, E) now returns the given default enum on null enumClass input.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">EnumUtils.getEnumIgnoreCase(Class, String, E) now returns the given default enum on null enumClass input.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">EnumUtils.getEnumIgnoreCase(Class, String) now returns the given default enum on null enumClass input.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ComparableUtils.ComparableCheckBuilder.equalTo(A).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ComparableUtils.ComparableCheckBuilder.greaterThan(A).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ComparableUtils.ComparableCheckBuilder.greaterThanOrEqualTo(A).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ComparableUtils.ComparableCheckBuilder.lessThan(A).</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Fix NullPointerException in ComparableUtils.ComparableCheckBuilder.lessThanOrEqualTo(A).</action>
     <action issue="LANG-1776" type="fix" dev="pkarwasz">Use GitHub URL in POM for improved automation support.</action>
     <!-- ADD -->
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add Strings and refactor StringUtils.</action>
@@ -166,7 +787,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_24.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add IntegerRange.toIntStream().</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add LongRange.toLongStream().</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add IntStrams.of(int...).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add IntStreams.of(int...).</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add ArrayUtils.containsAny(int[], int...).</action>
     <action                   type="add" dev="ggregory" due-to="asgh, Gary Gregory">Add CalendarUtils.toLocalDate() #725.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_OS_MAC_OSX_SEQUOIA.</action>
@@ -180,7 +801,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add Validate.isTrue(boolean, Supplier&lt;String&gt;).</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add EnumUtils.getFirstEnum(Class&lt;E&gt;, int, ToIntFunction&lt;E&gt;, E).</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add FailableToBooleanFunction.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add the @FunctionalInterface annotation to org.apache.commons.lang3.concurrent.Computable.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add the @FunctionalInterface annotation to Computable.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.getJavaIoTmpDirPath().</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.getJavaHomePath().</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.getUserDirPath().</action>
@@ -192,15 +813,15 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.JAVA_SECURITY_KERBEROS_REAL.</action>
     <action                   type="add" dev="ggregory" due-to="kommalapatiraviteja">Add ArrayFill.fill(boolean[], boolean) #1386.</action>
     <action                   type="add" dev="ggregory" due-to="Pankraz76, Gary Gregory">Add ObjectUtils.getIfNull(Object, Object) and deprecate defaultIfNull(Object, Object).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">org.apache.commons.lang3.mutable.Mutable now extends Supplier.</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.CharUtils.isHex(char).</action>    
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.CharUtils.isOctal(char).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.concurrent.locks.LockingVisitors.reentrantLockVisitor(Object).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.concurrent.locks.LockingVisitors.create(Object, ReentrantLock).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.concurrent.locks.LockingVisitors.ReentrantLockVisitor.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Mutable now extends Supplier.</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add CharUtils.isHex(char).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add CharUtils.isOctal(char).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add LockingVisitors.reentrantLockVisitor(Object).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add LockingVisitors.create(Object, ReentrantLock).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add LockingVisitors.ReentrantLockVisitor.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add builders for LockingVisitors implementations.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add EnumSet.stream(Class).</action>
-    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.SystemProperties.isPropertySet(String).</action>
+    <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add SystemProperties.isPropertySet(String).</action>
     <!-- UPDATE -->
     <action                   type="update" dev="ggregory" due-to="Gary Gregory, Dependabot">Bump org.apache.commons:commons-parent from 73 to 85 #1267, #1277, #1283, #1288, #1302, #1377.</action>
     <action                   type="update" dev="ggregory" due-to="Gary Gregory, Dependabot">[site] Bump org.codehaus.mojo:taglist-maven-plugin from 3.1.0 to 3.2.1 #1300.</action>
@@ -341,28 +962,28 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make ArraySorter null-safe.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make ArrayUtils.removeAll() null-safe.</action>
     <action                   type="fix" dev="ggregory" due-to="Philipp Trulson, Gary Gregory">Fix Java version in README.md #1170.</action>
-    <action                   type="fix" dev="ggregory" due-to="Stephan Peters, Gary Gregory, Bernd">StringUtils.stripAccents() should handle ligatures, UTF32 math blocks, etc. #1201.</action>
+    <action                   type="fix" dev="ggregory" due-to="Stephan Peters, Gary Gregory, Bernd">StringUtils.stripAccents() should handle ligatures, UTF32 math blocks, and so on. #1201.</action>
     <action issue="LANG-1524" type="fix" dev="ggregory" due-to="kijong.youn, Aakash Gupta, Gary Gregory">TypeUtils.toString(Type) StackOverflowError for an inner class in the inner class parameterized enclosing class #657.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate SystemUtils.getUserName(String) in favor of SystemProperties.getUserName(Supplier).</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make LockVisitor.acceptReadLocked(FailableConsumer) null-safe.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make LockVisitor.applyWriteLocked(FailableConsumer) null-safe.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make ObjectUtils.getFirstNonNull(Supplier...) null-safe.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Make SystemProperties.getLineSeparator(Supplier).</action>
-    <action                   type="fix" dev="ggregory" due-to="hunghhdev">StringUtils.stripAccents(String) doesn't handle "\u0111" and "\u0110" (Vietnamese) #1216.</action> 
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle I with bar.</action> 
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle U with bar.</action> 
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle T with stroke.</action> 
+    <action                   type="fix" dev="ggregory" due-to="hunghhdev">StringUtils.stripAccents(String) doesn't handle "\u0111" and "\u0110" (Vietnamese) #1216.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle I with bar.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle U with bar.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">StringUtils.stripAccents(String) doesn't handle T with stroke.</action>
     <action issue="LANG-1735" type="fix" dev="ggregory" due-to="Tobias Kiecker">Fix Javadoc for FluentBitSet.setInclusive(int, int) #1222.</action>
-    <action                   type="fix" dev="ggregory" due-to="Tobias Kiecker">Same Javadoc changes as [TEXT-234] #1223.</action>  
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Remove duplicate static data in SerializationUtils.ClassLoaderAwareObjectInputStream.</action> 
+    <action                   type="fix" dev="ggregory" due-to="Tobias Kiecker">Same Javadoc changes as [TEXT-234] #1223.</action>
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Remove duplicate static data in SerializationUtils.ClassLoaderAwareObjectInputStream.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory, Henri Yandell, Fabrice Benhamouda">Reimplement RandomUtils and RandomStringUtils on top of SecureRandom#getInstanceStrong() #1235.</action>
-    <action issue="LANG-1657" type="fix" dev="ggregory" due-to="Matthias Welz, Andrew Thomas, Gary Gregory">DiffBuilder: Type constraint for method append(..., DiffResult) too strict #786.</action> 
+    <action issue="LANG-1657" type="fix" dev="ggregory" due-to="Matthias Welz, Andrew Thomas, Gary Gregory">DiffBuilder: Type constraint for method append(..., DiffResult) too strict #786.</action>
     <!-- UPDATE -->
     <action                   type="update" dev="sebb" due-to="Dependabot, Gary Gregory">Bump commons-parent from 64 to 71 #1194, #1233.</action>
     <action                   type="update" dev="ggregory" due-to="Dependabot">Bump org.codehaus.mojo:exec-maven-plugin from 3.1.1 to 3.3.0 #1175, #1224.</action>
     <action                   type="update" dev="ggregory" due-to="Dependabot">Bump org.apache.commons:commons-text from 1.11.0 to 1.12.0 #1200.</action>
     <action                   type="update" dev="ggregory" due-to="Dependabot">Bump org.easymock:easymock from 5.2.0 to 5.3.0 #1232.</action>
-    <action                   type="update" dev="ggregory" due-to="Dependabot">Bump org.codehaus.mojo:taglist-maven-plugin from 3.0.0 to 3.1.0 #1242.</action> 
+    <action                   type="update" dev="ggregory" due-to="Dependabot">Bump org.codehaus.mojo:taglist-maven-plugin from 3.0.0 to 3.1.0 #1242.</action>
     <!-- REMOVE -->
     <action                   type="remove" dev="ggregory" due-to="Paranoïd User">Drop obsolete JDK 13 Maven profile #1142.</action>
   </release>
@@ -419,7 +1040,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1669" type="fix" dev="ggregory" due-to="Andrew Thomas">OpenJDK 16 Day Period Parsing #791.</action>
     <action issue="LANG-1663" type="fix" dev="ggregory" due-to="Andrew Thomas">Update documentation to list correct exception for null array parameters #785.</action>
     <action                   type="fix" dev="ggregory" due-to="Thunderforge">Fixing reversed Javadoc descriptions in StopWatch #781.</action>
-    <action issue="LANG-1670" type="fix" dev="ggregory" due-to="Igor Shuvalov">Fix typos in JavaDoc #795.</action>
+    <action issue="LANG-1670" type="fix" dev="ggregory" due-to="Igor Shuvalov">Fix typos in Javadoc #795.</action>
     <action                   type="fix" dev="ggregory" due-to="Arturo Bernal">Simplify assertions with equivalent but more simple. #792.</action>
     <action                   type="fix" dev="ggregory" due-to="Arturo Bernal">Avoid multiple equivalent occurrences of the same expression. #797.</action>
     <action                   type="fix" dev="ggregory" due-to="Arturo Bernal">Remove redundant initializers #800.</action>
@@ -485,10 +1106,11 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="fix" dev="ggregory" due-to="Dimitrios Efthymiou">Update Javadoc for the insert methods in ArrayUtils #1078.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Deprecate ExceptionUtils.ExceptionUtils().</action>
     <action issue="LANG-1697" type="fix" dev="ggregory" due-to="Jan Arne Sparka, Gary Gregory">TypeUtils.getRawType() throws a NullPointerException on Wildcard GenericArrayType.</action>
-    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Throw IllegalArgumentException instead of InternalError in the builder package.</action>    
+    <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Throw IllegalArgumentException instead of InternalError in the builder package.</action>
     <action                   type="fix" dev="ggregory" due-to="Gary Gregory">Avoid NPE in MutableObject#equals() for null content.</action>
     <action                   type="fix" dev="ggregory" due-to="Ali Khaleqi Yekta, Gary Gregory">SystemUtils fix and updates related to macOS #1085.</action>
     <action issue="LANG-1254" type="fix" dev="ggregory" due-to="John Mark, Gary Gregory">ThreadLocalRandom should be used in utility classes.</action>
+    <action issue="LANG-1648" type="fix" dev="ggregory" due-to="Michele Preti, Eric Ballet Baz, Gary Gregory">MethodUtils.getAnnotation fails with "Found multiple candidates for method ...".</action>
     <!-- ADD -->
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add GitHub coverage.yml.</action>
     <action                   type="add" dev="ggregory" due-to="Gary Gregory">Add EnumUtils.getEnumSystemProperty(...).</action>
@@ -726,9 +1348,9 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1567" type="update" dev="ggregory" due-to="Miguel Muñoz, Bruno P. Kinoshita, Gary Gregory">Fixed Javadocs for setTestRecursive() #556.</action>
     <action issue="LANG-1542" type="update" dev="ggregory" due-to=" Trần Ngọc Khoa, Gary Gregory">ToStringBuilder.reflectionToString - Wrong JSON format when object has a List of Enum.</action>
     <action issue="LANG-1543" type="fix" dev="ggregory" due-to="Swaraj Pal, Wander Costa, Gary Gregory">[JSON string for maps] ToStringBuilder.reflectionToString doesn't render nested maps correctly.</action>
-    <action                   type="update" dev="ggregory">Make org.apache.commons.lang3.CharSequenceUtils.toCharArray(CharSequence) public.</action>
-    <action                   type="add" dev="ggregory">Add org.apache.commons.lang3.StringUtils.substringAfter(String, int).</action>
-    <action                   type="add" dev="ggregory">Add org.apache.commons.lang3.StringUtils.substringAfterLast(String, int).</action>
+    <action                   type="update" dev="ggregory">Make CharSequenceUtils.toCharArray(CharSequence) public.</action>
+    <action                   type="add" dev="ggregory">Add StringUtils.substringAfter(String, int).</action>
+    <action                   type="add" dev="ggregory">Add StringUtils.substringAfterLast(String, int).</action>
     <action                   type="fix" dev="ggregory" due-to="Isira Seneviratne">Correct Javadocs of methods that use Validate.notNull() and replace some uses of Validate.isTrue() with Validate.notNull(). #525.</action>
     <action issue="LANG-1539" type="fix" dev="ggregory" due-to="Isira Seneviratne">Add allNull() and anyNull() methods to ObjectUtils. #522.</action>
     <action                   type="update" dev="ggregory">org.apache.commons:commons-parent 50 -> 51.</action>
@@ -736,7 +1358,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action                   type="update" dev="ggregory">org.junit.jupiter:junit-jupiter 5.6.0 -> 5.6.2.</action>
     <action                   type="update" dev="ggregory">com.github.spotbugs:spotbugs 4.0.0 -> 4.0.6.</action>
     <action                   type="update" dev="ggregory">com.puppycrawl.tools:checkstyle 8.29 -> 8.34.</action>
-    <action                   type="update" dev="ggregory">commons.surefire.version 3.0.0-M4 -> 3.0.0-M5..</action>
+    <action                   type="update" dev="ggregory">commons.surefire.version 3.0.0-M4 -> 3.0.0-M5.</action>
   </release>
 
   <release version="3.10" date="2020-03-22" description="New features and bug fixes. Requires Java 8 or above, supports Java 9, 10, 11.">
@@ -745,7 +1367,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1457" type="add" dev="ggregory">Add ExceptionUtils.throwableOfType(Throwable, Class) and friends.</action>
     <action issue="LANG-1458" type="add" dev="ggregory">Add EMPTY_ARRAY constants to classes in org.apache.commons.lang3.tuple.</action>
     <action issue="LANG-1461" type="add" dev="ggregory">Add null-safe StringUtils APIs to wrap String#getBytes([Charset|String]).</action>
-    <action issue="LANG-1467" type="add" dev="ggregory">Add zero arg constructor for org.apache.commons.lang3.NotImplementedException.</action>
+    <action issue="LANG-1467" type="add" dev="ggregory">Add zero arg constructor for NotImplementedException.</action>
     <action issue="LANG-1470" type="add" dev="ggregory">Add ArrayUtils.addFirst() methods.</action>
     <action issue="LANG-1437" type="update" dev="ggregory" due-to="Andrei Troie">Remove redundant if statements in join methods #411.</action>
     <action issue="LANG-1460" type="fix" dev="kinow" due-to="Larry West">Trivial: year of release for 3.9 says 2018, should be 2019</action>
@@ -785,10 +1407,11 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1505" type="add" dev="ggregory" due-to="Gary Gregory">Add StopWatch convenience APIs to format times and create a simple instance.</action>
     <action issue="LANG-1506" type="add" dev="ggregory" due-to="Gary Gregory">Allow a StopWatch to carry an optional message.</action>
     <action issue="LANG-1507" type="add" dev="ggregory" due-to="Sam Kruglov, Mark Dacek, Marc Magon, Pascal Schumacher, Rob Tompkins, Bruno P. Kinoshita, Amey Jadiye, Gary Gregory">Add ComparableUtils #398.</action>
-    <action issue="LANG-1508" type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.SystemUtils.getUserName().</action>
+    <action issue="LANG-1508" type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.getUserName().</action>
     <action issue="LANG-1509" type="add" dev="ggregory" due-to="Gary Gregory">Add ObjectToStringComparator. #483.</action>
-    <action issue="LANG-1510" type="add" dev="ggregory" due-to="Gary Gregory">Add org.apache.commons.lang3.arch.Processor.Arch.getLabel().</action>
-    <action issue="LANG-1512" type="add" dev="ggregory" due-to="Gary Gregory">Add IS_JAVA_14 and IS_JAVA_15 to org.apache.commons.lang3.SystemUtils.</action>
+    <action issue="LANG-1510" type="add" dev="ggregory" due-to="Gary Gregory">Add Processor.Arch.getLabel().</action>
+    <action issue="LANG-1512" type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_14.</action>
+    <action issue="LANG-1512" type="add" dev="ggregory" due-to="Gary Gregory">Add SystemUtils.IS_JAVA_15.</action>
     <action issue="LANG-1513" type="add" dev="ggregory" due-to="Bernhard Bonigl, Gary Gregory">ObjectUtils: Get first non-null supplier value.</action>
     <action                   type="add" dev="jochen">Added the Streams class, and Functions.stream() as an accessor thereof.</action>
     <action                   type="update" dev="ggregory" due-to="Gary Gregory">org.easymock:easymock 4.1 -> 4.2.</action>
@@ -803,7 +1426,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1525" type="update" dev="ggregory" due-to="Edgar Asatryan, Bruno P. Kinoshita, Gary Gregory">Internally use Validate.notNull(foo, ...) instead of Validate.isTrue(foo != null, ...).</action>
     <action issue="LANG-1526" type="update" dev="ggregory" due-to="Dominik Schramm">Add 1 and 0 in toBooleanObject(final String str) #502.</action>
     <action issue="LANG-1527" type="update" dev="ggregory" due-to="Pengyu Nie">Remove a redundant argument check in NumberUtils #504.</action>
-    <action issue="LANG-1529" type="update" dev="ggregory" due-to="Gary Gregory, BillCindy, Bruno P. Kinoshita">Deprecate org.apache.commons.lang3.ArrayUtils.removeAllOccurences(*) for org.apache.commons.lang3.ArrayUtils.removeAllOccurrences(*).</action>
+    <action issue="LANG-1529" type="update" dev="ggregory" due-to="Gary Gregory, BillCindy, Bruno P. Kinoshita">Deprecate ArrayUtils.removeAllOccurences(*) for ArrayUtils.removeAllOccurrences(*).</action>
   </release>
 
   <release version="3.9" date="2019-04-09" description="New features and bug fixes. Requires Java 8 or above, supports Java 9, 10, 11.">
@@ -818,7 +1441,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1415" type="update" dev="britter">Update Java Language requirement to 1.8</action>
     <action issue="LANG-1411" type="add" dev="britter" due-to="Alexander Tsvetkov">Add isEmpty method to ObjectUtils</action>
     <action issue="LANG-1422" type="add" dev="ggregory">Add null-safe StringUtils.valueOf(char[]) to delegate to String.valueOf(char[])</action>
-    <action issue="LANG-1427" type="add" dev="ggregory">Add API org.apache.commons.lang3.SystemUtils.isJavaVersionAtMost(JavaVersion)</action>
+    <action issue="LANG-1427" type="add" dev="ggregory">Add API SystemUtils.isJavaVersionAtMost(JavaVersion)</action>
     <action issue="LANG-1436" type="update" dev="aherbert">Consolidate the StringUtils equals and equalsIgnoreCase Javadoc and implementation</action>
     <action                   type="update" dev="ggregory" due-to="Andrei Troie aft90">(doc) Fix javadoc for 'startIndex' parameter of StringUtils.join() methods. GitHub PR #412.</action>
   </release>
@@ -840,14 +1463,14 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1370" type="fix" dev="kinow" due-to="Andre Dieb">Fix EventCountCircuitBreaker increment batch</action>
     <action issue="LANG-1385" type="fix" dev="ggregory" due-to="Rohan Padhye">NumberUtils.createNumber() throws StringIndexOutOfBoundsException instead of NumberFormatException</action>
     <action issue="LANG-1397" type="fix" dev="ggregory" due-to="Takanobu Asanuma">WordUtils.wrap throws StringIndexOutOfBoundsException when wrapLength is Integer.MAX_VALUE.</action>
-    <action issue="LANG-1401" type="fix" dev="pschumacher" due-to="Roman Golyshev, Alex Mamedov">Typo in JavaDoc for lastIndexOf</action>
+    <action issue="LANG-1401" type="fix" dev="pschumacher" due-to="Roman Golyshev, Alex Mamedov">Typo in Javadoc for lastIndexOf</action>
     <action issue="LANG-1367" type="update" dev="ggregory" due-to="Gary Gregory">ObjectUtils.identityToString(Object) and friends should allocate builders and buffers with a size</action>
     <action issue="LANG-1352" type="add" dev="pschumacher" due-to="Ruslan Sibgatullin">EnumUtils.getEnumIgnoreCase and isValidEnumIgnoreCase methods added</action>
     <action issue="LANG-1372" type="add" dev="pschumacher" due-to="Sérgio Ozaki">Add ToStringSummary annotation</action>
     <action issue="LANG-1356" type="add" dev="pschumacher" due-to="Yathos UG">Add bypass option for classes to recursive and reflective EqualsBuilder</action>
     <action issue="LANG-1391" type="add" dev="ggregory" due-to="Sauro Matulli, Oleg Chubaryov">Improve Javadoc for StringUtils.isAnyEmpty(null)</action>
     <action issue="LANG-1393" type="add" dev="ggregory" due-to="Gary Gregory">Add API SystemUtils.String getEnvironmentVariable(final String name, final String defaultValue)</action>
-    <action issue="LANG-1394" type="add" dev="ggregory" due-to="Sebb, Gary Gregory">org.apache.commons.lang3.SystemUtils should not write to System.err.</action>
+    <action issue="LANG-1394" type="add" dev="ggregory" due-to="Sebb, Gary Gregory">SystemUtils should not write to System.err.</action>
     <action issue="LANG-1238" type="add" dev="ggregory" due-to="Christopher Cordeiro, Gary Gregory, Bruno P. Kinoshita, Oleg Chubaryov">Add RegexUtils class instead of overloading methods in StringUtils that take a regex to take precompiled Pattern.</action>
     <action issue="LANG-1390" type="add" dev="ggregory" due-to="Jochen Schalanda">StringUtils.join() with support for List&lt;?> with configurable start/end indices.</action>
     <action issue="LANG-1392" type="add" dev="pschumacher" due-to="Jeff Nelson">Methods for getting first non-empty or non-blank value</action>
@@ -862,7 +1485,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1348" type="fix" dev="pschumacher" due-to="mbusso">StackOverflowError on TypeUtils.toString(...) for a generic return type of Enum.valueOf</action>
     <action issue="LANG-1350" type="fix" dev="ggregory" due-to="Brett Kail">ConstructorUtils.invokeConstructor(Class, Object...) regression</action>
     <action issue="LANG-1349" type="fix" dev="pschumacher" due-to="Naman Nigam">EqualsBuilder#isRegistered: swappedPair construction bug</action>
-    <action issue="LANG-1357" type="fix" dev="ggregory" due-to="BruceKuiLiu">org.apache.commons.lang3.time.FastDateParser should use toUpperCase(Locale)</action>
+    <action issue="LANG-1357" type="fix" dev="ggregory" due-to="BruceKuiLiu">FastDateParser should use toUpperCase(Locale)</action>
     <action issue="LANG-1358" type="update" dev="pschumacher" due-to="Stephane Landelle">Improve StringUtils#replace throughput</action>
     <action issue="LANG-1346" type="update" dev="pschumacher">Remove deprecation from RandomStringUtils</action>
     <action issue="LANG-1361" type="update" dev="ggregory" due-to="Ana">ExceptionUtils.getThrowableList() is using deprecated ExceptionUtils.getCause()</action>
@@ -892,7 +1515,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1285" type="fix" dev="pschumacher" due-to="Francesco Chicchiriccò">NullPointerException in FastDateParser$TimeZoneStrategy</action>
     <action issue="LANG-1281" type="fix" dev="pschumacher" due-to="Andreas Lundblad">Javadoc of StringUtils.ordinalIndexOf is contradictory.</action>
     <action issue="LANG-1188" type="fix" dev="pschumacher">StringUtils#join(T...): warning: [unchecked] Possible heap pollution from parameterized vararg type T</action>
-    <action issue="LANG-1144" type="fix" dev="ggregory" due-to="Waldemar Maier, Gary Gregory">Multiple calls of org.apache.commons.lang3.concurrent.LazyInitializer.initialize() are possible.</action>
+    <action issue="LANG-1144" type="fix" dev="ggregory" due-to="Waldemar Maier, Gary Gregory">Multiple calls of LazyInitializer.initialize() are possible.</action>
     <action issue="LANG-1276" type="fix" dev="pschumacher" due-to="Andy Klimczak">StrBuilder#replaceAll ArrayIndexOutOfBoundsException</action>
     <action issue="LANG-1278" type="fix" dev="pschumacher" due-to="Duke Yin">BooleanUtils javadoc issues</action>
     <action issue="LANG-1070" type="fix" dev="pschumacher" due-to="Paul Pogonyshev">ArrayUtils#add confusing example in javadoc</action>
@@ -904,7 +1527,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1258" type="add" dev="pschumacher" due-to="IG, Grzegorz Rożniecki">Add ArrayUtils#toStringArray method</action>
     <action issue="LANG-1160" type="add" dev="kinow">StringUtils#abbreviate should support 'custom ellipses' parameter</action>
     <action issue="LANG-1293" type="add" dev="pschumacher" due-to="Pierre Templier, Martin Tarjanyi">Add StringUtils#isAllEmpty and #isAllBlank methods</action>
-    <action issue="LANG-1290" type="update" dev="pschumacher" due-to="Andrii Abramov">Increase test coverage of org.apache.commons.lang3.ArrayUtils</action>
+    <action issue="LANG-1290" type="update" dev="pschumacher" due-to="Andrii Abramov">Increase test coverage of ArrayUtils</action>
     <action issue="LANG-1274" type="update" dev="pschumacher">StrSubstitutor should state its thread safety</action>
     <action issue="LANG-1277" type="update" dev="pschumacher" due-to="yufcuy">StringUtils#getLevenshteinDistance reduce memory consumption</action>
     <action issue="LANG-1279" type="update" dev="ggregory">Update Java requirement from Java 6 to 7.</action>
@@ -944,7 +1567,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1226" type="fix" dev="pschumacher" due-to="pschumacher">StringUtils#normalizeSpace does not trim the string anymore</action>
     <action issue="LANG-1251" type="fix" dev="pschumacher" due-to="Takuya Ueshin">SerializationUtils.ClassLoaderAwareObjectInputStream should use static initializer to initialize primitiveTypes map</action>
     <action issue="LANG-1253" type="add" dev="ggregory" due-to="adilek">[GitHub issue #170] Add RandomUtils#nextBoolean() method</action>
-    <action issue="LANG-1248" type="fix" dev="chas" due-to="Benoit Wiart">FastDatePrinter Memory allocation regression</action>
+    <action issue="LANG-1248" type="fix" dev="chas" due-to="Benoit Wiart">FastDatePrinter memory allocation regression</action>
     <action issue="LANG-1247" type="update" dev="chas" due-to="Benoit Wiart">FastDatePrinter generates extra Date objects</action>
     <action issue="LANG-1018" type="fix" dev="pschumacher" due-to="Nick Manley">Fix precision loss on NumberUtils.createNumber(String)</action>
     <action issue="LANG-1229" type="update" dev="pschumacher" due-to="Ruslan Cheremin">HashCodeBuilder.append(Object,Object) is too big to be inlined, which prevents whole builder to be scalarized</action>
@@ -1083,7 +1706,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-1035" type="fix" dev="djones">Javadoc for EqualsBuilder.reflectionEquals() is unclear</action>
     <action issue="LANG-1020" type="update" dev="britter" due-to="Libor Ondrusek">Improve performance of normalize space</action>
     <action issue="LANG-1033" type="add" dev="ggregory">Add StringUtils.countMatches(CharSequence, char)</action>
-    <action issue="LANG-1027" type="update" dev="rmannibucau">org.apache.commons.lang3.SystemUtils#isJavaVersionAtLeast should return true by default</action>
+    <action issue="LANG-1027" type="update" dev="rmannibucau">SystemUtils#isJavaVersionAtLeast should return true by default</action>
     <action issue="LANG-1021" type="add" dev="britter" due-to="Alexander Müller">Provide methods to retrieve all fields/methods annotated with a specific type</action>
     <action issue="LANG-1026" type="update" dev="britter" due-to="Alex Yursha">Bring static method references in StringUtils to consistent style</action>
     <action issue="LANG-1016" type="add" dev="britter" due-to="Juan Pablo Santos Rodríguez">NumberUtils#isParsable method(s)</action>
@@ -1102,13 +1725,13 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-998" type="update" dev="chas">Javadoc is not clear on preferred pattern to instantiate FastDateParser / FastDatePrinter</action>
     <action issue="LANG-1088" type="fix" dev="chas">FastDateParser should be case insensitive</action>
     <action issue="LANG-995" type="fix" dev="britter" due-to="Andrey Khobnya">Fix bug with stripping spaces on last line in WordUtils.wrap()</action>
-    <action issue="LANG-1044" type="add" dev="ggregory">Add method org.apache.commons.lang3.reflect.MethodUtils.invokeExactMethod(Object, String)</action>
-    <action issue="LANG-1045" type="add" dev="ggregory">Add method org.apache.commons.lang3.reflect.MethodUtils.invokeMethod(Object, String)</action>
+    <action issue="LANG-1044" type="add" dev="ggregory">Add MethodUtils.invokeExactMethod(Object, String)</action>
+    <action issue="LANG-1045" type="add" dev="ggregory">Add MethodUtils.invokeMethod(Object, String)</action>
   </release>
 
   <release version="3.3.2" date="2014-04-09" description="Bugfix for a bug in NumberUtils introduced in 3.3.1">
     <action issue="LANG-992" type="fix" dev="niallp">NumberUtils#isNumber() returns false for "0.0", "0.4790", et al</action>
-    <action issue="LANG-989" type="add" dev="ggregory">Add org.apache.commons.lang3.SystemUtils.IS_JAVA_1_8</action>
+    <action issue="LANG-989" type="add" dev="ggregory">Add SystemUtils.IS_JAVA_1_8</action>
   </release>
 
   <release version="3.3.1" date="2014-03-18" description="Bugfix release for 3.3">
@@ -1131,7 +1754,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-970" type="add" dev="ggregory">Add APIs MutableBoolean setTrue() and setFalse()</action>
     <action issue="LANG-946" type="fix" dev="britter">ConstantInitializerTest fails when building with IBM JDK 7</action>
     <action issue="LANG-962" type="add" dev="ggregory">Add SerializationUtils.roundtrip(T extends Serializable) to serialize then deserialize</action>
-    <action issue="LANG-961" type="update" dev="ggregory">org.apache.commons.lang3.reflect.FieldUtils.removeFinalModifier(Field) does not clean up after itself</action>
+    <action issue="LANG-961" type="update" dev="ggregory">FieldUtils.removeFinalModifier(Field) does not clean up after itself</action>
     <action issue="LANG-958" type="update" dev="chas">FastDateParser javadoc incorrectly states that SimpleDateFormat is used internally</action>
     <action issue="LANG-637" type="add" dev="djones">There should be a DifferenceBuilder with a ReflectionDifferenceBuilder implementation</action>
     <action issue="LANG-954" type="fix" due-to="Michael Keppler" dev="sebb">uncaught PatternSyntaxException in FastDateFormat on Android</action>
@@ -1219,7 +1842,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action issue="LANG-825" type="add">Create StrBuilder APIs similar to String.format(String, Object...)</action>
     <action issue="LANG-822" type="fix">NumberUtils#createNumber - bad behavior for leading "--"</action>
     <action issue="LANG-818" type="fix">FastDateFormat's "z" pattern does not respect timezone of Calendar instances passed to format()</action>
-    <action issue="LANG-817" type="fix">Add org.apache.commons.lang3.SystemUtils.IS_OS_WINDOWS_8</action>
+    <action issue="LANG-817" type="fix">Add SystemUtils.IS_OS_WINDOWS_8</action>
     <action issue="LANG-813" type="fix">StringUtils.equalsIgnoreCase doesn't check string reference equality</action>
     <action issue="LANG-810" type="fix">StringUtils.join() endIndex, bugged for loop</action>
     <action issue="LANG-807" type="fix">RandomStringUtils throws confusing IAE when end &lt;= start</action>
@@ -1305,8 +1928,8 @@ The <action> type attribute can be add,update,fix,remove.
     <action type="remove" issue="LANG-673">WordUtils.abbreviate() removed.</action>
     <action type="fix" issue="LANG-672">Doc bug in DateUtils#ceiling.</action>
     <action type="fix" issue="LANG-646">StringEscapeUtils.unescapeJava doesn't handle octal escapes and Unicode with extra u.</action>
-    <action type="fix" issue="LANG-662">org.apache.commons.lang3.math.Fraction does not reduce (Integer.MIN_VALUE, 2^k).</action>
-    <action type="fix" issue="LANG-663">org.apache.commons.lang3.math.Fraction does not always succeed in multiplyBy and divideBy.</action>
+    <action type="fix" issue="LANG-662">Fraction does not reduce (Integer.MIN_VALUE, 2^k).</action>
+    <action type="fix" issue="LANG-663">Fraction does not always succeed in multiplyBy and divideBy.</action>
     <action type="update" issue="LANG-668">Change ObjectUtils min() &amp; max() functions to use varargs rather than just two parameters.</action>
     <action type="add" issue="LANG-667">Add a Null-safe compare() method to ObjectUtils.</action>
     <action type="fix" issue="LANG-664">NumberUtils.isNumber(String) is not right when the String is "1.1L".</action>
@@ -1398,7 +2021,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action type="fix" issue="LANG-369">ExceptionUtils not thread-safe.</action>
     <action type="add" issue="LANG-358">ObjectUtils.coalesce.</action>
     <action type="update" issue="LANG-355">StrBuilder should implement CharSequence and Appendable.</action>
-    <action type="fix" issue="LANG-339">StringEscapeUtils.escapeHtml() escapes multibyte characters like Chinese, Japanese, etc.</action>
+    <action type="fix" issue="LANG-339">StringEscapeUtils.escapeHtml() escapes multibyte characters like Chinese, Japanese, and so on.</action>
     <action type="update" issue="LANG-336">Finally start using generics.</action>
     <action type="fix" issue="LANG-302">StrBuilder does not implement clone().</action>
     <action type="update" issue="LANG-290">EnumUtils for JDK 5.0.</action>
@@ -1576,7 +2199,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action type="fix" issue="LANG-42">EqualsBuilder.append(Object[], Object[]) crashes with a NullPointerException if an element of the first array is null.</action>
     <action type="fix" issue="LANG-286">Serialization - not backwards compatible.</action>
     <action type="fix" issue="LANG-50"> Replace Clover with Cobertura.</action>
-    <action type="fix" issue="LANG-259">ValuedEnum.compareTo(Object other) not typesafe - it easily could be...</action>
+    <action type="fix" issue="LANG-259">ValuedEnum.compareTo(Object other) not typesafe - it easily could be..</action>
     <action type="fix" issue="LANG-271">LocaleUtils test fails under Mustang.</action>
     <action type="fix" issue="LANG-2">Javadoc example for StringUtils.splitByWholeSeparator incorrect.</action>
     <action type="fix" issue="LANG-3">PADDING array in StringUtils overflows on '\uffff'.</action>
@@ -1742,7 +2365,7 @@ The <action> type attribute can be add,update,fix,remove.
     <action type="fix" issue="LANG-146">Enum does not support inner sub-classes.</action>
     <action type="fix" issue="LANG-157">Removed compile warning in ObjectUtils.</action>
     <action type="fix" issue="LANG-96">SystemUtils.IS_JAVA_1_5 Javadoc is wrong.</action>
-    <action type="fix" issue="LANG-16">NumberRange inaccurate for Long, etc.</action>
+    <action type="fix" issue="LANG-16">NumberRange inaccurate for Long and other number types.</action>
     <action type="fix" issue="LANG-4">Hierarchy support in ToStringBuilder.reflectionToString().</action>
     <action type="fix" issue="LANG-56">StringUtils.countMatches loops forever if substring empty.</action>
     <action type="add" issue="LANG-209">Javadoc fixes (remove @links to non-public identifiers).</action>

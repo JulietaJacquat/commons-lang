@@ -23,10 +23,11 @@ import org.apache.commons.lang3.function.FailableSupplier;
  * Test class for {@code AtomicInitializer}.
  */
 class AtomicInitializerSupplierTest extends AbstractConcurrentInitializerCloseAndExceptionsTest<Object> {
+
     /**
      * Returns the initializer to be tested.
      *
-     * @return the {@code AtomicInitializer}
+     * @return The {@code AtomicInitializer}
      */
     @Override
     protected ConcurrentInitializer<Object> createInitializer() {

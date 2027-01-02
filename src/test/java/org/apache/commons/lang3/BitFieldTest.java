@@ -14,25 +14,29 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package org.apache.commons.lang3;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * Class to test BitField functionality
+ * Tests {@link BitField} constructed with int masks.
  */
 class BitFieldTest extends AbstractLangTest {
 
-    private static final BitField bf_multi  = new BitField(0x3F80);
-    private static final BitField bf_single = new BitField(0x4000);
-    private static final BitField bf_zero = new BitField(0);
+    private static final BitField BF_MULTI = new BitField(0x3F80);
+
+    private static final BitField BF_SINGLE = new BitField(0x4000);
+
+    private static final BitField BF_ZERO = new BitField(0);
 
     @Test
-    void testByte() {
+    void testByteBoolean() {
         assertEquals(0, new BitField(0).setByteBoolean((byte) 0, true));
         assertEquals(1, new BitField(1).setByteBoolean((byte) 0, true));
         assertEquals(2, new BitField(2).setByteBoolean((byte) 0, true));
@@ -52,145 +56,194 @@ class BitFieldTest extends AbstractLangTest {
         assertEquals(0, new BitField(64).setByteBoolean((byte) 64, false));
         assertEquals(0, new BitField(128).setByteBoolean((byte) 128, false));
         assertEquals(-2, new BitField(1).setByteBoolean((byte) 255, false));
-        final byte clearedBit = new BitField(0x40).setByteBoolean((byte) - 63, false);
-
+        final byte clearedBit = new BitField(0x40).setByteBoolean((byte) -63, false);
         assertFalse(new BitField(0x40).isSet(clearedBit));
     }
 
     /**
-     * test the clear() method
+     * Tests the {@link BitField#clear()} method.
      */
     @Test
-    void testClear() {
-        assertEquals(bf_multi.clear(-1), 0xFFFFC07F);
-        assertEquals(bf_single.clear(-1), 0xFFFFBFFF);
-        assertEquals(bf_zero.clear(-1), 0xFFFFFFFF);
+    void testClearInt() {
+        assertEquals(BF_MULTI.clear(-1), 0xFFFFC07F);
+        assertEquals(BF_SINGLE.clear(-1), 0xFFFFBFFF);
+        assertEquals(BF_ZERO.clear(-1), 0xFFFFFFFF);
     }
 
     /**
-     * test the clearShort() method
+     * Tests the {@link BitField#clear()} method.
+     */
+    @Test
+    void testClearLong() {
+        assertEquals(BF_MULTI.clear(-1L), 0xFFFFC07F);
+        assertEquals(BF_SINGLE.clear(-1L), 0xFFFFBFFF);
+        assertEquals(BF_ZERO.clear(-1L), 0xFFFFFFFF);
+    }
+
+    /**
+     * Tests the {@link BitField#clearShort()} method.
      */
     @Test
     void testClearShort() {
-        assertEquals(bf_multi.clearShort((short) - 1), (short) 0xC07F);
-        assertEquals(bf_single.clearShort((short) - 1), (short) 0xBFFF);
-        assertEquals(bf_zero.clearShort((short) -1), (short) 0xFFFF);
+        assertEquals(BF_MULTI.clearShort((short) -1), (short) 0xC07F);
+        assertEquals(BF_SINGLE.clearShort((short) -1), (short) 0xBFFF);
+        assertEquals(BF_ZERO.clearShort((short) -1), (short) 0xFFFF);
     }
 
     /**
-     * test the getRawValue() method
+     * Tests the {@link BitField#getRawValue()} method.
      */
     @Test
     void testGetRawValue() {
-        assertEquals(bf_multi.getRawValue(-1), 0x3F80);
-        assertEquals(bf_multi.getRawValue(0), 0);
-        assertEquals(bf_single.getRawValue(-1), 0x4000);
-        assertEquals(bf_single.getRawValue(0), 0);
-        assertEquals(bf_zero.getRawValue(-1), 0);
-        assertEquals(bf_zero.getRawValue(0), 0);
+        assertEquals(BF_MULTI.getRawValue(-1), 0x3F80);
+        assertEquals(BF_MULTI.getRawValue(0), 0);
+        assertEquals(BF_SINGLE.getRawValue(-1), 0x4000);
+        assertEquals(BF_SINGLE.getRawValue(0), 0);
+        assertEquals(BF_ZERO.getRawValue(-1), 0);
+        assertEquals(BF_ZERO.getRawValue(0), 0);
     }
 
     /**
-     * test the getShortRawValue() method
+     * Tests the {@link BitField#getShortRawValue()} method.
      */
     @Test
     void testGetShortRawValue() {
-        assertEquals(bf_multi.getShortRawValue((short) - 1), (short) 0x3F80);
-        assertEquals(bf_multi.getShortRawValue((short) 0), (short) 0);
-        assertEquals(bf_single.getShortRawValue((short) - 1), (short) 0x4000);
-        assertEquals(bf_single.getShortRawValue((short) 0), (short) 0);
-        assertEquals(bf_zero.getShortRawValue((short) -1), (short) 0);
-        assertEquals(bf_zero.getShortRawValue((short) 0), (short) 0);
+        assertEquals(BF_MULTI.getShortRawValue((short) -1), (short) 0x3F80);
+        assertEquals(BF_MULTI.getShortRawValue((short) 0), (short) 0);
+        assertEquals(BF_SINGLE.getShortRawValue((short) -1), (short) 0x4000);
+        assertEquals(BF_SINGLE.getShortRawValue((short) 0), (short) 0);
+        assertEquals(BF_ZERO.getShortRawValue((short) -1), (short) 0);
+        assertEquals(BF_ZERO.getShortRawValue((short) 0), (short) 0);
     }
 
     /**
-     * test the getShortValue() method
+     * Tests the {@link BitField#getShortValue()} method.
      */
     @Test
     void testGetShortValue() {
-        assertEquals(bf_multi.getShortValue((short) - 1), (short) 127);
-        assertEquals(bf_multi.getShortValue((short) 0), (short) 0);
-        assertEquals(bf_single.getShortValue((short) - 1), (short) 1);
-        assertEquals(bf_single.getShortValue((short) 0), (short) 0);
-        assertEquals(bf_zero.getShortValue((short) -1), (short) 0);
-        assertEquals(bf_zero.getShortValue((short) 0), (short) 0);
+        assertEquals(BF_MULTI.getShortValue((short) -1), (short) 127);
+        assertEquals(BF_MULTI.getShortValue((short) 0), (short) 0);
+        assertEquals(BF_SINGLE.getShortValue((short) -1), (short) 1);
+        assertEquals(BF_SINGLE.getShortValue((short) 0), (short) 0);
+        assertEquals(BF_ZERO.getShortValue((short) -1), (short) 0);
+        assertEquals(BF_ZERO.getShortValue((short) 0), (short) 0);
     }
 
     /**
-     * test the getValue() method
+     * Tests the {@link BitField#getValue()} method.
      */
     @Test
     void testGetValue() {
-        assertEquals(bf_multi.getValue(-1), 127);
-        assertEquals(bf_multi.getValue(0), 0);
-        assertEquals(bf_single.getValue(-1), 1);
-        assertEquals(bf_single.getValue(0), 0);
-        assertEquals(bf_zero.getValue(-1), 0);
-        assertEquals(bf_zero.getValue(0), 0);
+        assertEquals(BF_MULTI.getValue(-1), 127);
+        assertEquals(BF_MULTI.getValue(0), 0);
+        assertEquals(BF_SINGLE.getValue(-1), 1);
+        assertEquals(BF_SINGLE.getValue(0), 0);
+        assertEquals(BF_ZERO.getValue(-1), 0);
+        assertEquals(BF_ZERO.getValue(0), 0);
     }
 
     /**
-     * test the isAllSet() method
+     * Tests that {@link BitField#getValue(int)} and {@link BitField#getValue(long)} shift the selected bits right without sign extension when the field occupies
+     * the top bit of the holder (bit 31 for int, bit 63 for long).
+     */
+    @Test
+    void testGetValueTopBit() {
+        final BitField bit31 = new BitField(0x80000000);
+        assertEquals(bit31.getValue(-1), 1);
+        assertEquals(bit31.getValue(0), 0);
+        final BitField topByte = new BitField(0xFF000000);
+        assertEquals(topByte.getValue(0xFF000000), 255);
+        // The int and long overloads must agree for the same field and holder.
+        assertEquals(topByte.getValue(0xFF000000L), 255L);
+        // Verify the int and long overloads agree for the same field and holder.
+        assertEquals(topByte.getValue(0xFF000000L), topByte.getValue(0xFF000000));
+        final BitField bit63 = new BitField(0x8000000000000000L);
+        assertEquals(bit63.getValue(0x8000000000000000L), 1L);
+        assertEquals(bit63.getValue(0L), 0L);
+        final BitField topNibble = new BitField(0xF000000000000000L);
+        assertEquals(topNibble.getValue(topNibble.setValue(0L, 15L)), 15L);
+    }
+
+    /**
+     * Tests that an int mask with the high bit set is treated as 32 unsigned bits on the long methods, instead of being sign-extended into bits 32-63.
+     */
+    @Test
+    void testIntMaskHighBitOnLongHolder() {
+        final BitField bit31 = new BitField(0x80000000);
+        assertEquals(bit31.getRawValue(-1L), 0x80000000L);
+        assertEquals(bit31.getValue(-1L), 1L);
+        assertEquals(bit31.clear(-1L), 0xFFFFFFFF7FFFFFFFL);
+        assertEquals(bit31.set(0L), 0x80000000L);
+        assertTrue(bit31.isSet(0x80000000L));
+        assertTrue(bit31.isAllSet(0x80000000L));
+        final BitField topByte = new BitField(0xFF000000);
+        assertEquals(topByte.getRawValue(-1L), 0xFF000000L);
+        assertEquals(topByte.getValue(-1L), 0xFFL);
+        assertEquals(topByte.clear(-1L), 0xFFFFFFFF00FFFFFFL);
+    }
+
+    /**
+     * Tests the {@link BitField#isAllSet()} method.
      */
     @Test
     void testIsAllSet() {
         for (int j = 0; j < 0x3F80; j += 0x80) {
-            assertFalse(bf_multi.isAllSet(j));
-            assertTrue(bf_zero.isAllSet(j));
+            assertFalse(BF_MULTI.isAllSet(j));
+            assertTrue(BF_ZERO.isAllSet(j));
         }
-        assertTrue(bf_multi.isAllSet(0x3F80));
-        assertFalse(bf_single.isAllSet(0));
-        assertTrue(bf_single.isAllSet(0x4000));
+        assertTrue(BF_MULTI.isAllSet(0x3F80));
+        assertFalse(BF_SINGLE.isAllSet(0));
+        assertTrue(BF_SINGLE.isAllSet(0x4000));
     }
 
     /**
-     * test the isSet() method
+     * test the isSet() method.
      */
     @Test
     void testIsSet() {
-        assertFalse(bf_multi.isSet(0));
-        assertFalse(bf_zero.isSet(0));
+        assertFalse(BF_MULTI.isSet(0));
+        assertFalse(BF_ZERO.isSet(0));
         for (int j = 0x80; j <= 0x3F80; j += 0x80) {
-            assertTrue(bf_multi.isSet(j));
+            assertTrue(BF_MULTI.isSet(j));
         }
         for (int j = 0x80; j <= 0x3F80; j += 0x80) {
-            assertFalse(bf_zero.isSet(j));
+            assertFalse(BF_ZERO.isSet(j));
         }
-        assertFalse(bf_single.isSet(0));
-        assertTrue(bf_single.isSet(0x4000));
+        assertFalse(BF_SINGLE.isSet(0));
+        assertTrue(BF_SINGLE.isSet(0x4000));
     }
 
     /**
-     * test the set() method
+     * Tests the {@link BitField#set()} method.
      */
     @Test
     void testSet() {
-        assertEquals(bf_multi.set(0), 0x3F80);
-        assertEquals(bf_single.set(0), 0x4000);
-        assertEquals(bf_zero.set(0), 0);
+        assertEquals(BF_MULTI.set(0), 0x3F80);
+        assertEquals(BF_SINGLE.set(0), 0x4000);
+        assertEquals(BF_ZERO.set(0), 0);
     }
 
     /**
-     * test the setBoolean() method
+     * Tests the {@link BitField#setBoolean()} method.
      */
     @Test
     void testSetBoolean() {
-        assertEquals(bf_multi.set(0), bf_multi.setBoolean(0, true));
-        assertEquals(bf_single.set(0), bf_single.setBoolean(0, true));
-        assertEquals(bf_zero.set(0), bf_zero.setBoolean(0, true));
-        assertEquals(bf_multi.clear(-1), bf_multi.setBoolean(-1, false));
-        assertEquals(bf_single.clear(-1), bf_single.setBoolean(-1, false));
-        assertEquals(bf_zero.clear(-1), bf_zero.setBoolean(-1, false));
+        assertEquals(BF_MULTI.set(0), BF_MULTI.setBoolean(0, true));
+        assertEquals(BF_SINGLE.set(0), BF_SINGLE.setBoolean(0, true));
+        assertEquals(BF_ZERO.set(0), BF_ZERO.setBoolean(0, true));
+        assertEquals(BF_MULTI.clear(-1), BF_MULTI.setBoolean(-1, false));
+        assertEquals(BF_SINGLE.clear(-1), BF_SINGLE.setBoolean(-1, false));
+        assertEquals(BF_ZERO.clear(-1), BF_ZERO.setBoolean(-1, false));
     }
 
     /**
-     * test the setShort() method
+     * Tests the {@link BitField#setShort()} method.
      */
     @Test
     void testSetShort() {
-        assertEquals(bf_multi.setShort((short) 0), (short) 0x3F80);
-        assertEquals(bf_single.setShort((short) 0), (short) 0x4000);
-        assertEquals(bf_zero.setShort((short) 0), (short) 0);
+        assertEquals(BF_MULTI.setShort((short) 0), (short) 0x3F80);
+        assertEquals(BF_SINGLE.setShort((short) 0), (short) 0x4000);
+        assertEquals(BF_ZERO.setShort((short) 0), (short) 0);
     }
 
     /**
@@ -198,12 +251,12 @@ class BitFieldTest extends AbstractLangTest {
      */
     @Test
     void testSetShortBoolean() {
-        assertEquals(bf_multi.setShort((short) 0), bf_multi.setShortBoolean((short) 0, true));
-        assertEquals(bf_single.setShort((short) 0), bf_single.setShortBoolean((short) 0, true));
-        assertEquals(bf_zero.setShort((short) 0), bf_zero.setShortBoolean((short) 0, true));
-        assertEquals(bf_multi.clearShort((short) - 1), bf_multi.setShortBoolean((short) - 1, false));
-        assertEquals(bf_single.clearShort((short) - 1), bf_single.setShortBoolean((short) - 1, false));
-        assertEquals(bf_zero.clearShort((short) -1), bf_zero.setShortBoolean((short) -1, false));
+        assertEquals(BF_MULTI.setShort((short) 0), BF_MULTI.setShortBoolean((short) 0, true));
+        assertEquals(BF_SINGLE.setShort((short) 0), BF_SINGLE.setShortBoolean((short) 0, true));
+        assertEquals(BF_ZERO.setShort((short) 0), BF_ZERO.setShortBoolean((short) 0, true));
+        assertEquals(BF_MULTI.clearShort((short) -1), BF_MULTI.setShortBoolean((short) -1, false));
+        assertEquals(BF_SINGLE.clearShort((short) -1), BF_SINGLE.setShortBoolean((short) -1, false));
+        assertEquals(BF_ZERO.clearShort((short) -1), BF_ZERO.setShortBoolean((short) -1, false));
     }
 
     /**
@@ -211,24 +264,23 @@ class BitFieldTest extends AbstractLangTest {
      */
     @Test
     void testSetShortValue() {
-        for (int j = 0; j < 128; j++) {
-            assertEquals(bf_multi.getShortValue(bf_multi.setShortValue((short) 0, (short) j)), (short) j);
-            assertEquals(bf_multi.setShortValue((short) 0, (short) j), (short) (j << 7));
+        final int limit = 128;
+        for (int j = 0; j < limit; j++) {
+            assertEquals(BF_MULTI.getShortValue(BF_MULTI.setShortValue((short) 0, (short) j)), (short) j);
+            assertEquals(BF_MULTI.setShortValue((short) 0, (short) j), (short) (j << 7));
         }
-        for (int j = 0; j < 128; j++) {
-            assertEquals(bf_zero.getShortValue(bf_zero.setShortValue((short) 0, (short) j)), (short) 0);
-            assertEquals(bf_zero.setShortValue((short) 0, (short) j), (short) 0);
+        for (int j = 0; j < limit; j++) {
+            assertEquals(BF_ZERO.getShortValue(BF_ZERO.setShortValue((short) 0, (short) j)), (short) 0);
+            assertEquals(BF_ZERO.setShortValue((short) 0, (short) j), (short) 0);
         }
-
         // verify that excess bits are stripped off
-        assertEquals(bf_multi.setShortValue((short) 0x3f80, (short) 128), (short) 0);
+        assertEquals(BF_MULTI.setShortValue((short) 0x3f80, (short) 128), (short) 0);
         for (int j = 0; j < 2; j++) {
-            assertEquals(bf_single.getShortValue(bf_single.setShortValue((short) 0, (short) j)), (short) j);
-            assertEquals(bf_single.setShortValue((short) 0, (short) j), (short) (j << 14));
+            assertEquals(BF_SINGLE.getShortValue(BF_SINGLE.setShortValue((short) 0, (short) j)), (short) j);
+            assertEquals(BF_SINGLE.setShortValue((short) 0, (short) j), (short) (j << 14));
         }
-
         // verify that excess bits are stripped off
-        assertEquals(bf_single.setShortValue((short) 0x4000, (short) 2), (short) 0);
+        assertEquals(BF_SINGLE.setShortValue((short) 0x4000, (short) 2), (short) 0);
     }
 
     /**
@@ -236,24 +288,59 @@ class BitFieldTest extends AbstractLangTest {
      */
     @Test
     void testSetValue() {
-        for (int j = 0; j < 128; j++) {
-            assertEquals(bf_multi.getValue(bf_multi.setValue(0, j)), j);
-            assertEquals(bf_multi.setValue(0, j), j << 7);
+        final int limit = 128;
+        for (int j = 0; j < limit; j++) {
+            assertEquals(BF_MULTI.getValue(BF_MULTI.setValue(0, j)), j);
+            assertEquals(BF_MULTI.setValue(0, j), j << 7);
         }
-        for (int j = 0; j < 128; j++) {
-          assertEquals(bf_zero.getValue(bf_zero.setValue(0, j)), 0);
-          assertEquals(bf_zero.setValue(0, j), 0);
-      }
-
+        for (int j = 0; j < limit; j++) {
+            assertEquals(BF_ZERO.getValue(BF_ZERO.setValue(0, j)), 0);
+            assertEquals(BF_ZERO.setValue(0, j), 0);
+        }
         // verify that excess bits are stripped off
-        assertEquals(bf_multi.setValue(0x3f80, 128), 0);
+        assertEquals(BF_MULTI.setValue(0x3f80, 128), 0);
         for (int j = 0; j < 2; j++) {
-            assertEquals(bf_single.getValue(bf_single.setValue(0, j)), j);
-            assertEquals(bf_single.setValue(0, j), j << 14);
+            assertEquals(BF_SINGLE.getValue(BF_SINGLE.setValue(0, j)), j);
+            assertEquals(BF_SINGLE.setValue(0, j), j << 14);
         }
-
         // verify that excess bits are stripped off
-        assertEquals(bf_single.setValue(0x4000, 2), 0);
+        assertEquals(BF_SINGLE.setValue(0x4000, 2), 0);
     }
 
+    /**
+     * Tests that a mask wider than 32 bits (only constructible via {@link BitField#BitField(long)}) makes every int/short/byte holder accessor fail loudly
+     * instead of silently answering wrongly, and that a long-constructed mask that fits in 32 bits keeps working with the narrow accessors.
+     */
+    @Test
+    void testWideMaskRejectsNarrowHolderAccessors() {
+        final BitField wide = new BitField(0x100000000L);
+        // Before the guard, sign extension made every above-bit-31 flag read as set on any negative int holder.
+        assertThrows(IllegalStateException.class, () -> wide.isSet(-1));
+        assertThrows(IllegalStateException.class, () -> wide.isAllSet(-1));
+        assertThrows(IllegalStateException.class, () -> wide.getValue(-1));
+        assertThrows(IllegalStateException.class, () -> wide.getRawValue(-1));
+        assertThrows(IllegalStateException.class, () -> wide.getShortValue((short) -1));
+        assertThrows(IllegalStateException.class, () -> wide.getShortRawValue((short) -1));
+        assertThrows(IllegalStateException.class, () -> wide.clear(-1));
+        assertThrows(IllegalStateException.class, () -> wide.clearByte((byte) -1));
+        assertThrows(IllegalStateException.class, () -> wide.clearShort((short) -1));
+        assertThrows(IllegalStateException.class, () -> wide.set(0));
+        assertThrows(IllegalStateException.class, () -> wide.setBoolean(0, true));
+        assertThrows(IllegalStateException.class, () -> wide.setByte((byte) 0));
+        assertThrows(IllegalStateException.class, () -> wide.setByteBoolean((byte) 0, true));
+        assertThrows(IllegalStateException.class, () -> wide.setShort((short) 0));
+        assertThrows(IllegalStateException.class, () -> wide.setShortBoolean((short) 0, true));
+        assertThrows(IllegalStateException.class, () -> wide.setShortValue((short) 0, (short) 1));
+        assertThrows(IllegalStateException.class, () -> wide.setValue(0, 1));
+        // The long accessors remain fully functional for the same field.
+        assertFalse(wide.isSet(0xFFFFFFFFL));
+        assertTrue(wide.isSet(0x100000000L));
+        assertEquals(1L, wide.getValue(0x100000000L));
+        assertEquals(0x100000000L, wide.set(0L));
+        // A long-constructed mask that fits in 32 bits keeps working with the narrow accessors.
+        final BitField narrow = new BitField(0x80000000L);
+        assertTrue(narrow.isSet(-1));
+        assertEquals(1, narrow.getValue(-1));
+        assertEquals(0x80000000, narrow.set(0));
+    }
 }

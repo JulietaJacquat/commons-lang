@@ -36,12 +36,15 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 import org.apache.commons.lang3.ThreadUtils.ThreadGroupPredicate;
 import org.apache.commons.lang3.ThreadUtils.ThreadPredicate;
 import org.apache.commons.lang3.function.Predicates;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link ThreadUtils}.
@@ -185,8 +188,20 @@ class ThreadUtilsTest extends AbstractLangTest {
 
     @Test
     void testJoinDuration() throws InterruptedException {
-        ThreadUtils.join(new Thread(), Duration.ZERO);
         ThreadUtils.join(new Thread(), Duration.ofMillis(1));
+        ThreadUtils.join(new Thread(), Duration.ofMillis(2));
+    }
+
+    @Test
+    void testJoinDurationZero() throws InterruptedException {
+        // This test doesn't wait forever because the thread is not alive, so the call returns immediately.
+        ThreadUtils.join(new Thread(), Duration.ZERO);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { -1, -999_999, -1_000_001 })
+    void testJoinRejectsNegativeDuration(final long nanos) {
+        assertIllegalArgumentException(() -> ThreadUtils.join(new Thread(), Duration.ofNanos(nanos)));
     }
 
     @Test
@@ -243,6 +258,48 @@ class ThreadUtilsTest extends AbstractLangTest {
     void testSleepDuration() throws InterruptedException {
         ThreadUtils.sleep(Duration.ZERO);
         ThreadUtils.sleep(Duration.ofMillis(1));
+    }
+
+    @Test
+    void testSleepQuietlyInterruptDuringSleep() throws Exception {
+        final AtomicBoolean isInterrupted = new AtomicBoolean();
+        final Thread testThread = new Thread(() -> {
+            // This will be interrupted while sleeping
+            ThreadUtils.sleepQuietly(Duration.ofSeconds(10));
+            isInterrupted.set(Thread.currentThread().isInterrupted());
+        });
+        testThread.start();
+        Thread.sleep(100);
+        testThread.interrupt();
+        testThread.join(1000);
+        assertTrue(isInterrupted.get(), "Interrupted flag should be preserved after InterruptedException");
+    }
+
+    @Test
+    void testSleepQuietlyInterruptedFlagPreserved() {
+        Thread.currentThread().interrupt();
+        // Immediately throw InterruptedException and restores the interrupted status
+        ThreadUtils.sleepQuietly(Duration.ofMillis(1000));
+        assertTrue(Thread.interrupted(), "Interrupted flag should be preserved");
+    }
+
+    @Test
+    void testSleepQuietlyNormalNoInterrupt() {
+        Thread.interrupted();
+        ThreadUtils.sleepQuietly(Duration.ofMillis(10));
+        assertFalse(Thread.currentThread().isInterrupted(), "Interrupted flag should not be set for normal sleep");
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { -1, -999_999, -1_000_001 })
+    void testSleepQuietlyRejectsNegativeDuration(final long nanos) {
+        assertIllegalArgumentException(() -> ThreadUtils.sleepQuietly(Duration.ofNanos(nanos)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { -1, -999_999, -1_000_001 })
+    void testSleepRejectsNegativeDuration(final long nanos) {
+        assertIllegalArgumentException(() -> ThreadUtils.sleep(Duration.ofNanos(nanos)));
     }
 
     @Test

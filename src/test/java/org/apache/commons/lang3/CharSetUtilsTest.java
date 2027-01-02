@@ -156,7 +156,6 @@ class CharSetUtilsTest extends AbstractLangTest {
         assertEquals("ho", CharSetUtils.delete("hello", "el"));
         assertEquals("", CharSetUtils.delete("hello", "elho"));
         assertEquals("hello", CharSetUtils.delete("hello", ""));
-        assertEquals("hello", CharSetUtils.delete("hello", ""));
         assertEquals("", CharSetUtils.delete("hello", "a-z"));
         assertEquals("", CharSetUtils.delete("----", "-"));
         assertEquals("heo", CharSetUtils.delete("hello", "l"));
@@ -216,6 +215,7 @@ class CharSetUtilsTest extends AbstractLangTest {
         assertEquals("hello", CharSetUtils.squeeze("hello", (String) null));
         assertEquals("hello", CharSetUtils.squeeze("hello", ""));
         assertEquals("hello", CharSetUtils.squeeze("hello", "a-e"));
+        assertEquals("helo", CharSetUtils.squeeze("hello", "l"));
         assertEquals("helo", CharSetUtils.squeeze("hello", "l-p"));
         assertEquals("heloo", CharSetUtils.squeeze("helloo", "l"));
         assertEquals("hello", CharSetUtils.squeeze("helloo", "^l"));

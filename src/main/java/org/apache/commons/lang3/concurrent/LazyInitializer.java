@@ -23,9 +23,9 @@ import org.apache.commons.lang3.function.FailableSupplier;
  * This class provides a generic implementation of the lazy initialization pattern.
  *
  * <p>
- * Sometimes an application has to deal with an object only under certain circumstances, e.g. when the user selects a specific menu item or if a special event
- * is received. If the creation of the object is costly or the consumption of memory or other system resources is significant, it may make sense to defer the
- * creation of this object until it is really needed. This is a use case for the lazy initialization pattern.
+ * Sometimes an application has to deal with an object only under certain circumstances, for example, when the user selects a specific menu item or a special
+ * event is received. If the creation of the object is costly or the consumption of memory or other system resources is significant, it may make sense to defer
+ * the creation of this object until it is really needed. This is a use case for the lazy initialization pattern.
  * </p>
  * <p>
  * This abstract base class provides an implementation of the double-check idiom for an instance field as discussed in Joshua Bloch's "Effective Java", 2nd
@@ -66,7 +66,7 @@ import org.apache.commons.lang3.function.FailableSupplier;
  * method are pretty fast because no synchronization is needed (only an access to a <strong>volatile</strong> member field).
  * </p>
  *
- * @param <T> the type of the object managed by the initializer.
+ * @param <T> The type of the object managed by the initializer.
  * @since 3.0
  */
 public class LazyInitializer<T> extends AbstractConcurrentInitializer<T, ConcurrentException> {
@@ -103,8 +103,8 @@ public class LazyInitializer<T> extends AbstractConcurrentInitializer<T, Concurr
     /**
      * Creates a new builder.
      *
-     * @param <T> the type of object to build.
-     * @return a new builder.
+     * @param <T> The type of object to build.
+     * @return A new builder.
      * @since 3.14.0
      */
     public static <T> Builder<LazyInitializer<T>, T> builder() {
@@ -125,8 +125,8 @@ public class LazyInitializer<T> extends AbstractConcurrentInitializer<T, Concurr
     /**
      * Constructs a new instance.
      *
-     * @param initializer the initializer supplier called by {@link #initialize()}.
-     * @param closer the closer consumer called by {@link #close()}.
+     * @param initializer The initializer supplier called by {@link #initialize()}.
+     * @param closer The closer consumer called by {@link #close()}.
      */
     private LazyInitializer(final FailableSupplier<T, ConcurrentException> initializer, final FailableConsumer<T, ConcurrentException> closer) {
         super(initializer, closer);
@@ -135,8 +135,8 @@ public class LazyInitializer<T> extends AbstractConcurrentInitializer<T, Concurr
     /**
      * Gets the object wrapped by this instance. On first access the object is created. After that it is cached and can be accessed pretty fast.
      *
-     * @return the object initialized by this {@link LazyInitializer}.
-     * @throws ConcurrentException if an error occurred during initialization of the object.
+     * @return The object initialized by this {@link LazyInitializer}.
+     * @throws ConcurrentException Thrown if an error occurred during initialization of the object.
      */
     @Override
     public T get() throws ConcurrentException {

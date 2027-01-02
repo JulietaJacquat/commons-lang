@@ -26,9 +26,13 @@ import java.util.Date;
 import org.apache.commons.lang3.AbstractLangTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junitpioneer.jupiter.DefaultTimeZone;
 
 class DateUtilsFragmentTest extends AbstractLangTest {
 
+    private static final Date MAX_DATE = new Date(Long.MAX_VALUE);
     private static final int months = 7; // second final prime before 12
     private static final int days = 23; // second final prime before 31 (and valid)
     private static final int hours = 19; // second final prime before 24
@@ -55,6 +59,7 @@ class DateUtilsFragmentTest extends AbstractLangTest {
     @Test
     void testDateFragmentInLargerUnitWithDate() {
         assertEquals(0, DateUtils.getFragmentInDays(aDate, Calendar.DATE));
+        assertEquals(0, DateUtils.getFragmentInDays(MAX_DATE, Calendar.DATE));
     }
 
     @Test
@@ -65,12 +70,12 @@ class DateUtilsFragmentTest extends AbstractLangTest {
     @Test
     void testDayOfYearFragmentInLargerUnitWithDate() {
         assertEquals(0, DateUtils.getFragmentInDays(aDate, Calendar.DAY_OF_YEAR));
+        assertEquals(0, DateUtils.getFragmentInDays(MAX_DATE, Calendar.DAY_OF_YEAR));
     }
 
     @Test
     void testDaysOfMonthWithCalendar() {
-        final long testResult = DateUtils.getFragmentInDays(aCalendar, Calendar.MONTH);
-        assertEquals(days, testResult);
+        assertEquals(days, DateUtils.getFragmentInDays(aCalendar, Calendar.MONTH));
     }
 
     @Test
@@ -105,6 +110,8 @@ class DateUtilsFragmentTest extends AbstractLangTest {
     void testHourOfDayFragmentInLargerUnitWithDate() {
         assertEquals(0, DateUtils.getFragmentInHours(aDate, Calendar.HOUR_OF_DAY));
         assertEquals(0, DateUtils.getFragmentInDays(aDate, Calendar.HOUR_OF_DAY));
+        assertEquals(0, DateUtils.getFragmentInHours(MAX_DATE, Calendar.HOUR_OF_DAY));
+        assertEquals(0, DateUtils.getFragmentInDays(MAX_DATE, Calendar.HOUR_OF_DAY));
     }
 
     @Test
@@ -323,6 +330,24 @@ class DateUtilsFragmentTest extends AbstractLangTest {
     void testMinutesOfHourWithDate() {
         final long testResult = DateUtils.getFragmentInMinutes(aDate, Calendar.HOUR_OF_DAY);
         assertEquals(minutes, testResult);
+    }
+
+    /**
+     * Tests the Javadoc examples for both minute-fragment overloads.
+     *
+     * @param day The day of January 2008.
+     * @param expectedMinutes The expected minutes within the month.
+     */
+    @ParameterizedTest
+    @CsvSource({"1, 435", "6, 7635"})
+    @DefaultTimeZone("UTC")
+    void testMinutesOfMonthJavadocExamples(final int day, final long expectedMinutes) {
+        final Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(2008, Calendar.JANUARY, day, 7, 15, 10);
+        calendar.set(Calendar.MILLISECOND, 538);
+        assertEquals(expectedMinutes, DateUtils.getFragmentInMinutes(calendar, Calendar.MONTH));
+        assertEquals(expectedMinutes, DateUtils.getFragmentInMinutes(calendar.getTime(), Calendar.MONTH));
     }
 
     @Test

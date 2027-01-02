@@ -18,6 +18,7 @@
 package org.apache.commons.lang3.time;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +29,7 @@ import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 import org.apache.commons.lang3.AbstractLangTest;
@@ -50,6 +52,24 @@ class CalendarUtilsTest extends AbstractLangTest {
     @Test
     void testGetMonth() {
         assertEquals(Calendar.getInstance().get(Calendar.MONTH), CalendarUtils.getInstance().getMonth());
+    }
+
+    /**
+     * Tests that a calendar without month display names yields null for both standalone styles.
+     */
+    @Test
+    void testGetMonthDisplayNamesMissing() {
+        final Calendar calendar = new GregorianCalendar(TimeZones.GMT, Locale.US) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Map<String, Integer> getDisplayNames(final int field, final int style, final Locale locale) {
+                return null;
+            }
+        };
+        final CalendarUtils utils = new CalendarUtils(calendar, Locale.US);
+        assertNull(utils.getStandaloneLongMonthNames());
+        assertNull(utils.getStandaloneShortMonthNames());
     }
 
     @Test
@@ -98,7 +118,7 @@ class CalendarUtilsTest extends AbstractLangTest {
      */
     @Test
     void testToLocalDate() {
-        final Calendar calendar = new GregorianCalendar(TimeZone.getTimeZone(TimeZones.GMT_ID));
+        final Calendar calendar = new GregorianCalendar(TimeZones.getTimeZone(TimeZones.GMT_ID));
         calendar.setTimeInMillis(-27078001200000L);
         assertEquals("1111-12-08T05:00:00Z", calendar.toInstant().toString());
         assertEquals(LocalDate.of(1111, Month.DECEMBER, 8), new CalendarUtils(calendar).toLocalDate());
@@ -109,7 +129,7 @@ class CalendarUtilsTest extends AbstractLangTest {
     @ParameterizedTest
     @MethodSource(TimeZonesTest.TIME_ZONE_GET_AVAILABLE_IDS)
     void testToLocalDateTime(final String timeZoneId) {
-        final TimeZone timeZone = TimeZone.getTimeZone(timeZoneId);
+        final TimeZone timeZone = TimeZones.getTimeZone(timeZoneId);
         final ZoneId zoneId = timeZone.toZoneId();
         final Calendar calendar = new GregorianCalendar(timeZone);
         calendar.setTimeInMillis(0);
@@ -122,7 +142,7 @@ class CalendarUtilsTest extends AbstractLangTest {
     @ParameterizedTest
     @MethodSource(TimeZonesTest.TIME_ZONE_GET_AVAILABLE_IDS)
     void testToOffsetDateTime(final String timeZoneId) {
-        final TimeZone timeZone = TimeZone.getTimeZone(timeZoneId);
+        final TimeZone timeZone = TimeZones.getTimeZone(timeZoneId);
         final ZoneId zoneId = timeZone.toZoneId();
         final Calendar calendar = new GregorianCalendar(timeZone);
         calendar.setTimeInMillis(0);
@@ -135,7 +155,7 @@ class CalendarUtilsTest extends AbstractLangTest {
     @ParameterizedTest
     @MethodSource(TimeZonesTest.TIME_ZONE_GET_AVAILABLE_IDS)
     void testToZonedDateTime(final String timeZoneId) {
-        final TimeZone timeZone = TimeZone.getTimeZone(timeZoneId);
+        final TimeZone timeZone = TimeZones.getTimeZone(timeZoneId);
         final ZoneId zoneId = timeZone.toZoneId();
         final Calendar calendar = new GregorianCalendar(timeZone);
         calendar.setTimeInMillis(0);

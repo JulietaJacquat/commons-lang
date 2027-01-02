@@ -22,14 +22,14 @@ import java.util.concurrent.ExecutionException;
  * An exception class used for reporting error conditions related to accessing data of background tasks.
  *
  * <p>
- * The purpose of this exception class is analogous to the default JDK exception class {@link ExecutionException}, i.e.
- * it wraps an exception that occurred during the execution of a task. However, in contrast to
+ * Like the JDK exception class {@link ExecutionException}, this class wraps an exception that occurred during the execution of a task. However, in contrast to
  * {@link ExecutionException}, it wraps only checked exceptions. Runtime exceptions are thrown directly.
  * </p>
  *
  * @since 3.0
  */
 public class ConcurrentException extends Exception {
+
     /**
      * The serial version UID.
      */
@@ -45,7 +45,7 @@ public class ConcurrentException extends Exception {
      * Constructs a new exception with the specified detail message. The cause is not initialized, and may subsequently be initialized by a call to
      * {@link #initCause}.
      *
-     * @param message the detail message. The detail message is saved for later retrieval by the {@link #getMessage()} method.
+     * @param message The detail message. The detail message is saved for later retrieval by the {@link #getMessage()} method.
      * @since 3.19.0
      */
     public ConcurrentException(final String message) {
@@ -56,9 +56,9 @@ public class ConcurrentException extends Exception {
      * Creates a new instance of {@link ConcurrentException} and initializes it
      * with the given message and cause.
      *
-     * @param msg the error message
-     * @param cause the cause of this exception
-     * @throws IllegalArgumentException if the cause is not a checked exception
+     * @param msg The error message
+     * @param cause The cause of this exception
+     * @throws IllegalArgumentException Thrown if the cause is not a checked exception.
      */
     public ConcurrentException(final String msg, final Throwable cause) {
         super(msg, ConcurrentUtils.checkedException(cause));
@@ -68,8 +68,8 @@ public class ConcurrentException extends Exception {
      * Creates a new instance of {@link ConcurrentException} and initializes it
      * with the given cause.
      *
-     * @param cause the cause of this exception
-     * @throws IllegalArgumentException if the cause is not a checked exception
+     * @param cause The cause of this exception
+     * @throws IllegalArgumentException Thrown if the cause is not a checked exception.
      */
     public ConcurrentException(final Throwable cause) {
         super(ConcurrentUtils.checkedException(cause));

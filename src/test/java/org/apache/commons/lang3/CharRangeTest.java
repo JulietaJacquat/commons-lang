@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,7 +51,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('a', rangea.getEnd());
         assertFalse(rangea.isNegated());
-        assertEquals("a", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("a", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -59,7 +63,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('e', rangea.getEnd());
         assertFalse(rangea.isNegated());
-        assertEquals("a-e", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("a-e", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -68,7 +75,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('e', rangea.getEnd());
         assertFalse(rangea.isNegated());
-        assertEquals("a-e", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("a-e", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -77,7 +87,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('a', rangea.getEnd());
         assertFalse(rangea.isNegated());
-        assertEquals("a", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("a", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -86,7 +99,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('a', rangea.getEnd());
         assertTrue(rangea.isNegated());
-        assertEquals("^a", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("^a", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -95,7 +111,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('e', rangea.getEnd());
         assertTrue(rangea.isNegated());
-        assertEquals("^a-e", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("^a-e", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -104,7 +123,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('e', rangea.getEnd());
         assertTrue(rangea.isNegated());
-        assertEquals("^a-e", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("^a-e", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -113,7 +135,10 @@ class CharRangeTest extends AbstractLangTest {
         assertEquals('a', rangea.getStart());
         assertEquals('a', rangea.getEnd());
         assertTrue(rangea.isNegated());
-        assertEquals("^a", rangea.toString());
+        final String str = rangea.toString();
+        assertEquals("^a", str);
+        // Subsequent calls reuse the string cached by the first call.
+        assertSame(str, rangea.toString());
     }
 
     @Test
@@ -261,10 +286,82 @@ class CharRangeTest extends AbstractLangTest {
     }
 
     @Test
+    void testContains_Charrange_negatedArgumentTouchingBounds() {
+        // A negated argument denotes [0, start - 1] union [end + 1, MAX_VALUE]. When its excluded range touches 0 or
+        // MAX_VALUE that set collapses to the empty set or a single contiguous interval, so a non-full range can contain it.
+        final CharRange emptySet = CharRange.isNotIn((char) 0, Character.MAX_VALUE);
+        assertTrue(CharRange.is('x').contains(emptySet));
+        assertTrue(CharRange.isIn((char) 0, Character.MAX_VALUE).contains(emptySet));
+
+        // isNotIn(0, 'a' - 1) denotes ['a', MAX_VALUE]
+        final CharRange fromA = CharRange.isNotIn((char) 0, (char) ('a' - 1));
+        assertTrue(CharRange.isIn('a', Character.MAX_VALUE).contains(fromA));
+        assertTrue(CharRange.isIn('Z', Character.MAX_VALUE).contains(fromA));
+        assertFalse(CharRange.isIn('b', Character.MAX_VALUE).contains(fromA));
+        assertFalse(CharRange.isIn('a', 'z').contains(fromA));
+
+        // isNotIn('b', MAX_VALUE) denotes [0, 'a']
+        final CharRange upToA = CharRange.isNotIn('b', Character.MAX_VALUE);
+        assertTrue(CharRange.isIn((char) 0, 'a').contains(upToA));
+        assertTrue(CharRange.isIn((char) 0, 'b').contains(upToA));
+        assertFalse(CharRange.isIn((char) 1, 'a').contains(upToA));
+        assertFalse(CharRange.isIn((char) 0, 'Z').contains(upToA));
+
+        // A fully interior excluded range is still only contained by the full range.
+        assertFalse(CharRange.is('c').contains(CharRange.isNot('c')));
+        assertTrue(CharRange.isIn((char) 0, Character.MAX_VALUE).contains(CharRange.isNot('c')));
+    }
+
+    @Test
     void testContainsNullArg() {
         final CharRange range = CharRange.is('a');
         final NullPointerException e = assertNullPointerException(() -> range.contains(null));
         assertEquals("range", e.getMessage());
+    }
+
+    @Test
+    void testEmptySet() {
+        // isNotIn(MIN_VALUE, MAX_VALUE) denotes the empty set: it excludes the entire character space.
+        final CharRange emptySet = CharRange.isNotIn(Character.MIN_VALUE, Character.MAX_VALUE);
+        assertTrue(emptySet.isNegated());
+        assertEquals(Character.MIN_VALUE, emptySet.getStart());
+        assertEquals(Character.MAX_VALUE, emptySet.getEnd());
+        // The constructor reverses reversed endpoints, so the reversed construction is the same empty set.
+        assertEquals(emptySet, CharRange.isNotIn(Character.MAX_VALUE, Character.MIN_VALUE));
+        assertEquals(emptySet.hashCode(), CharRange.isNotIn(Character.MAX_VALUE, Character.MIN_VALUE).hashCode());
+
+        // It contains no characters, including both extremes of the character space.
+        assertFalse(emptySet.contains(Character.MIN_VALUE));
+        assertFalse(emptySet.contains('a'));
+        assertFalse(emptySet.contains('x'));
+        assertFalse(emptySet.contains('z'));
+        assertFalse(emptySet.contains(Character.MAX_VALUE));
+
+        // It is contained in every range, plain or negated, single character or not.
+        assertTrue(CharRange.is('a').contains(emptySet));
+        assertTrue(CharRange.is('x').contains(emptySet));
+        assertTrue(CharRange.isIn('a', 'z').contains(emptySet));
+        assertTrue(CharRange.isIn(Character.MIN_VALUE, Character.MAX_VALUE).contains(emptySet));
+        assertTrue(CharRange.isNot('a').contains(emptySet));
+        assertTrue(CharRange.isNotIn('a', 'z').contains(emptySet));
+        assertTrue(CharRange.isNotIn(Character.MIN_VALUE, 'z').contains(emptySet));
+        assertTrue(CharRange.isNotIn('a', Character.MAX_VALUE).contains(emptySet));
+
+        // Iterating over it yields no characters.
+        final Iterator<Character> emptySetIt = emptySet.iterator();
+        assertNotNull(emptySetIt);
+        assertFalse(emptySetIt.hasNext());
+        assertThrows(NoSuchElementException.class, emptySetIt::next);
+
+        // Ranges that exclude a boundary but not the entire character space are NOT empty ...
+        final CharRange fromB = CharRange.isNotIn(Character.MIN_VALUE, 'a'); // denotes ['b', MAX_VALUE]
+        final CharRange upToA = CharRange.isNotIn('a', Character.MAX_VALUE); // denotes [MIN_VALUE, 'a']
+        assertTrue(fromB.contains(Character.MAX_VALUE));
+        assertTrue(upToA.contains(Character.MIN_VALUE));
+        // ... so, unlike the empty set, they are not contained in every range.
+        assertFalse(CharRange.is('a').contains(fromB));
+        assertFalse(CharRange.is('b').contains(upToA));
+        assertFalse(upToA.contains(fromB));
     }
 
     @Test
@@ -309,6 +406,68 @@ class CharRangeTest extends AbstractLangTest {
         assertNotEquals(rangeae.hashCode(), rangenotbf.hashCode());
         assertNotEquals(rangenotbf.hashCode(), rangea.hashCode());
         assertNotEquals(rangenotbf.hashCode(), rangeae.hashCode());
+    }
+
+    /**
+     * Tests https://issues.apache.org/jira/browse/LANG-1802
+     */
+    @Test
+    void testHashCodeLang1802() {
+        // Test various combinations of different ranges
+        final CharRange range1 = CharRange.is('a');
+        final CharRange range2 = CharRange.is('b');
+        final CharRange range3 = CharRange.isIn('a', 'z');
+        final CharRange range4 = CharRange.isIn('b', 'z');
+        final CharRange range5 = CharRange.isNot('a');
+        final CharRange range6 = CharRange.isNotIn('a', 'z');
+        final CharRange range7 = CharRange.isNotIn('b', 'z');
+        final CharRange range8 = CharRange.isIn((char) 1, (char) 2);
+        final CharRange range9 = CharRange.isNotIn((char) 1, (char) 2);
+        // Previously problematic cases from LANG-1802 should now have different hash codes
+        final CharRange a1 = CharRange.isNotIn((char) 1, (char) 2);
+        final CharRange a2 = CharRange.isIn((char) 2, (char) 2);
+        assertNotEquals(a1, a2, "Different ranges should not be equal");
+        assertNotEquals(a1.hashCode(), a2.hashCode(), "Different ranges should have different hash codes");
+        final CharRange b1 = CharRange.isIn((char) 5, (char) 5);
+        final CharRange b2 = CharRange.isNotIn((char) 4, (char) 5);
+        assertNotEquals(b1, b2, "Different ranges should not be equal");
+        assertNotEquals(b1.hashCode(), b2.hashCode(), "Different ranges should have different hash codes");
+        // Test that negated and non-negated ranges with same bounds have different hash codes
+        final CharRange normal = CharRange.isIn('x', 'y');
+        final CharRange negated = CharRange.isNotIn('x', 'y');
+        assertNotEquals(normal, negated, "Negated and normal ranges should not be equal");
+        assertNotEquals(normal.hashCode(), negated.hashCode(), "Negated and normal ranges should have different hash codes");
+        // Test that ranges with different start/end produce different hash codes
+        assertNotEquals(range1.hashCode(), range2.hashCode(), "is('a') vs is('b')");
+        assertNotEquals(range1.hashCode(), range3.hashCode(), "is('a') vs isIn('a', 'z')");
+        assertNotEquals(range3.hashCode(), range4.hashCode(), "isIn('a', 'z') vs isIn('b', 'z')");
+        assertNotEquals(range1.hashCode(), range5.hashCode(), "is('a') vs isNot('a')");
+        assertNotEquals(range3.hashCode(), range6.hashCode(), "isIn('a', 'z') vs isNotIn('a', 'z')");
+        assertNotEquals(range6.hashCode(), range7.hashCode(), "isNotIn('a', 'z') vs isNotIn('b', 'z')");
+        assertNotEquals(range8.hashCode(), range9.hashCode(), "isIn(1, 2) vs isNotIn(1, 2)");
+        // Test that equal ranges have equal hash codes
+        final CharRange sameAsRange1 = CharRange.is('a');
+        assertEquals(range1, sameAsRange1, "Equal ranges should be equal");
+        assertEquals(range1.hashCode(), sameAsRange1.hashCode(), "Equal ranges should have equal hash codes");
+    }
+
+    @Test
+    void testIsEmpty() {
+        // Only a negated range over the entire character space is empty.
+        assertTrue(CharRange.isNotIn(Character.MIN_VALUE, Character.MAX_VALUE).isEmpty());
+        // The constructor reverses reversed endpoints, so this is the same empty set.
+        assertTrue(CharRange.isNotIn(Character.MAX_VALUE, Character.MIN_VALUE).isEmpty());
+
+        // Negated ranges that exclude a boundary or an interior but not the entire character space are not empty.
+        assertFalse(CharRange.isNotIn(Character.MIN_VALUE, 'a').isEmpty());
+        assertFalse(CharRange.isNotIn('a', Character.MAX_VALUE).isEmpty());
+        assertFalse(CharRange.isNot('a').isEmpty());
+        assertFalse(CharRange.isNotIn('a', 'z').isEmpty());
+
+        // Plain ranges always contain at least one character, even the full character space.
+        assertFalse(CharRange.is('a').isEmpty());
+        assertFalse(CharRange.isIn('a', 'z').isEmpty());
+        assertFalse(CharRange.isIn(Character.MIN_VALUE, Character.MAX_VALUE).isEmpty());
     }
 
     @Test

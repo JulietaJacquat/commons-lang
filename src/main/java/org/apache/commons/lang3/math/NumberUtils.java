@@ -21,8 +21,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.Objects;
+import java.util.function.Consumer;
 
-import org.apache.commons.lang3.CharUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 
@@ -35,40 +35,58 @@ public class NumberUtils {
 
     /** Reusable Long constant for zero. */
     public static final Long LONG_ZERO = Long.valueOf(0L);
+
     /** Reusable Long constant for one. */
     public static final Long LONG_ONE = Long.valueOf(1L);
+
     /** Reusable Long constant for minus one. */
     public static final Long LONG_MINUS_ONE = Long.valueOf(-1L);
+
     /** Reusable Integer constant for zero. */
     public static final Integer INTEGER_ZERO = Integer.valueOf(0);
+
     /** Reusable Integer constant for one. */
     public static final Integer INTEGER_ONE = Integer.valueOf(1);
+
     /** Reusable Integer constant for two */
     public static final Integer INTEGER_TWO = Integer.valueOf(2);
+
     /** Reusable Integer constant for minus one. */
     public static final Integer INTEGER_MINUS_ONE = Integer.valueOf(-1);
+
     /** Reusable Short constant for zero. */
     public static final Short SHORT_ZERO = Short.valueOf((short) 0);
+
     /** Reusable Short constant for one. */
     public static final Short SHORT_ONE = Short.valueOf((short) 1);
+
     /** Reusable Short constant for minus one. */
     public static final Short SHORT_MINUS_ONE = Short.valueOf((short) -1);
+
     /** Reusable Byte constant for zero. */
     public static final Byte BYTE_ZERO = Byte.valueOf((byte) 0);
+
     /** Reusable Byte constant for one. */
     public static final Byte BYTE_ONE = Byte.valueOf((byte) 1);
+
     /** Reusable Byte constant for minus one. */
     public static final Byte BYTE_MINUS_ONE = Byte.valueOf((byte) -1);
+
     /** Reusable Double constant for zero. */
     public static final Double DOUBLE_ZERO = Double.valueOf(0.0d);
+
     /** Reusable Double constant for one. */
     public static final Double DOUBLE_ONE = Double.valueOf(1.0d);
+
     /** Reusable Double constant for minus one. */
     public static final Double DOUBLE_MINUS_ONE = Double.valueOf(-1.0d);
+
     /** Reusable Float constant for zero. */
     public static final Float FLOAT_ZERO = Float.valueOf(0.0f);
+
     /** Reusable Float constant for one. */
     public static final Float FLOAT_ONE = Float.valueOf(1.0f);
+
     /** Reusable Float constant for minus one. */
     public static final Float FLOAT_MINUS_ONE = Float.valueOf(-1.0f);
 
@@ -86,12 +104,21 @@ public class NumberUtils {
      */
     public static final Long LONG_INT_MIN_VALUE = Long.valueOf(Integer.MIN_VALUE);
 
+    private static <T> boolean accept(final Consumer<T> consumer, final T obj) {
+        try {
+            consumer.accept(obj);
+            return true;
+        } catch (final Exception e) {
+            return false;
+        }
+    }
+
     /**
      * Compares two {@code byte} values numerically. This is the same functionality as provided in Java 7.
      *
-     * @param x the first {@code byte} to compare.
-     * @param y the second {@code byte} to compare.
-     * @return the value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
+     * @param x The first {@code byte} to compare.
+     * @param y The second {@code byte} to compare.
+     * @return The value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
      * @since 3.4
      * @deprecated Use {@link Byte#compare(byte, byte)}.
      */
@@ -103,9 +130,9 @@ public class NumberUtils {
     /**
      * Compares two {@code int} values numerically. This is the same functionality as provided in Java 7.
      *
-     * @param x the first {@code int} to compare.
-     * @param y the second {@code int} to compare.
-     * @return the value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
+     * @param x The first {@code int} to compare.
+     * @param y The second {@code int} to compare.
+     * @return The value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
      * @since 3.4
      * @deprecated Use {@link Integer#compare(int, int)}.
      */
@@ -117,9 +144,9 @@ public class NumberUtils {
     /**
      * Compares to {@code long} values numerically. This is the same functionality as provided in Java 7.
      *
-     * @param x the first {@code long} to compare.
-     * @param y the second {@code long} to compare.
-     * @return the value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
+     * @param x The first {@code long} to compare.
+     * @param y The second {@code long} to compare.
+     * @return The value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
      * @since 3.4
      * @deprecated Use {@link Long#compare(long, long)}.
      */
@@ -131,9 +158,9 @@ public class NumberUtils {
     /**
      * Compares to {@code short} values numerically. This is the same functionality as provided in Java 7.
      *
-     * @param x the first {@code short} to compare.
-     * @param y the second {@code short} to compare.
-     * @return the value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
+     * @param x The first {@code short} to compare.
+     * @param y The second {@code short} to compare.
+     * @return The value {@code 0} if {@code x == y}; a value less than {@code 0} if {@code x < y}; and a value greater than {@code 0} if {@code x > y}.
      * @since 3.4
      * @deprecated Use {@link Short#compare(short, short)}.
      */
@@ -149,9 +176,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.Return
      * @return converted {@link BigDecimal} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      */
     public static BigDecimal createBigDecimal(final String str) {
         if (str == null) {
@@ -173,9 +200,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.
      * @return converted {@link BigInteger} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      * @since 3.2
      */
     public static BigInteger createBigInteger(final String str) {
@@ -205,6 +232,11 @@ public class NumberUtils {
             radix = 8;
             pos++;
         } // default is to treat as decimal
+        if (str.startsWith("-", pos) || str.startsWith("+", pos)) {
+            // a second sign here (for example, "--1") is not a number; new BigInteger(String) would otherwise
+            // consume it and silently flip the sign. Integer.decode/Long.decode reject this the same way.
+            throw new NumberFormatException("Sign character in wrong position");
+        }
         final BigInteger value = new BigInteger(str.substring(pos), radix);
         return negate ? value.negate() : value;
     }
@@ -216,9 +248,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.
      * @return converted {@link Double} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      */
     public static Double createDouble(final String str) {
         if (str == null) {
@@ -234,9 +266,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.
      * @return converted {@link Float} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      */
     public static Float createFloat(final String str) {
         if (str == null) {
@@ -254,9 +286,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.
      * @return converted {@link Integer} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      */
     public static Integer createInteger(final String str) {
         if (str == null) {
@@ -275,9 +307,9 @@ public class NumberUtils {
      * Returns {@code null} if the string is {@code null}.
      * </p>
      *
-     * @param str a {@link String} to convert, may be null.
+     * @param str A {@link String} to convert, may be null.
      * @return converted {@link Long} (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      * @since 3.1
      */
     public static Long createLong(final String str) {
@@ -291,17 +323,27 @@ public class NumberUtils {
      * Creates a {@link Number} from a {@link String}.
      *
      * <p>
-     * If the string starts with {@code 0x} or {@code -0x} (lower or upper case) or {@code #} or {@code -#}, it will be interpreted as a hexadecimal Integer -
-     * or Long, if the number of digits after the prefix is more than 8 - or BigInteger if there are more than 16 digits.
-     * </p>
-     * <p>
-     * Then, the value is examined for a type qualifier on the end, i.e. one of {@code 'f', 'F', 'd', 'D', 'l', 'L'}. If it is found, it starts trying to create
-     * successively larger types from the type specified until one is found that can represent the value.
+     * Strings with a {@code 0x}, {@code 0X}, or {@code #} prefix, optionally preceded by a {@code +} or {@code -} sign, are interpreted as hexadecimal
+     * integers. The result is the smallest of {@link Integer}, {@link Long}, or {@link BigInteger} that can represent the signed value. Leading zeros do not
+     * affect type selection. A trailing {@code 'l'} or {@code 'L'} requests a {@link Long}, or a {@link BigInteger} if the value is out of range for a Long.
+     * For example, {@code "-0x80000000"} returns {@link Integer#MIN_VALUE} as an Integer, and {@code "-0x8000000000000000"} returns {@link Long#MIN_VALUE}
+     * as a Long. The hexadecimal digits {@code 'f'}, {@code 'F'}, {@code 'd'}, and {@code 'D'} are not treated as type qualifiers.
      * </p>
      *
      * <p>
-     * If a type specifier is not found, it will check for a decimal point and then try successively larger types from {@link Integer} to {@link BigInteger} and
-     * from {@link Float} to {@link BigDecimal}.
+     * For non-hexadecimal input, the value is examined for a type qualifier on the end, that is, one of {@code 'f', 'F', 'd', 'D', 'l', 'L'}. If it is found,
+     * it starts trying to create successively larger types from the type specified until one is found that can represent the value.
+     * </p>
+     *
+     * <p>
+     * For non-hexadecimal input without a type specifier, it will check for a decimal point and then try successively larger types from {@link Integer} to
+     * {@link BigInteger} and from {@link Float} to {@link BigDecimal}.
+     * </p>
+     *
+     * <p>
+     * This method recognizes only {@code '.'} as the decimal separator, regardless of the default {@link java.util.Locale}.
+     * For example, {@code createNumber("123.4")} returns a {@link Float} and {@code createNumber("123,4")} throws a {@link NumberFormatException}.
+     * To parse numbers formatted for a specific locale, use {@link java.text.NumberFormat#getNumberInstance(java.util.Locale)}.
      * </p>
      *
      * <p>
@@ -313,19 +355,23 @@ public class NumberUtils {
      * </p>
      *
      * <p>
-     * This method does not trim the input string, i.e., strings with leading or trailing spaces will generate NumberFormatExceptions.
+     * This method does not trim the input string. Strings with leading or trailing spaces will generate NumberFormatExceptions.
      * </p>
      *
      * @param str String containing a number, may be null.
      * @return Number created from the string (or null if the input is null).
-     * @throws NumberFormatException if the value cannot be converted.
+     * @throws NumberFormatException Thrown if the value cannot be converted.
      */
     public static Number createNumber(final String str) {
         if (str == null) {
             return null;
         }
-        if (StringUtils.isBlank(str)) {
-            throw new NumberFormatException("A blank string is not a valid number");
+        if (str.isEmpty()) {
+            throw new NumberFormatException("An empty string is not a valid number");
+        }
+        // Float.valueOf(String) and Double.valueOf(String) trim leading characters up to U+0020, the integral parsers do not.
+        if (str.charAt(0) <= ' ') {
+            throw new NumberFormatException(str + " is not a valid number.");
         }
         // Need to deal with all possible hex prefixes here
         final String[] hexPrefixes = { "0x", "0X", "#" };
@@ -338,6 +384,7 @@ public class NumberUtils {
                 break;
             }
         }
+        final char lastChar = str.charAt(length - 1);
         if (pfxLen > 0) { // we have a hex number
             char firstSigDigit = 0; // strip leading zeroes
             for (int i = pfxLen; i < length; i++) {
@@ -347,16 +394,25 @@ public class NumberUtils {
                 }
                 pfxLen++;
             }
-            final int hexDigits = length - pfxLen;
-            if (hexDigits > 16 || hexDigits == 16 && firstSigDigit > '7') { // too many for Long
-                return createBigInteger(str);
+            final boolean isLongCh = lastChar == 'l' || lastChar == 'L';
+            int hexDigits = length - pfxLen;
+            if (isLongCh) {
+                hexDigits--;
             }
-            if (hexDigits > 8 || hexDigits == 8 && firstSigDigit > '7') { // too many for an int
+            // Signed types can represent one more negative magnitude than positive.
+            final boolean isNegativeMinimum = str.charAt(0) == '-' && firstSigDigit == '8' && (hexDigits == 8 || hexDigits == 16)
+                && isAllZeros(str.substring(pfxLen + 1, isLongCh ? length - 1 : length));
+            if (hexDigits > 16 || hexDigits == 16 && firstSigDigit > '7' && !isNegativeMinimum) { // too many for Long
+                return createBigInteger(isLongCh ? str.substring(0, length - 1) : str);
+            }
+            if (isLongCh) {
+                return createLong(str.substring(0, str.length() - 1));
+            }
+            if (hexDigits > 8 || hexDigits == 8 && firstSigDigit > '7' && !isNegativeMinimum) { // too many for an int
                 return createLong(str);
             }
             return createInteger(str);
         }
-        final char lastChar = str.charAt(length - 1);
         final String mant;
         final String dec;
         final String exp;
@@ -400,7 +456,7 @@ public class NumberUtils {
             switch (lastChar) {
             case 'l':
             case 'L':
-                if (dec == null && exp == null && (!numeric.isEmpty() && numeric.charAt(0) == '-' && isDigits(numeric.substring(1)) || isDigits(numeric))) {
+                if (dec == null && exp == null && (!numeric.isEmpty() && isSign(numeric.charAt(0)) && isDigits(numeric.substring(1)) || isDigits(numeric))) {
                     try {
                         return createLong(numeric);
                     } catch (final NumberFormatException ignored) {
@@ -484,16 +540,12 @@ public class NumberUtils {
     }
 
     /**
-     * Utility method for {@link #createNumber(String)}.
+     * Gets the mantissa of the given number.
      *
-     * <p>
-     * Returns mantissa of the given number.
-     * </p>
-     *
-     * @param str     the string representation of the number.
-     * @param stopPos the position of the exponent or decimal point.
+     * @param str     The string representation of the number.
+     * @param stopPos The position of the exponent or decimal point.
      * @return mantissa of the given number.
-     * @throws NumberFormatException if no mantissa can be retrieved.
+     * @throws NumberFormatException Thrown if no mantissa can be retrieved.
      */
     private static String getMantissa(final String str, final int stopPos) {
         final char firstChar = str.charAt(0);
@@ -506,13 +558,9 @@ public class NumberUtils {
     }
 
     /**
-     * Utility method for {@link #createNumber(java.lang.String)}.
+     * Tests whether the given string only contains {@code '0'} characters.
      *
-     * <p>
-     * Returns {@code true} if s is {@code null} or empty.
-     * </p>
-     *
-     * @param str the String to check.
+     * @param str The String to check.
      * @return if it is all zeros or {@code null}.
      */
     private static boolean isAllZeros(final String str) {
@@ -528,16 +576,22 @@ public class NumberUtils {
     }
 
     /**
-     * Checks whether the String is a valid Java number.
+     * Tests whether the String is a valid Java number.
      *
      * <p>
      * Valid numbers include hexadecimal marked with the {@code 0x} or {@code 0X} qualifier, octal numbers, scientific notation and numbers marked with a type
-     * qualifier (e.g. 123L).
+     * qualifier (for example, 123L).
      * </p>
      *
      * <p>
      * Non-hexadecimal strings beginning with a leading zero are treated as octal values. Thus the string {@code 09} will return {@code false}, since {@code 9}
      * is not a valid octal value. However, numbers beginning with {@code 0.} are treated as decimal.
+     * </p>
+     *
+     * <p>
+     * This method recognizes only {@code '.'} as the decimal separator, regardless of the default {@link java.util.Locale}.
+     * For example, {@code isCreatable("123.4")} returns {@code true} and {@code isCreatable("123,4")} returns {@code false}.
+     * To parse numbers formatted for a specific locale, use {@link java.text.NumberFormat#getNumberInstance(java.util.Locale)}.
      * </p>
      *
      * <p>
@@ -548,7 +602,7 @@ public class NumberUtils {
      * Note, {@link #createNumber(String)} should return a number for every input resulting in {@code true}.
      * </p>
      *
-     * @param str the {@link String} to check.
+     * @param str The {@link String} to check.
      * @return {@code true} if the string is a correctly formatted number.
      * @since 3.5
      */
@@ -556,116 +610,22 @@ public class NumberUtils {
         if (StringUtils.isEmpty(str)) {
             return false;
         }
-        final char[] chars = str.toCharArray();
-        int sz = chars.length;
-        boolean hasExp = false;
-        boolean hasDecPoint = false;
-        boolean allowSigns = false;
-        boolean foundDigit = false;
-        // deal with any possible sign up front
-        final int start = isSign(chars[0]) ? 1 : 0;
-        if (sz > start + 1 && chars[start] == '0' && !StringUtils.contains(str, '.')) { // leading 0, skip if is a decimal number
-            if (chars[start + 1] == 'x' || chars[start + 1] == 'X') { // leading 0x/0X
-                int i = start + 2;
-                if (i == sz) {
-                    return false; // str == "0x"
-                }
-                // checking hex (it can't be anything else)
-                for (; i < chars.length; i++) {
-                    if (!CharUtils.isHex(chars[i])) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            if (Character.isDigit(chars[start + 1])) {
-                // leading 0, but not hex, must be octal
-                int i = start + 1;
-                for (; i < chars.length; i++) {
-                    if (!CharUtils.isOctal(chars[i])) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-        }
-        sz--; // don't want to loop to the last char, check it afterwards
-              // for type qualifiers
-        int i = start;
-        // loop to the next to last char or to the last char if we need another digit to
-        // make a valid number (e.g. chars[0..5] = "1234E")
-        while (i < sz || i < sz + 1 && allowSigns && !foundDigit) {
-            if (CharUtils.isAsciiNumeric(chars[i])) {
-                foundDigit = true;
-                allowSigns = false;
-            } else if (chars[i] == '.') {
-                if (hasDecPoint || hasExp) {
-                    // two decimal points or dec in exponent
-                    return false;
-                }
-                hasDecPoint = true;
-            } else if (chars[i] == 'e' || chars[i] == 'E') {
-                // we've already taken care of hex.
-                if (hasExp) {
-                    // two E's
-                    return false;
-                }
-                if (!foundDigit) {
-                    return false;
-                }
-                hasExp = true;
-                allowSigns = true;
-            } else if (isSign(chars[i])) {
-                if (!allowSigns) {
-                    return false;
-                }
-                allowSigns = false;
-                foundDigit = false; // we need a digit after the E
-            } else {
-                return false;
-            }
-            i++;
-        }
-        if (i < chars.length) {
-            if (CharUtils.isAsciiNumeric(chars[i])) {
-                // no type qualifier, OK
-                return true;
-            }
-            if (chars[i] == 'e' || chars[i] == 'E') {
-                // can't have an E at the last byte
-                return false;
-            }
-            if (chars[i] == '.') {
-                if (hasDecPoint || hasExp) {
-                    // two decimal points or dec in exponent
-                    return false;
-                }
-                // single trailing decimal point after non-exponent is ok
-                return foundDigit;
-            }
-            if (!allowSigns && (chars[i] == 'd' || chars[i] == 'D' || chars[i] == 'f' || chars[i] == 'F')) {
-                return foundDigit;
-            }
-            if (chars[i] == 'l' || chars[i] == 'L') {
-                // not allowing L with an exponent or decimal point
-                return foundDigit && !hasExp && !hasDecPoint;
-            }
-            // last character is illegal
+        try {
+            createNumber(str);
+            return true;
+        } catch (final RuntimeException e) {
             return false;
         }
-        // allowSigns is true iff the val ends in 'E'
-        // found digit it to make sure weird stuff like '.' and '1E-' doesn't pass
-        return !allowSigns && foundDigit;
     }
 
     /**
-     * Checks whether the {@link String} contains only digit characters.
+     * Tests whether the {@link String} contains only digit characters.
      *
      * <p>
      * {@code null} and empty String will return {@code false}.
      * </p>
      *
-     * @param str the {@link String} to check
+     * @param str The {@link String} to check
      * @return {@code true} if str contains only Unicode numeric
      */
     public static boolean isDigits(final String str) {
@@ -673,11 +633,11 @@ public class NumberUtils {
     }
 
     /**
-     * Checks whether the String is a valid Java number.
+     * Tests whether the String is a valid Java number.
      *
      * <p>
      * Valid numbers include hexadecimal marked with the {@code 0x} or {@code 0X} qualifier, octal numbers, scientific notation and numbers marked with a type
-     * qualifier (e.g. 123L).
+     * qualifier (for example, 123L).
      * </p>
      *
      * <p>
@@ -693,7 +653,7 @@ public class NumberUtils {
      * Note, {@link #createNumber(String)} should return a number for every input resulting in {@code true}.
      * </p>
      *
-     * @param str the {@link String} to check.
+     * @param str The {@link String} to check.
      * @return {@code true} if the string is a correctly formatted number.
      * @since 3.3 the code supports hexadecimal {@code 0Xhhh} an octal {@code 0ddd} validation.
      * @deprecated This feature will be removed in Lang 4, use {@link NumberUtils#isCreatable(String)} instead.
@@ -704,39 +664,40 @@ public class NumberUtils {
     }
 
     /**
-     * Checks whether the given String is a parsable number.
+     * Tests whether the given String is a parsable number.
      *
      * <p>
-     * Parsable numbers include those Strings understood by {@link Integer#parseInt(String)}, {@link Long#parseLong(String)}, {@link Float#parseFloat(String)}
-     * or {@link Double#parseDouble(String)}. This method can be used instead of catching {@link java.text.ParseException} when calling one of those methods.
+     * This method returns {@code true} if at least one of {@link Integer#parseInt(String)}, {@link Long#parseLong(String)}, {@link Float#parseFloat(String)},
+     * or {@link Double#parseDouble(String)} can parse the string. For example, {@code isParsable("1.5")} returns {@code true} because
+     * {@code Double.parseDouble("1.5")} succeeds. Calling {@code Integer.parseInt("1.5")} throws a {@link NumberFormatException}.
      * </p>
      *
      * <p>
-     * Hexadecimal and scientific notations are <strong>not</strong> considered parsable. See {@link #isCreatable(String)} on those cases.
+     * Scientific notation (for example, {@code "1.2e-5"}) and type suffixes (for example, {@code "2.0f"}, {@code "2.0d"}) are supported as they are valid for
+     * {@link Float#parseFloat(String)} and {@link Double#parseDouble(String)} as are {@code "NaN"}, {@code "Infinity"}, {@code "+Infinity"}, and
+     * {@code "-Infinity"}. Callers requiring finite-only validation should compose with {@link Double#isFinite(double)}.
+     * </p>
+     *
+     * <p>
+     * This method recognizes only {@code '.'} as the decimal separator, regardless of the default {@link java.util.Locale}.
+     * For example, {@code isParsable("123.4")} returns {@code true} and {@code isParsable("123,4")} returns {@code false}.
+     * To parse numbers formatted for a specific locale, use {@link java.text.NumberFormat#getNumberInstance(java.util.Locale)}.
      * </p>
      *
      * <p>
      * {@code null} and empty String will return {@code false}.
      * </p>
      *
-     * @param str the String to check.
+     * @param str The String to check.
      * @return {@code true} if the string is a parsable number.
+     * @see Integer#parseInt(String)
+     * @see Long#parseLong(String)
+     * @see Double#parseDouble(String)
+     * @see Float#parseFloat(String)
      * @since 3.4
      */
     public static boolean isParsable(final String str) {
-        if (StringUtils.isEmpty(str)) {
-            return false;
-        }
-        if (str.charAt(str.length() - 1) == '.') {
-            return false;
-        }
-        if (str.charAt(0) == '-') {
-            if (str.length() == 1) {
-                return false;
-            }
-            return withDecimalsParsing(str, 1);
-        }
-        return withDecimalsParsing(str, 0);
+        return accept(Double::parseDouble, str) || accept(Long::parseLong, str);
     }
 
     private static boolean isSign(final char ch) {
@@ -744,7 +705,7 @@ public class NumberUtils {
     }
 
     /**
-     * Utility method for {@link #createNumber(java.lang.String)}.
+     * Tests whether the magnitude of the number is zero. Used by {@link #createNumber(java.lang.String)}.
      *
      * <p>
      * This will check if the magnitude of the number is zero by checking if there are only zeros before and after the decimal place.
@@ -763,14 +724,14 @@ public class NumberUtils {
      * Given {@code s = mant + "." + dec}:
      * </p>
      * <ul>
-     * <li>{@code true} if s is {@code "0.0"}
-     * <li>{@code true} if s is {@code "0."}
-     * <li>{@code true} if s is {@code ".0"}
-     * <li>{@code false} otherwise (this assumes {@code "."} is not possible)
+     * <li>{@code true} if s is {@code "0.0"}</li>
+     * <li>{@code true} if s is {@code "0."}</li>
+     * <li>{@code true} if s is {@code ".0"}</li>
+     * <li>{@code false} otherwise (this assumes {@code "."} is not possible)</li>
      * </ul>
      *
-     * @param mant the mantissa decimal digits before the decimal point (sign must be removed; never null).
-     * @param dec  the decimal digits after the decimal point (exponent and type specifier removed; can be null)
+     * @param mant The mantissa decimal digits before the decimal point (sign must be removed; never null).
+     * @param dec  The decimal digits after the decimal point (exponent and type specifier removed; can be null)
      * @return true if the magnitude is zero.
      */
     private static boolean isZero(final String mant, final String dec) {
@@ -780,10 +741,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(byte[]) to max(byte...).
      */
     public static byte max(final byte... array) {
@@ -805,7 +766,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      */
     public static byte max(byte a, final byte b, final byte c) {
         if (b > a) {
@@ -820,10 +781,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @see IEEE754rUtils#max(double[]) IEEE754rUtils for a version of this method that handles NaN differently.
      * @since 3.4 Changed signature from max(double[]) to max(double...)
      */
@@ -833,12 +794,7 @@ public class NumberUtils {
         // Finds and returns max
         double max = array[0];
         for (int j = 1; j < array.length; j++) {
-            if (Double.isNaN(array[j])) {
-                return Double.NaN;
-            }
-            if (array[j] > max) {
-                max = array[j];
-            }
+            max = Math.max(max, array[j]);
         }
         return max;
     }
@@ -853,7 +809,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      * @see IEEE754rUtils#max(double, double, double) for a version of this method that handles NaN differently.
      */
     public static double max(final double a, final double b, final double c) {
@@ -863,10 +819,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @see IEEE754rUtils#max(float[]) IEEE754rUtils for a version of this method that handles NaN differently.
      * @since 3.4 Changed signature from max(float[]) to max(float...).
      */
@@ -876,12 +832,7 @@ public class NumberUtils {
         // Finds and returns max
         float max = array[0];
         for (int j = 1; j < array.length; j++) {
-            if (Float.isNaN(array[j])) {
-                return Float.NaN;
-            }
-            if (array[j] > max) {
-                max = array[j];
-            }
+            max = Math.max(max, array[j]);
         }
         return max;
     }
@@ -930,7 +881,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      * @see IEEE754rUtils#max(float, float, float) for a version of this method that handles NaN differently.
      */
     public static float max(final float a, final float b, final float c) {
@@ -940,10 +891,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(int[]) to max(int...).
      */
     public static int max(final int... array) {
@@ -965,7 +916,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      */
     public static int max(int a, final int b, final int c) {
         if (b > a) {
@@ -980,10 +931,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(long[]) to max(long...).
      */
     public static long max(final long... array) {
@@ -1006,7 +957,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      */
     public static long max(long a, final long b, final long c) {
         if (b > a) {
@@ -1021,10 +972,10 @@ public class NumberUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the maximum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(short[]) to max(short...).
      */
     public static short max(final short... array) {
@@ -1046,7 +997,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the largest of the values.
+     * @return The largest of the values.
      */
     public static short max(short a, final short b, final short c) {
         if (b > a) {
@@ -1061,10 +1012,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from min(byte[]) to min(byte...).
      */
     public static byte min(final byte... array) {
@@ -1086,7 +1037,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      */
     public static byte min(byte a, final byte b, final byte c) {
         if (b < a) {
@@ -1101,10 +1052,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @see IEEE754rUtils#min(double[]) IEEE754rUtils for a version of this method that handles NaN differently.
      * @since 3.4 Changed signature from min(double[]) to min(double...).
      */
@@ -1114,12 +1065,7 @@ public class NumberUtils {
         // Finds and returns min
         double min = array[0];
         for (int i = 1; i < array.length; i++) {
-            if (Double.isNaN(array[i])) {
-                return Double.NaN;
-            }
-            if (array[i] < min) {
-                min = array[i];
-            }
+            min = Math.min(min, array[i]);
         }
         return min;
     }
@@ -1134,7 +1080,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      * @see IEEE754rUtils#min(double, double, double) for a version of this method that handles NaN differently.
      */
     public static double min(final double a, final double b, final double c) {
@@ -1144,10 +1090,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @see IEEE754rUtils#min(float[]) IEEE754rUtils for a version of this method that handles NaN differently.
      * @since 3.4 Changed signature from min(float[]) to min(float...).
      */
@@ -1157,12 +1103,7 @@ public class NumberUtils {
         // Finds and returns min
         float min = array[0];
         for (int i = 1; i < array.length; i++) {
-            if (Float.isNaN(array[i])) {
-                return Float.NaN;
-            }
-            if (array[i] < min) {
-                min = array[i];
-            }
+            min = Math.min(min, array[i]);
         }
         return min;
     }
@@ -1177,7 +1118,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      * @see IEEE754rUtils#min(float, float, float) for a version of this method that handles NaN differently.
      */
     public static float min(final float a, final float b, final float c) {
@@ -1187,10 +1128,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from min(int[]) to min(int...).
      */
     public static int min(final int... array) {
@@ -1212,7 +1153,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      */
     public static int min(int a, final int b, final int c) {
         if (b < a) {
@@ -1227,10 +1168,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from min(long[]) to min(long...).
      */
     public static long min(final long... array) {
@@ -1253,7 +1194,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      */
     public static long min(long a, final long b, final long c) {
         if (b < a) {
@@ -1268,10 +1209,10 @@ public class NumberUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array an array, must not be null or empty.
-     * @return the minimum value in the array.
-     * @throws NullPointerException     if {@code array} is {@code null}.
-     * @throws IllegalArgumentException if {@code array} is empty.
+     * @param array An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from min(short[]) to min(short...).
      */
     public static short min(final short... array) {
@@ -1293,7 +1234,7 @@ public class NumberUtils {
      * @param a value 1.
      * @param b value 2.
      * @param c value 3.
-     * @return the smallest of the values.
+     * @return The smallest of the values.
      */
     public static short min(short a, final short b, final short c) {
         if (b < a) {
@@ -1318,8 +1259,8 @@ public class NumberUtils {
      *   NumberUtils.toByte("1")  = 1
      * </pre>
      *
-     * @param str the string to convert, may be null.
-     * @return the byte represented by the string, or {@code zero} if conversion fails.
+     * @param str The string to convert, may be null.
+     * @return The byte represented by the string, or {@code zero} if conversion fails.
      * @since 2.5
      */
     public static byte toByte(final String str) {
@@ -1339,9 +1280,9 @@ public class NumberUtils {
      *   NumberUtils.toByte("1", 0)  = 1
      * </pre>
      *
-     * @param str          the string to convert, may be null.
-     * @param defaultValue the default value.
-     * @return the byte represented by the string, or the default if conversion fails.
+     * @param str          The string to convert, may be null.
+     * @param defaultValue The default value.
+     * @return The byte represented by the string, or the default if conversion fails.
      * @since 2.5
      */
     public static byte toByte(final String str, final byte defaultValue) {
@@ -1364,8 +1305,8 @@ public class NumberUtils {
      *   NumberUtils.toDouble(BigDecimal.valueOf(8.5d)) = 8.5d
      * </pre>
      *
-     * @param value the {@link BigDecimal} to convert, may be {@code null}.
-     * @return the double represented by the {@link BigDecimal} or {@code 0.0d} if the {@link BigDecimal} is {@code null}.
+     * @param value The {@link BigDecimal} to convert, may be {@code null}.
+     * @return The double represented by the {@link BigDecimal} or {@code 0.0d} if the {@link BigDecimal} is {@code null}.
      * @since 3.8
      */
     public static double toDouble(final BigDecimal value) {
@@ -1384,9 +1325,9 @@ public class NumberUtils {
      *   NumberUtils.toDouble(BigDecimal.valueOf(8.5d), 1.1d) = 8.5d
      * </pre>
      *
-     * @param value        the {@link BigDecimal} to convert, may be {@code null}.
-     * @param defaultValue the default value.
-     * @return the double represented by the {@link BigDecimal} or the defaultValue if the {@link BigDecimal} is {@code null}.
+     * @param value        The {@link BigDecimal} to convert, may be {@code null}.
+     * @param defaultValue The default value.
+     * @return The double represented by the {@link BigDecimal} or the defaultValue if the {@link BigDecimal} is {@code null}.
      * @since 3.8
      */
     public static double toDouble(final BigDecimal value, final double defaultValue) {
@@ -1406,8 +1347,8 @@ public class NumberUtils {
      *   NumberUtils.toDouble("1.5")  = 1.5d
      * </pre>
      *
-     * @param str the string to convert, may be {@code null}.
-     * @return the double represented by the string, or {@code 0.0d} if conversion fails.
+     * @param str The string to convert, may be {@code null}.
+     * @return The double represented by the string, or {@code 0.0d} if conversion fails.
      * @since 2.1
      */
     public static double toDouble(final String str) {
@@ -1427,9 +1368,9 @@ public class NumberUtils {
      *   NumberUtils.toDouble("1.5", 0.0d)  = 1.5d
      * </pre>
      *
-     * @param str          the string to convert, may be {@code null}
-     * @param defaultValue the default value.
-     * @return the double represented by the string, or defaultValue if conversion fails.
+     * @param str          The string to convert, may be {@code null}
+     * @param defaultValue The default value.
+     * @return The double represented by the string, or defaultValue if conversion fails.
      * @since 2.1
      */
     public static double toDouble(final String str, final double defaultValue) {
@@ -1453,8 +1394,8 @@ public class NumberUtils {
      *   NumberUtils.toFloat("1.5")  = 1.5f
      * </pre>
      *
-     * @param str the string to convert, may be {@code null}.
-     * @return the float represented by the string, or {@code 0.0f} if conversion fails.
+     * @param str The string to convert, may be {@code null}.
+     * @return The float represented by the string, or {@code 0.0f} if conversion fails.
      * @since 2.1
      */
     public static float toFloat(final String str) {
@@ -1474,9 +1415,9 @@ public class NumberUtils {
      *   NumberUtils.toFloat("1.5", 0.0f)  = 1.5f
      * </pre>
      *
-     * @param str          the string to convert, may be {@code null}.
-     * @param defaultValue the default value.
-     * @return the float represented by the string, or defaultValue if conversion fails.
+     * @param str          The string to convert, may be {@code null}.
+     * @param defaultValue The default value.
+     * @return The float represented by the string, or defaultValue if conversion fails.
      * @since 2.1
      */
     public static float toFloat(final String str, final float defaultValue) {
@@ -1500,8 +1441,8 @@ public class NumberUtils {
      *   NumberUtils.toInt("1")  = 1
      * </pre>
      *
-     * @param str the string to convert, may be null.
-     * @return the int represented by the string, or {@code zero} if conversion fails.
+     * @param str The string to convert, may be null.
+     * @return The int represented by the string, or {@code zero} if conversion fails.
      * @since 2.1
      */
     public static int toInt(final String str) {
@@ -1521,9 +1462,9 @@ public class NumberUtils {
      *   NumberUtils.toInt("1", 0)  = 1
      * </pre>
      *
-     * @param str          the string to convert, may be null.
-     * @param defaultValue the default value.
-     * @return the int represented by the string, or the default if conversion fails.
+     * @param str          The string to convert, may be null.
+     * @param defaultValue The default value.
+     * @return The int represented by the string, or the default if conversion fails.
      * @since 2.1
      */
     public static int toInt(final String str, final int defaultValue) {
@@ -1547,8 +1488,8 @@ public class NumberUtils {
      *   NumberUtils.toLong("1")  = 1L
      * </pre>
      *
-     * @param str the string to convert, may be null.
-     * @return the long represented by the string, or {@code 0} if conversion fails.
+     * @param str The string to convert, may be null.
+     * @return The long represented by the string, or {@code 0} if conversion fails.
      * @since 2.1
      */
     public static long toLong(final String str) {
@@ -1568,9 +1509,9 @@ public class NumberUtils {
      *   NumberUtils.toLong("1", 0L)  = 1L
      * </pre>
      *
-     * @param str          the string to convert, may be null.
-     * @param defaultValue the default value.
-     * @return the long represented by the string, or the default if conver sion fails.
+     * @param str          The string to convert, may be null.
+     * @param defaultValue The default value.
+     * @return The long represented by the string, or the default if conversion fails.
      * @since 2.1
      */
     public static long toLong(final String str, final long defaultValue) {
@@ -1589,8 +1530,8 @@ public class NumberUtils {
      * Note, the scale of a {@link BigDecimal} is the number of digits to the right of the decimal point.
      * </p>
      *
-     * @param value the {@link BigDecimal} to convert, may be null.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value The {@link BigDecimal} to convert, may be null.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final BigDecimal value) {
@@ -1601,10 +1542,10 @@ public class NumberUtils {
      * Converts a {@link BigDecimal} to a {@link BigDecimal} whose scale is the specified value with a {@link RoundingMode} applied. If the input {@code value}
      * is {@code null}, we simply return {@code BigDecimal.ZERO}.
      *
-     * @param value        the {@link BigDecimal} to convert, may be null.
-     * @param scale        the number of digits to the right of the decimal point.
-     * @param roundingMode a rounding behavior for numerical operations capable of discarding precision.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value        The {@link BigDecimal} to convert, may be null.
+     * @param scale        The number of digits to the right of the decimal point.
+     * @param roundingMode A rounding behavior for numerical operations capable of discarding precision.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final BigDecimal value, final int scale, final RoundingMode roundingMode) {
@@ -1622,8 +1563,8 @@ public class NumberUtils {
      * Note, the scale of a {@link BigDecimal} is the number of digits to the right of the decimal point.
      * </p>
      *
-     * @param value the {@link Double} to convert, may be null.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value The {@link Double} to convert, may be null.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final Double value) {
@@ -1634,10 +1575,10 @@ public class NumberUtils {
      * Converts a {@link Double} to a {@link BigDecimal} whose scale is the specified value with a {@link RoundingMode} applied. If the input {@code value} is
      * {@code null}, we simply return {@code BigDecimal.ZERO}.
      *
-     * @param value        the {@link Double} to convert, may be null.
-     * @param scale        the number of digits to the right of the decimal point.
-     * @param roundingMode a rounding behavior for numerical operations capable of discarding precision.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value        The {@link Double} to convert, may be null.
+     * @param scale        The number of digits to the right of the decimal point.
+     * @param roundingMode A rounding behavior for numerical operations capable of discarding precision.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final Double value, final int scale, final RoundingMode roundingMode) {
@@ -1655,8 +1596,8 @@ public class NumberUtils {
      * Note, the scale of a {@link BigDecimal} is the number of digits to the right of the decimal point.
      * </p>
      *
-     * @param value the {@link Float} to convert, may be null.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value The {@link Float} to convert, may be null.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final Float value) {
@@ -1667,10 +1608,10 @@ public class NumberUtils {
      * Converts a {@link Float} to a {@link BigDecimal} whose scale is the specified value with a {@link RoundingMode} applied. If the input {@code value} is
      * {@code null}, we simply return {@code BigDecimal.ZERO}.
      *
-     * @param value        the {@link Float} to convert, may be null.
-     * @param scale        the number of digits to the right of the decimal point.
-     * @param roundingMode a rounding behavior for numerical operations capable of discarding precision.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value        The {@link Float} to convert, may be null.
+     * @param scale        The number of digits to the right of the decimal point.
+     * @param roundingMode A rounding behavior for numerical operations capable of discarding precision.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final Float value, final int scale, final RoundingMode roundingMode) {
@@ -1688,8 +1629,8 @@ public class NumberUtils {
      * Note, the scale of a {@link BigDecimal} is the number of digits to the right of the decimal point.
      * </p>
      *
-     * @param value the {@link String} to convert, may be null.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value The {@link String} to convert, may be null.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final String value) {
@@ -1700,10 +1641,10 @@ public class NumberUtils {
      * Converts a {@link String} to a {@link BigDecimal} whose scale is the specified value with a {@link RoundingMode} applied. If the input {@code value} is
      * {@code null}, we simply return {@code BigDecimal.ZERO}.
      *
-     * @param value        the {@link String} to convert, may be null.
-     * @param scale        the number of digits to the right of the decimal point.
-     * @param roundingMode a rounding behavior for numerical operations capable of discarding precision.
-     * @return the scaled, with appropriate rounding, {@link BigDecimal}.
+     * @param value        The {@link String} to convert, may be null.
+     * @param scale        The number of digits to the right of the decimal point.
+     * @param roundingMode A rounding behavior for numerical operations capable of discarding precision.
+     * @return The scaled, with appropriate rounding, {@link BigDecimal}.
      * @since 3.8
      */
     public static BigDecimal toScaledBigDecimal(final String value, final int scale, final RoundingMode roundingMode) {
@@ -1726,8 +1667,8 @@ public class NumberUtils {
      *   NumberUtils.toShort("1")  = 1
      * </pre>
      *
-     * @param str the string to convert, may be null.
-     * @return the short represented by the string, or {@code zero} if conversion fails.
+     * @param str The string to convert, may be null.
+     * @return The short represented by the string, or {@code zero} if conversion fails.
      * @since 2.5
      */
     public static short toShort(final String str) {
@@ -1747,9 +1688,9 @@ public class NumberUtils {
      *   NumberUtils.toShort("1", 0)  = 1
      * </pre>
      *
-     * @param str          the string to convert, may be null.
-     * @param defaultValue the default value.
-     * @return the short represented by the string, or the default if conversion fails.
+     * @param str          The string to convert, may be null.
+     * @param defaultValue The default value.
+     * @return The short represented by the string, or the default if conversion fails.
      * @since 2.5
      */
     public static short toShort(final String str, final short defaultValue) {
@@ -1763,31 +1704,13 @@ public class NumberUtils {
     /**
      * Checks if the specified array is neither null nor empty.
      *
-     * @param array the array to check.
-     * @throws IllegalArgumentException if {@code array} is empty.
-     * @throws NullPointerException     if {@code array} is {@code null}.
+     * @param array The array to check.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
+     * @throws NullPointerException     Thrown if {@code array} is {@code null}.
      */
     private static void validateArray(final Object array) {
         Objects.requireNonNull(array, "array");
         Validate.isTrue(Array.getLength(array) != 0, "Array cannot be empty.");
-    }
-
-    private static boolean withDecimalsParsing(final String str, final int beginIdx) {
-        int decimalPoints = 0;
-        for (int i = beginIdx; i < str.length(); i++) {
-            final char ch = str.charAt(i);
-            final boolean isDecimalPoint = ch == '.';
-            if (isDecimalPoint) {
-                decimalPoints++;
-            }
-            if (decimalPoints > 1) {
-                return false;
-            }
-            if (!isDecimalPoint && !Character.isDigit(ch)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

@@ -14,16 +14,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package org.apache.commons.lang3;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.commons.lang3.builder.ToStringStyle;
+import org.apache.commons.lang3.junit.DefaultLocaleExtension;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * All tests subclass this test.
+ *
+ * <p>
+ * Locale restoration is registered here so it captures defaults before subclass extensions and restores them after those extensions finish.
+ * </p>
  */
+@ExtendWith(DefaultLocaleExtension.class)
 public class AbstractLangTest {
 
     /**
@@ -34,5 +42,4 @@ public class AbstractLangTest {
         assertTrue(ToStringStyle.getRegistry().isEmpty(), "Expected null, actual: " + ToStringStyle.getRegistry());
         // TODO Do more to make sure memory is not retained, maybe like Log4j checks for it.
     }
-
 }

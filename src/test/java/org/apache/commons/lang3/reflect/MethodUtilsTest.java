@@ -20,31 +20,39 @@ import static org.apache.commons.lang3.LangAssertions.assertNullPointerException
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.awt.Color;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.AbstractLangTest;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.ClassUtils.Interfaces;
+import org.apache.commons.lang3.JavaVersion;
+import org.apache.commons.lang3.SystemUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.commons.lang3.mutable.Mutable;
 import org.apache.commons.lang3.mutable.MutableObject;
@@ -58,6 +66,8 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -118,6 +128,12 @@ class MethodUtilsTest extends AbstractLangTest {
 
         public void testMethod4(final Long aLong, final Long anotherLong) {
         }
+
+        public void testMethod5(final Integer anInteger) {
+        }
+
+        public void testMethod5(final Number aNumber) {
+        }
     }
 
     private static final class GetMatchingMethodImpl extends AbstractGetMatchingMethod {
@@ -148,10 +164,16 @@ class MethodUtilsTest extends AbstractLangTest {
         }
     }
 
+    static class InstanceLabel implements StaticLabel {
+        public String label() {
+            return "instance";
+        }
+    }
     interface InterfaceGetMatchingMethod {
         default void testMethod6() {
         }
     }
+
     private static final class MethodDescriptor {
         final Class<?> declaringClass;
         final String name;
@@ -161,6 +183,21 @@ class MethodUtilsTest extends AbstractLangTest {
             this.declaringClass = declaringClass;
             this.name = name;
             this.parameterTypes = parameterTypes;
+        }
+    }
+
+    public static class NullParameterTypesBean {
+
+        public void overloaded(final Object... args) {
+        }
+
+        public void overloaded(final String... args) {
+        }
+
+        public void single(final String... args) {
+        }
+
+        private void zero() {
         }
     }
 
@@ -182,6 +219,68 @@ class MethodUtilsTest extends AbstractLangTest {
 
     public static class PublicImpl2OfPackagePrivateEmptyInterface implements PackagePrivateEmptyInterface {
         // empty
+    }
+
+    static class StaticChild extends StaticParent {
+        public static String who() {
+            return "child";
+        }
+    }
+
+    public interface StaticLabel {
+        static String label() {
+            return "interface";
+        }
+    }
+
+    public static class StaticOverloadBean extends StaticOverloadParent {
+        public static String choose(final Number value) {
+            return "static";
+        }
+
+        public static String varargs(final Number... values) {
+            return "static varargs";
+        }
+
+        public static String widen(final long value) {
+            return "static long";
+        }
+
+        public String choose(final Integer value) {
+            return "instance";
+        }
+
+        public String inherited(final Integer value) {
+            return "instance";
+        }
+
+        public String instanceOnly() {
+            return "instance";
+        }
+
+        public String instanceOnly(final Number value) {
+            return "instance";
+        }
+
+        public String varargs(final Integer... values) {
+            return "instance varargs";
+        }
+
+        public String widen(final int value) {
+            return "instance int";
+        }
+    }
+
+    public static class StaticOverloadParent {
+        public static String inherited(final Number value) {
+            return "inherited static";
+        }
+    }
+
+    public static class StaticParent {
+        public static String who() {
+            return "parent";
+        }
     }
 
     public static class TestBean {
@@ -274,10 +373,6 @@ class MethodUtilsTest extends AbstractLangTest {
 
         public static String staticPackagePrivateEmptyInterface(final PackagePrivateEmptyInterface... args) {
             return "static PackagePrivateEmptyInterface...";
-        }
-
-        public String packagePrivateEmptyInterface(final PackagePrivateEmptyInterface... args) {
-            return "PackagePrivateEmptyInterface...";
         }
 
         public static String varOverload(final Boolean... args) {
@@ -413,12 +508,20 @@ class MethodUtilsTest extends AbstractLangTest {
             return "int, long...";
         }
 
+        public int intStringStringVarArg(final int first, final String second, final String... rest) {
+            return rest.length;
+        }
+
         public String intStringVarArg(final int intArg, final String... args) {
             return "int, String...";
         }
 
         public void oneParameter(final String s) {
             // empty
+        }
+
+        public String packagePrivateEmptyInterface(final PackagePrivateEmptyInterface... args) {
+            return "PackagePrivateEmptyInterface...";
         }
 
         @SuppressWarnings("unused")
@@ -532,6 +635,118 @@ class MethodUtilsTest extends AbstractLangTest {
         // empty
     }
 
+    /**
+     * Declares varargs methods that report what they receive.
+     */
+    public static class VarArgsReceiver {
+
+        public static Integer[] staticIntegers(final Integer... values) {
+            return values;
+        }
+
+        public static int staticObjects(final Object... values) {
+            return values.length;
+        }
+
+        public static Object[] staticObjectsArray(final Object... values) {
+            return values;
+        }
+
+        public Boolean[] boxed(final Boolean... values) {
+            return values;
+        }
+
+        public Byte[] boxed(final Byte... values) {
+            return values;
+        }
+
+        public Character[] boxed(final Character... values) {
+            return values;
+        }
+
+        public Double[] boxed(final Double... values) {
+            return values;
+        }
+
+        public Float[] boxed(final Float... values) {
+            return values;
+        }
+
+        public Integer[] boxed(final Integer... values) {
+            return values;
+        }
+
+        public Long[] boxed(final Long... values) {
+            return values;
+        }
+
+        public Short[] boxed(final Short... values) {
+            return values;
+        }
+
+        public double[] doubles(final double... values) {
+            return values;
+        }
+
+        public String integers(final Integer... values) {
+            return Arrays.toString(values);
+        }
+
+        public String ints(final int... values) {
+            return Arrays.toString(values);
+        }
+
+        public long[] longs(final long... values) {
+            return values;
+        }
+
+        public int objects(final Object... values) {
+            return values.length;
+        }
+
+        public Object[] objectsArray(final Object... values) {
+            return values;
+        }
+
+        public String overloaded(final CharSequence... values) {
+            return "CharSequence[]";
+        }
+
+        public String overloaded(final Object value) {
+            return "Object";
+        }
+
+        public CharSequence[] prefixedSequences(final int prefix, final CharSequence... values) {
+            assertEquals(7, prefix);
+            return values;
+        }
+
+        private CharSequence[] privateSequences(final CharSequence... values) {
+            return values;
+        }
+
+        public Object replaceFirst(final Object replacement, final Object... values) {
+            values[0] = replacement;
+            return values;
+        }
+
+        public int sequences(final CharSequence... values) {
+            return values.length;
+        }
+    }
+
+    static Stream<Arguments> boxedVarArgs() {
+        return Stream.of(
+                Arguments.of(Boolean.class, Boolean.TRUE),
+                Arguments.of(Byte.class, Byte.valueOf((byte) 1)),
+                Arguments.of(Character.class, Character.valueOf('a')),
+                Arguments.of(Double.class, Double.valueOf(1)),
+                Arguments.of(Float.class, Float.valueOf(1)),
+                Arguments.of(Integer.class, Integer.valueOf(1000)),
+                Arguments.of(Long.class, Long.valueOf(1000)),
+                Arguments.of(Short.class, Short.valueOf((short) 1000)));
+    }
+
     private final Map<Class<?>, Class<?>[]> classCache = new HashMap<>();
 
     private TestBean testBean;
@@ -604,6 +819,18 @@ class MethodUtilsTest extends AbstractLangTest {
         assertNull(MethodUtils.getAccessibleMethod(TestBean.class.getDeclaredMethod("privateStuff")));
         assertNull(MethodUtils.getAccessibleMethod(TestBean.class, TestBean.class.getDeclaredMethod("privateStuff")));
         assertNull(MethodUtils.getAccessibleMethod(TestBeanSubclass.class, TestBean.class.getDeclaredMethod("privateStuff")));
+    }
+
+    @Test
+    void testGetAccessibleMethodNullClass() throws NoSuchMethodException {
+        assertNull(MethodUtils.getAccessibleMethod(null, String.class.getMethod("length")));
+    }
+
+    @Test
+    void testGetAccessibleMethodNullMethod() {
+        assertNull(MethodUtils.getAccessibleMethod((Method) null));
+        assertNull(MethodUtils.getAccessibleMethod(null, (Method) null));
+        assertNull(MethodUtils.getAccessibleMethod(String.class, (Method) null));
     }
 
     @Test
@@ -699,8 +926,7 @@ class MethodUtilsTest extends AbstractLangTest {
 
     @Test
     void testGetAnnotationIllegalArgumentException1() {
-        assertNullPointerException(
-                () -> MethodUtils.getAnnotation(FieldUtilsTest.class.getDeclaredMethods()[0], null, true, true));
+        assertNullPointerException(() -> MethodUtils.getAnnotation(FieldUtilsTest.class.getDeclaredMethods()[0], null, true, true));
     }
 
     @Test
@@ -715,76 +941,50 @@ class MethodUtilsTest extends AbstractLangTest {
 
     @Test
     void testGetAnnotationNotSearchSupersAndNotIgnoreAccess() throws NoSuchMethodException {
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"),
-                Annotated.class, false, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class,
-                false, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"),
-                Annotated.class, false, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"),
-                Annotated.class, false, false));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"),
-                Annotated.class, false, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"), Annotated.class, false, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class, false, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"), Annotated.class, false, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"), Annotated.class, false, false));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"), Annotated.class, false, false));
     }
 
     @Test
     void testGetAnnotationNotSearchSupersButIgnoreAccess() throws NoSuchMethodException {
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"),
-                Annotated.class, false, true));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class,
-                false, true));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"),
-                Annotated.class, false, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"),
-                Annotated.class, false, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"),
-                Annotated.class, false, true));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"), Annotated.class, false, true));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class, false, true));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"), Annotated.class, false, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"), Annotated.class, false, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"), Annotated.class, false, true));
     }
 
     @Test
     void testGetAnnotationSearchSupersAndIgnoreAccess() throws NoSuchMethodException {
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class,
-                true, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"),
-                Annotated.class, true, true));
-
-        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentNotAnnotatedMethod", String.class),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentProtectedAnnotatedMethod", String.class),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getDeclaredMethod("privateAnnotatedMethod", String.class),
-                Annotated.class, true, true));
-        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("publicAnnotatedMethod", String.class),
-                Annotated.class, true, true));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"), Annotated.class, true, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class, true, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"), Annotated.class, true, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"), Annotated.class, true, true));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"), Annotated.class, true, true));
+        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentNotAnnotatedMethod", String.class), Annotated.class, true, true));
+        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentProtectedAnnotatedMethod", String.class), Annotated.class, true,
+                true));
+        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getDeclaredMethod("privateAnnotatedMethod", String.class), Annotated.class, true,
+                true));
+        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("publicAnnotatedMethod", String.class), Annotated.class, true, true));
     }
 
     @Test
     void testGetAnnotationSearchSupersButNotIgnoreAccess() throws NoSuchMethodException {
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"),
-                Annotated.class, true, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class,
-                true, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"),
-                Annotated.class, true, false));
-        assertNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"),
-                Annotated.class, true, false));
-        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"),
-                Annotated.class, true, false));
-
-        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentNotAnnotatedMethod", String.class),
-                Annotated.class, true, false));
-        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentProtectedAnnotatedMethod", String.class),
-                Annotated.class, true, false));
-        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getDeclaredMethod("privateAnnotatedMethod", String.class),
-                Annotated.class, true, false));
-        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("publicAnnotatedMethod", String.class),
-                Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentNotAnnotatedMethod"), Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("doIt"), Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("parentProtectedAnnotatedMethod"), Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(PublicChild.class.getDeclaredMethod("privateAnnotatedMethod"), Annotated.class, true, false));
+        assertNotNull(MethodUtils.getAnnotation(PublicChild.class.getMethod("publicAnnotatedMethod"), Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentNotAnnotatedMethod", String.class), Annotated.class, true, false));
+        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("parentProtectedAnnotatedMethod", String.class), Annotated.class, true,
+                false));
+        assertNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getDeclaredMethod("privateAnnotatedMethod", String.class), Annotated.class, true,
+                false));
+        assertNotNull(MethodUtils.getAnnotation(StringParameterizedChild.class.getMethod("publicAnnotatedMethod", String.class), Annotated.class, true, false));
     }
 
     @Test
@@ -822,6 +1022,40 @@ class MethodUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testGetMatchingAccessibleMethodNullParameterTypesWithVarArgs() throws Exception {
+        assertEquals(NullParameterTypesBean.class.getMethod("single", String[].class),
+                MethodUtils.getMatchingAccessibleMethod(NullParameterTypesBean.class, "single", (Class<?>[]) null));
+        assertEquals(MethodUtils.getMatchingAccessibleMethod(NullParameterTypesBean.class, "single"),
+                MethodUtils.getMatchingAccessibleMethod(NullParameterTypesBean.class, "single", (Class<?>[]) null));
+        assertEquals(NullParameterTypesBean.class.getMethod("overloaded", Object[].class),
+                MethodUtils.getMatchingAccessibleMethod(NullParameterTypesBean.class, "overloaded", (Class<?>[]) null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {TestMutable.class, TestMutableSubclass.class})
+    void testGetMatchingAccessibleMethodOnNonPublicClass(final Class<?> clazz) {
+        assertSame(Mutable.class, MethodUtils.getMatchingAccessibleMethod(clazz, "getValue").getDeclaringClass());
+        assertSame(Mutable.class,
+                MethodUtils.getMatchingAccessibleMethod(clazz, "setValue", Object.class).getDeclaringClass());
+    }
+
+    @Test
+    void testGetMatchingAccessibleMethodOnNonPublicJdkClass() {
+        assertSame(List.class,
+                MethodUtils.getMatchingAccessibleMethod(Collections.emptyList().getClass(), "size").getDeclaringClass());
+        assertSame(List.class,
+                MethodUtils.getMatchingAccessibleMethod(Arrays.asList(1, 2).getClass(), "size").getDeclaringClass());
+        assertSame(Map.class,
+                MethodUtils.getMatchingAccessibleMethod(Collections.emptyMap().getClass(), "size").getDeclaringClass());
+    }
+
+    @Test
+    void testGetMatchingAccessibleMethodWithNoPublicDeclaration() {
+        assertSame(TestBeanWithInterfaces.class,
+                MethodUtils.getMatchingAccessibleMethod(TestBeanWithInterfaces.class, "foo").getDeclaringClass());
+    }
+
+    @Test
     void testGetMatchingMethod() throws NoSuchMethodException {
         assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod"), GetMatchingMethodClass.class.getMethod("testMethod"));
         assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod", Long.TYPE),
@@ -840,6 +1074,11 @@ class MethodUtilsTest extends AbstractLangTest {
         assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod3", Long.TYPE, null),
                 GetMatchingMethodClass.class.getMethod("testMethod3", Long.TYPE, Long.class));
         assertThrows(IllegalStateException.class, () -> MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod4", null, null));
+        // A primitive argument boxes to the exact wrapper overload, not to one of its supertypes.
+        assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod5", Integer.TYPE),
+                GetMatchingMethodClass.class.getMethod("testMethod5", Integer.class));
+        assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodClass.class, "testMethod5", Integer.class),
+                GetMatchingMethodClass.class.getMethod("testMethod5", Integer.class));
         assertEquals(MethodUtils.getMatchingMethod(GetMatchingMethodImpl.class, "testMethod5", RuntimeException.class),
                 GetMatchingMethodImpl.class.getMethod("testMethod5", Exception.class));
         assertEquals(GetMatchingMethodImpl.class.getMethod("testMethod6"), MethodUtils.getMatchingMethod(GetMatchingMethodImpl.class, "testMethod6"));
@@ -850,6 +1089,19 @@ class MethodUtilsTest extends AbstractLangTest {
         testMethod6 = MethodUtils.getMatchingMethod(ConcreteGetMatchingMethod22.class, "testMethod6");
         assertNotNull(testMethod6);
         assertEquals(ConcreteGetMatchingMethod22.class, testMethod6.getDeclaringClass());
+    }
+
+    @Test
+    void testGetMatchingMethodNullParameterTypes() throws NoSuchMethodException {
+        assertEquals(String.class.getMethod("length"), MethodUtils.getMatchingMethod(String.class, "length", (Class<?>[]) null));
+        assertEquals(NullParameterTypesBean.class.getDeclaredMethod("zero"),
+                MethodUtils.getMatchingMethod(NullParameterTypesBean.class, "zero", (Class<?>[]) null));
+        assertEquals(Object.class.getMethod("toString"),
+                MethodUtils.getMatchingMethod(NullParameterTypesBean.class, "toString", (Class<?>[]) null));
+        assertEquals(MethodUtils.getMatchingMethod(String.class, "length"),
+                MethodUtils.getMatchingMethod(String.class, "length", (Class<?>[]) null));
+        assertNull(MethodUtils.getMatchingMethod(String.class, "substring", (Class<?>[]) null));
+        assertNull(MethodUtils.getMatchingMethod(String.class, "missingMethod", (Class<?>[]) null));
     }
 
     @Test
@@ -874,7 +1126,6 @@ class MethodUtilsTest extends AbstractLangTest {
     @Annotated
     public void testGetMethodsListWithAnnotation() throws NoSuchMethodException {
         assertEquals(0, MethodUtils.getMethodsListWithAnnotation(Object.class, Annotated.class).size());
-
         final List<Method> methodWithAnnotation = MethodUtils.getMethodsListWithAnnotation(MethodUtilsTest.class, Annotated.class);
         assertEquals(2, methodWithAnnotation.size());
         assertTrue(methodWithAnnotation.contains(MethodUtilsTest.class.getMethod("testGetMethodsWithAnnotation")));
@@ -900,7 +1151,6 @@ class MethodUtilsTest extends AbstractLangTest {
     @Annotated
     public void testGetMethodsWithAnnotation() throws NoSuchMethodException {
         assertArrayEquals(new Method[0], MethodUtils.getMethodsWithAnnotation(Object.class, Annotated.class));
-
         final Method[] methodsWithAnnotation = MethodUtils.getMethodsWithAnnotation(MethodUtilsTest.class, Annotated.class);
         assertEquals(2, methodsWithAnnotation.length);
         assertTrue(ArrayUtils.contains(methodsWithAnnotation, MethodUtilsTest.class.getMethod("testGetMethodsWithAnnotation")));
@@ -1044,6 +1294,22 @@ class MethodUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testInvokeExactStaticMethodRejectsInstanceMethod() {
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeExactStaticMethod(StaticOverloadBean.class, "choose", Integer.valueOf(1)));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeExactStaticMethod(StaticOverloadBean.class, "instanceOnly"));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeExactStaticMethod(StaticOverloadBean.class, "instanceOnly",
+                new Object[] { Integer.valueOf(1) }, new Class<?>[] { Number.class }));
+    }
+
+    @Test
+    void testInvokeExactStaticMethodSelectsStaticOverload() throws Exception {
+        assertEquals("static", MethodUtils.invokeExactStaticMethod(StaticOverloadBean.class, "choose",
+                new Object[] { Integer.valueOf(1) }, new Class<?>[] { Number.class }));
+        assertEquals("static", MethodUtils.invokeExactStaticMethod(StaticOverloadBean.class, "choose",
+                new Object[] { null }, new Class<?>[] { Number.class }));
+    }
+
+    @Test
     void testInvokeJavaVarArgsOverloadingResolution() throws Exception {
         // Primitive wrappers
         assertEquals("Byte...", MethodUtils.invokeStaticMethod(TestBean.class, "varOverload", (byte) 1, (byte) 2));
@@ -1104,12 +1370,16 @@ class MethodUtilsTest extends AbstractLangTest {
         TestBean.verify(new ImmutablePair<>("Number...", new Number[] { 17, 23, 42 }), MethodUtils.invokeMethod(testBean, "varOverloadEcho", 17, 23, 42));
         assertNullPointerException(() -> MethodUtils.invokeMethod(null, "foo", 1, 2));
         assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(testBean, null, 1, 2));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(new Object(), "nonExistent", new Object[] { "val" }, new Class<?>[] { null }));
     }
 
     @Test
     void testInvokeMethod_VarArgsWithNullValues() throws Exception {
         assertEquals("String...", MethodUtils.invokeMethod(testBean, "varOverload", "a", null, "c"));
         assertEquals("String...", MethodUtils.invokeMethod(testBean, "varOverload", "a", "b", null));
+        assertEquals("String...", MethodUtils.invokeMethod(testBean, "varOverload", new String[] { "a" }, new Class<?>[] { String.class }));
+        assertThrows(NoSuchMethodException.class,
+                () -> assertEquals("String...", MethodUtils.invokeMethod(testBean, "doesn't exist", new String[] { "a" }, new Class<?>[] { null })));
     }
 
     @Test
@@ -1129,6 +1399,19 @@ class MethodUtilsTest extends AbstractLangTest {
         assertEquals("int, int...", MethodUtils.invokeMethod(testBean, "intIntVarArg", 1, 2));
         assertEquals("int, int...", MethodUtils.invokeMethod(testBean, "intIntVarArg", 1, 2, 3));
         assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(testBean, "intLongVarArg", 1, "s1", 5));
+        // too few arguments for the fixed parameters
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(testBean, "intStringVarArg"));
+        assertNull(MethodUtils.getMatchingAccessibleMethod(TestBean.class, "intStringVarArg"));
+        assertNull(MethodUtils.getMatchingAccessibleMethod(TestBean.class, "intStringVarArg", (Class<?>[]) null));
+        assertNull(MethodUtils.getMatchingAccessibleMethod(String.class, "format", (Class<?>[]) null));
+    }
+
+    @Test
+    void testInvokeMethod2PlusVarArgs() throws Exception {
+        assertNull(MethodUtils.getMatchingAccessibleMethod(TestBean.class, "intStringStringVarArg", Integer.class));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(testBean, "intStringStringVarArg", 1));
+        assertEquals(0, MethodUtils.invokeMethod(testBean, "intStringStringVarArg", 1, "second"));
+        assertEquals(1, MethodUtils.invokeMethod(testBean, "intStringStringVarArg", 1, "second", "rest"));
     }
 
     @Test
@@ -1147,9 +1430,210 @@ class MethodUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testInvokeMethodIgnoresPrivateInterfaceMethod() throws Exception {
+        // A private interface method needs Java 9, so the pair is precompiled under src/test/resources.
+        assumeTrue(SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_9));
+        final Class<?> labels = Class.forName("org.apache.commons.lang3.reflect.testbed9.PrivateInterfaceLabels");
+        final Object bean = labels.getMethod("newBean").invoke(null);
+        assertEquals("bean", MethodUtils.invokeMethod(bean, "label"));
+        assertNull(MethodUtils.getAccessibleMethod(bean.getClass(), "label"));
+    }
+
+    @Test
+    void testInvokeMethodIgnoresStaticInterfaceMethod() throws Exception {
+        assertSame(InstanceLabel.class, MethodUtils.getMatchingAccessibleMethod(InstanceLabel.class, "label").getDeclaringClass());
+        assertEquals("instance", MethodUtils.invokeMethod(new InstanceLabel(), "label"));
+        assertNull(MethodUtils.getAccessibleMethod(InstanceLabel.class, "label"));
+    }
+
+    @Test
+    void testInvokeMethodOnNonPublicClass() throws Exception {
+        assertEquals(0, MethodUtils.invokeMethod(Collections.emptyList(), "size"));
+        assertEquals(2, MethodUtils.invokeMethod(Arrays.asList(1, 2), "size"));
+        assertEquals(0, MethodUtils.invokeMethod(Collections.emptyMap(), "size"));
+        assertEquals(0, MethodUtils.invokeMethod(Collections.unmodifiableList(new ArrayList<>()), "size"));
+        assertNull(MethodUtils.invokeMethod(new TestMutable(), "getValue"));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsArrayIdentityAndDimensions() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final String[] strings = { "a", "b" };
+        final String[] empty = {};
+        final int[][] matrix = { { 1 }, { 2 } };
+        assertSame(strings, MethodUtils.invokeMethod(receiver, "objectsArray", (Object) strings));
+        assertSame(empty, MethodUtils.invokeMethod(receiver, "objectsArray", (Object) empty));
+        assertSame(matrix, MethodUtils.invokeMethod(receiver, "objectsArray", (Object) matrix));
+        final Object[] elements = (Object[]) MethodUtils.invokeMethod(receiver, "objectsArray", strings, strings);
+        assertEquals(2, elements.length);
+        assertSame(strings, elements[0]);
+        assertSame(strings, elements[1]);
+        final Object[] wrapped = { strings };
+        assertSame(wrapped, MethodUtils.invokeMethod(receiver, "objectsArray", (Object) wrapped));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsArrayMutation() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final String[] strings = { "a", "b" };
+        assertSame(strings, MethodUtils.invokeMethod(receiver, "replaceFirst", "changed", strings));
+        assertEquals("changed", strings[0]);
+        final InvocationTargetException exception = assertThrows(InvocationTargetException.class,
+                () -> MethodUtils.invokeMethod(receiver, "replaceFirst", Integer.valueOf(1), strings));
+        assertInstanceOf(ArrayStoreException.class, exception.getCause());
+    }
+
+    @Test
+    void testInvokeMethodVarArgsAssignableArray() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final String[] strings = { "a", "b" };
+        // Like a Java call, an array assignable to the varargs array type is the varargs array itself.
+        assertEquals(2, MethodUtils.invokeMethod(receiver, "objects", (Object) strings));
+        assertEquals(2, MethodUtils.invokeMethod(receiver, "objects", (Object) new Object[] { "a", "b" }));
+        assertEquals(2, MethodUtils.invokeMethod(receiver, "sequences", (Object) strings));
+        assertEquals(2, MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticObjects", (Object) strings));
+        // An array that is not assignable to the varargs array type is a single element.
+        assertEquals(1, MethodUtils.invokeMethod(receiver, "objects", (Object) new int[] { 1, 2 }));
+        assertEquals(1, MethodUtils.invokeMethod(receiver, "objects", "a"));
+        // Individual elements still work.
+        assertEquals(2, MethodUtils.invokeMethod(receiver, "objects", "a", "b"));
+        assertEquals(2, MethodUtils.invokeMethod(receiver, "sequences", "a", "b"));
+        // The primitive array behavior is unchanged.
+        assertEquals("[1, 2]", MethodUtils.invokeMethod(receiver, "ints", (Object) new int[] { 1, 2 }));
+        assertEquals("[1, 2]", MethodUtils.invokeMethod(receiver, "ints", 1, 2));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsAssignableArrayLookup() throws Exception {
+        assertEquals(VarArgsReceiver.class.getMethod("sequences", CharSequence[].class),
+                MethodUtils.getMatchingAccessibleMethod(VarArgsReceiver.class, "sequences", String[].class));
+        assertEquals("CharSequence[]", MethodUtils.invokeMethod(new VarArgsReceiver(), "overloaded", (Object) new String[] { "a" }));
+        assertEquals("Object", MethodUtils.invokeMethod(new VarArgsReceiver(), "overloaded", new Object[] { new String[] { "a" } },
+                new Class<?>[] { Object.class }));
+    }
+
+    @ParameterizedTest
+    @MethodSource("boxedVarArgs")
+    void testInvokeMethodVarArgsBoxedIdentityAndNull(final Class<?> type, final Object value) throws Exception {
+        final Object[] actual = (Object[]) MethodUtils.invokeMethod(new VarArgsReceiver(), "boxed", new Object[] { value, null, value },
+                new Class<?>[] { type, type, type });
+        assertSame(type, actual.getClass().getComponentType());
+        assertEquals(3, actual.length);
+        assertSame(value, actual[0]);
+        assertNull(actual[1]);
+        assertSame(value, actual[2]);
+    }
+
+    @Test
+    void testInvokeMethodVarArgsDeclaredSignatureWithElements() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final Class<?>[] signature = { Object[].class };
+        for (final Object[] elements : new Object[][] { {}, { "a" }, { "a", "b" } }) {
+            assertArrayEquals(elements, (Object[]) MethodUtils.invokeMethod(receiver, "objectsArray", elements, signature));
+            assertArrayEquals(elements, (Object[]) MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticObjectsArray", elements, signature));
+        }
+        assertArrayEquals(new long[] { 1 }, (long[]) MethodUtils.invokeMethod(receiver, "longs", new Object[] { 1 }, new Class<?>[] { long[].class }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsExplicitElementType() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final String[] strings = { "a", "b" };
+        final Object[] objects = { "a", "b" };
+        for (final Object array : new Object[] { strings, objects }) {
+            final Object[] actual = (Object[]) MethodUtils.invokeMethod(receiver, "objectsArray", new Object[] { array },
+                    new Class<?>[] { Object.class });
+            assertEquals(1, actual.length);
+            assertSame(array, actual[0]);
+        }
+        final Object[] serializable = (Object[]) MethodUtils.invokeMethod(receiver, "objectsArray", new Object[] { strings },
+                new Class<?>[] { java.io.Serializable.class });
+        assertEquals(1, serializable.length);
+        assertSame(strings, serializable[0]);
+        assertSame(strings, MethodUtils.invokeMethod(receiver, "objectsArray", new Object[] { strings }, new Class<?>[] { Object[].class }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsFixedPrefix() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final String[] strings = { "a", "b" };
+        final String[] empty = {};
+        assertSame(strings, MethodUtils.invokeMethod(receiver, "prefixedSequences", 7, strings));
+        assertSame(empty, MethodUtils.invokeMethod(receiver, "prefixedSequences", 7, empty));
+        assertArrayEquals(new CharSequence[0], (CharSequence[]) MethodUtils.invokeMethod(receiver, "prefixedSequences", 7));
+        assertArrayEquals(new CharSequence[] { "a", null },
+                (CharSequence[]) MethodUtils.invokeMethod(receiver, "prefixedSequences", 7, "a", null));
+        assertNull(MethodUtils.invokeMethod(receiver, "prefixedSequences", 7, null));
+        assertArrayEquals(new CharSequence[] { null }, (CharSequence[]) MethodUtils.invokeMethod(receiver, "prefixedSequences",
+                new Object[] { 7, null }, new Class<?>[] { int.class, CharSequence.class }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsForceAccessArray() throws Exception {
+        final String[] strings = { "a", "b" };
+        assertSame(strings, MethodUtils.invokeMethod(new VarArgsReceiver(), true, "privateSequences", new Object[] { strings }));
+    }
+
+    @Test
     void testInvokeMethodVarArgsNotUniqueResolvable() throws Exception {
         assertEquals("Boolean...", MethodUtils.invokeMethod(testBean, "varOverload", new Object[] { null }));
         assertEquals("Object...", MethodUtils.invokeMethod(testBean, "varOverload", (Object[]) null));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsNullArrayAndElement() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        assertEquals("null", MethodUtils.invokeMethod(receiver, "integers", (Object) null));
+        assertEquals("null", MethodUtils.invokeMethod(receiver, "integers", new Object[] { null }, new Class<?>[] { Integer[].class }));
+        assertEquals("[null]", MethodUtils.invokeMethod(receiver, "integers", new Object[] { null }, new Class<?>[] { Integer.class }));
+        assertEquals("[null, null]", MethodUtils.invokeMethod(receiver, "integers", new Object[] { null, null }));
+        assertEquals("null", MethodUtils.invokeMethod(receiver, "ints", (Object) null));
+        assertEquals("null", MethodUtils.invokeMethod(receiver, "ints", new Object[] { null }, new Class<?>[] { int[].class }));
+        // A supplied boxed type matches the primitive element type, but its null value cannot be unboxed.
+        assertThrows(IllegalArgumentException.class,
+                () -> MethodUtils.invokeMethod(receiver, "ints", new Object[] { null }, new Class<?>[] { Integer.class }));
+        assertThrows(IllegalArgumentException.class,
+                () -> MethodUtils.invokeMethod(receiver, "ints", new Object[] { null }, new Class<?>[] { int.class }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsNullArrayAsElement() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        final Object[] args = { null };
+        final Class<?>[] types = { int[].class };
+        assertArrayEquals(receiver.objectsArray((int[]) null), (Object[]) MethodUtils.invokeMethod(receiver, "objectsArray", args, types));
+        assertArrayEquals(VarArgsReceiver.staticObjectsArray((int[]) null),
+                (Object[]) MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticObjectsArray", args, types));
+        assertNull(MethodUtils.invokeMethod(receiver, "objectsArray", args, new Class<?>[] { String[].class }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsNullBoxedElement() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        assertEquals("[1, null]", MethodUtils.invokeMethod(receiver, "integers", Integer.valueOf(1), null));
+        assertEquals("[null, 2]", MethodUtils.invokeMethod(receiver, "integers", null, Integer.valueOf(2)));
+        // A null element is still not accepted for a primitive varargs type.
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(receiver, "ints", Integer.valueOf(1), null));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsOfInterface() throws Exception {
+        // packagePrivateEmptyInterface
+        assertEquals("PackagePrivateEmptyInterface...", MethodUtils.invokeMethod(testBean, "packagePrivateEmptyInterface",
+                new PublicImpl1OfPackagePrivateEmptyInterface(), new PublicImpl2OfPackagePrivateEmptyInterface()));
+        assertEquals("PackagePrivateEmptyInterface...", MethodUtils.invokeMethod(testBean, "packagePrivateEmptyInterface", new PackagePrivateEmptyInterface() {
+            // empty
+        }, new PackagePrivateEmptyInterface() {
+            // empty
+        }));
+    }
+
+    @Test
+    void testInvokeMethodVarArgsPrimitiveWidening() throws Exception {
+        final VarArgsReceiver receiver = new VarArgsReceiver();
+        assertArrayEquals(new long[] { 1, 2, 3, 4, 5 }, (long[]) MethodUtils.invokeMethod(receiver, "longs", (byte) 1, (short) 2, (char) 3, 4, 5L));
+        assertArrayEquals(new double[] { 1, 2, 3 }, (double[]) MethodUtils.invokeMethod(receiver, "doubles", 1, 2f, 3d));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(receiver, "ints", 1L, 2L));
     }
 
     @Test
@@ -1269,6 +1753,64 @@ class MethodUtilsTest extends AbstractLangTest {
         assertEquals("static int, int...", MethodUtils.invokeMethod(testBean, "staticIntIntVarArg", 1, 2));
         assertEquals("static int, int...", MethodUtils.invokeMethod(testBean, "staticIntIntVarArg", 1, 2, 3));
         assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeMethod(testBean, "staticIntIntVarArg", 1, "s1", 5));
+        // too few arguments for the fixed parameters
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(TestBean.class, "staticIntStringVarArg"));
+        assertNull(MethodUtils.getMatchingAccessibleMethod(TestBean.class, "staticIntStringVarArg", (Class<?>[]) null));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(String.class, "format"));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(String.class, "format", (Object[]) null));
+    }
+
+    @Test
+    void testInvokeStaticMethodIgnoresInstanceOverloads() throws Exception {
+        assertEquals("static", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "choose", Integer.valueOf(1)));
+        assertEquals("static", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "choose",
+                new Object[] { Integer.valueOf(1) }, new Class<?>[] { Integer.class }));
+        assertEquals("static long", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "widen", Short.valueOf((short) 1)));
+        assertEquals("static varargs", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "varargs", Integer.valueOf(1), Integer.valueOf(2)));
+        assertEquals("inherited static", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "inherited", Integer.valueOf(1)));
+        final StaticOverloadBean bean = new StaticOverloadBean();
+        assertEquals("instance", MethodUtils.invokeMethod(bean, "choose", Integer.valueOf(1)));
+        assertEquals("instance int", MethodUtils.invokeMethod(bean, "widen", Short.valueOf((short) 1)));
+        assertEquals("instance varargs", MethodUtils.invokeMethod(bean, "varargs", Integer.valueOf(1), Integer.valueOf(2)));
+    }
+
+    @Test
+    void testInvokeStaticMethodIgnoresInstanceOverloadsWithNullArgument() throws Exception {
+        assertEquals("static", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "choose", new Object[] { null }));
+        assertEquals("static", MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "choose",
+                new Object[] { null }, new Class<?>[] { Integer.class }));
+    }
+
+    @Test
+    void testInvokeStaticMethodOnNonPublicSubclass() throws Exception {
+        // A static method hides rather than overrides, so the subclass's own declaration is invoked.
+        assertSame(StaticChild.class, MethodUtils.getMatchingAccessibleMethod(StaticChild.class, "who").getDeclaringClass());
+        assertEquals("child", MethodUtils.invokeStaticMethod(StaticChild.class, "who"));
+    }
+
+    @Test
+    void testInvokeStaticMethodRejectsInstanceMethod() {
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "instanceOnly"));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "instanceOnly", Integer.valueOf(1)));
+        assertThrows(NoSuchMethodException.class, () -> MethodUtils.invokeStaticMethod(StaticOverloadBean.class, "instanceOnly",
+                new Object[] { Integer.valueOf(1) }, new Class<?>[] { Number.class }));
+    }
+
+    @Test
+    void testInvokeStaticMethodVarArgsExplicitTypesAndNull() throws Exception {
+        final String[] strings = { "a", "b" };
+        assertSame(strings, MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticObjectsArray", (Object) strings));
+        final Object[] actual = (Object[]) MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticObjectsArray", new Object[] { strings },
+                new Class<?>[] { Object.class });
+        assertEquals(1, actual.length);
+        assertSame(strings, actual[0]);
+        final Integer value = Integer.valueOf(1000);
+        final Integer[] boxed = (Integer[]) MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticIntegers", value, null);
+        assertArrayEquals(new Integer[] { value, null }, boxed);
+        assertSame(value, boxed[0]);
+        assertNull(MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticIntegers", (Object) null));
+        assertArrayEquals(new Integer[] { null }, (Integer[]) MethodUtils.invokeStaticMethod(VarArgsReceiver.class, "staticIntegers",
+                new Object[] { null }, new Class<?>[] { Integer.class }));
     }
 
     @Test
@@ -1282,18 +1824,6 @@ class MethodUtilsTest extends AbstractLangTest {
                 }, new PackagePrivateEmptyInterface() {
                     // empty
                 }));
-    }
-
-    @Test
-    void testInvokeMethodVarArgsOfInterface() throws Exception {
-        // packagePrivateEmptyInterface
-        assertEquals("PackagePrivateEmptyInterface...", MethodUtils.invokeMethod(testBean, "packagePrivateEmptyInterface",
-                new PublicImpl1OfPackagePrivateEmptyInterface(), new PublicImpl2OfPackagePrivateEmptyInterface()));
-        assertEquals("PackagePrivateEmptyInterface...", MethodUtils.invokeMethod(testBean, "packagePrivateEmptyInterface", new PackagePrivateEmptyInterface() {
-            // empty
-        }, new PackagePrivateEmptyInterface() {
-            // empty
-        }));
     }
 
     @Test

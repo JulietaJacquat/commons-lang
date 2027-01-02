@@ -23,9 +23,11 @@ import java.util.UUID;
  * Static methods to convert a type into another, with endianness and bit ordering awareness.
  *
  * <p>
- * The methods names follow a naming rule:<br>
- * {@code <source type>[source endianness][source bit ordering]To<destination type>[destination endianness][destination bit ordering]}
+ * The methods names follow a naming rule:
  * </p>
+ * <pre>{@code
+ * <source type>[source endianness][source bit ordering]To<destination type>[destination endianness][destination bit ordering]
+ * }</pre>
  * <p>
  * Source/destination type fields is one of the following:
  * </p>
@@ -39,7 +41,9 @@ import java.util.UUID;
  * <li>uuid</li>
  * </ul>
  * <p>
- * Endianness field: little-endian is the default, in this case the field is absent. In case of big-endian, the field is "Be".<br>
+ * Endianness field: little-endian is the default, in this case the field is absent. In case of big-endian, the field is "Be".
+ * </p>
+ * <p>
  * Bit ordering: LSB0 is the default, in this case the field is absent. In case of MSB0, the field is "Msb0" (Camel-case).
  * </p>
  * <p>
@@ -81,10 +85,10 @@ public class Conversion {
      * (1, 0, 0, 0) is converted as follow: '8' (1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0) is converted to '4'.
      * </p>
      *
-     * @param src the binary to convert.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException if {@code src} is empty.
-     * @throws NullPointerException     if {@code src} is {@code null}.
+     * @param src The binary to convert.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException Thrown if {@code src} is empty.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
      */
     public static char binaryBeMsb0ToHexDigit(final boolean[] src) {
         return binaryBeMsb0ToHexDigit(src, 0);
@@ -97,12 +101,12 @@ public class Conversion {
      * (1, 0, 0, 0) with srcPos = 0 is converted as follow: '8' (1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0) with srcPos = 2 is converted to '5'.
      * </p>
      *
-     * @param src    the binary to convert.
-     * @param srcPos the position of the LSB to start the conversion.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException  if {@code src} is empty.
-     * @throws NullPointerException      if {@code src} is {@code null}.
-     * @throws IndexOutOfBoundsException if {@code srcPos} is outside the array.
+     * @param src    The binary to convert.
+     * @param srcPos The position of the LSB to start the conversion.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException  Thrown if {@code src} is empty.
+     * @throws NullPointerException      Thrown if {@code src} is {@code null}.
+     * @throws IndexOutOfBoundsException Thrown if {@code srcPos} is outside the array.
      */
     public static char binaryBeMsb0ToHexDigit(final boolean[] src, final int srcPos) {
         // JDK 9: Objects.checkIndex(int index, int length)
@@ -142,23 +146,27 @@ public class Conversion {
     /**
      * Converts binary (represented as boolean array) into a byte using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the binary to convert.
-     * @param srcPos  the position in {@code src}, in boolean unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBools} is zero or if
+     * {@code nBools} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The binary to convert.
+     * @param srcPos  The position in {@code src}, in boolean unit, from where to start the conversion.
      * @param dstInit initial value of the destination byte.
-     * @param dstPos  the position of the LSB, in bits, in the result byte.
-     * @param nBools  the number of booleans to convert.
-     * @return a byte containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools - 1 + dstPos >= 8}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBools > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result byte.
+     * @param nBools  The non-negative number of booleans to convert.
+     * @return A byte containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || nBools - 1L + dstPos >= 8)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static byte binaryToByte(final boolean[] src, final int srcPos, final byte dstInit, final int dstPos, final int nBools) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBools) {
+        if (isEmptyConversion(src.length, srcPos, nBools)) {
             return dstInit;
         }
-        if (nBools - 1 + dstPos >= Byte.SIZE) {
-            throw new IllegalArgumentException("nBools - 1 + dstPos >= 8");
-        }
+        checkBitPosition("dstPos", dstPos, nBools, 1, Byte.SIZE, "nBools - 1 + dstPos >= 8");
         byte out = dstInit;
         for (int i = 0; i < nBools; i++) {
             final int shift = i + dstPos;
@@ -176,10 +184,10 @@ public class Conversion {
      * (1, 0, 0, 0) is converted as follow: '1'.
      * </p>
      *
-     * @param src the binary to convert.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException if {@code src} is empty.
-     * @throws NullPointerException     if {@code src} is {@code null}.
+     * @param src The binary to convert.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException Thrown if {@code src} is empty.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
      */
     public static char binaryToHexDigit(final boolean[] src) {
         return binaryToHexDigit(src, 0);
@@ -192,11 +200,11 @@ public class Conversion {
      * (1, 0, 0, 0) is converted as follow: '1'.
      * </p>
      *
-     * @param src    the binary to convert.
-     * @param srcPos the position of the LSB to start the conversion.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException if {@code src} is empty.
-     * @throws NullPointerException     if {@code src} is {@code null}.
+     * @param src    The binary to convert.
+     * @param srcPos The position of the LSB to start the conversion.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException Thrown if {@code src} is empty.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
      */
     public static char binaryToHexDigit(final boolean[] src, final int srcPos) {
         if (src.length == 0) {
@@ -233,10 +241,10 @@ public class Conversion {
      * (1, 0, 0, 0) is converted as follow: '8'.
      * </p>
      *
-     * @param src the binary to convert.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException if {@code src} is empty, {@code src.length < 4} or {@code src.length > 8}.
-     * @throws NullPointerException     if {@code src} is {@code null}.
+     * @param src The binary to convert.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException Thrown if {@code src} is empty, {@code src.length < 4} or {@code src.length > 8}.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
      */
     public static char binaryToHexDigitMsb0_4bits(final boolean[] src) {
         return binaryToHexDigitMsb0_4bits(src, 0);
@@ -246,14 +254,14 @@ public class Conversion {
      * Converts binary (represented as boolean array) to a hexadecimal digit using the MSB0 bit ordering.
      *
      * <p>
-     * (1, 0, 0, 0) is converted as follow: '8' (1, 0, 0, 1, 1, 0, 1, 0) with srcPos = 3 is converted to 'D'
+     * (1, 0, 0, 0) is converted as follow: '8' (1, 0, 0, 1, 1, 0, 1, 0) with srcPos = 3 is converted to 'd'
      * </p>
      *
-     * @param src    the binary to convert.
-     * @param srcPos the position of the LSB to start the conversion.
-     * @return a hexadecimal digit representing the selected bits.
-     * @throws IllegalArgumentException if {@code src} is empty, {@code src.length > 8} or {@code src.length - srcPos < 4}.
-     * @throws NullPointerException     if {@code src} is {@code null}.
+     * @param src    The binary to convert.
+     * @param srcPos The position of the LSB to start the conversion.
+     * @return A hexadecimal digit representing the selected bits.
+     * @throws IllegalArgumentException Thrown if {@code src} is empty, {@code src.length > 8} or {@code src.length - srcPos < 4}.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
      */
     public static char binaryToHexDigitMsb0_4bits(final boolean[] src, final int srcPos) {
         if (src.length > Byte.SIZE) {
@@ -289,23 +297,27 @@ public class Conversion {
     /**
      * Converts binary (represented as boolean array) into an int using the default (little endian, LSB0) byte and bit ordering.
      *
-     * @param src     the binary to convert.
-     * @param srcPos  the position in {@code src}, in boolean unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBools} is zero or if
+     * {@code nBools} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The binary to convert.
+     * @param srcPos  The position in {@code src}, in boolean unit, from where to start the conversion.
      * @param dstInit initial value of the destination int.
-     * @param dstPos  the position of the LSB, in bits, in the result int.
-     * @param nBools  the number of booleans to convert.
-     * @return an int containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools - 1 + dstPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBools > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result int.
+     * @param nBools  The non-negative number of booleans to convert.
+     * @return An int containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || nBools - 1L + dstPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static int binaryToInt(final boolean[] src, final int srcPos, final int dstInit, final int dstPos, final int nBools) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBools) {
+        if (isEmptyConversion(src.length, srcPos, nBools)) {
             return dstInit;
         }
-        if (nBools - 1 + dstPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("nBools - 1 + dstPos >= 32");
-        }
+        checkBitPosition("dstPos", dstPos, nBools, 1, Integer.SIZE, "nBools - 1 + dstPos >= 32");
         int out = dstInit;
         for (int i = 0; i < nBools; i++) {
             final int shift = i + dstPos;
@@ -319,23 +331,27 @@ public class Conversion {
     /**
      * Converts binary (represented as boolean array) into a long using the default (little endian, LSB0) byte and bit ordering.
      *
-     * @param src     the binary to convert.
-     * @param srcPos  the position in {@code src}, in boolean unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBools} is zero or if
+     * {@code nBools} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The binary to convert.
+     * @param srcPos  The position in {@code src}, in boolean unit, from where to start the conversion.
      * @param dstInit initial value of the destination long.
-     * @param dstPos  the position of the LSB, in bits, in the result long.
-     * @param nBools  the number of booleans to convert.
-     * @return a long containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools - 1 + dstPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBools > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result long.
+     * @param nBools  The non-negative number of booleans to convert.
+     * @return A long containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || nBools - 1L + dstPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static long binaryToLong(final boolean[] src, final int srcPos, final long dstInit, final int dstPos, final int nBools) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBools) {
+        if (isEmptyConversion(src.length, srcPos, nBools)) {
             return dstInit;
         }
-        if (nBools - 1 + dstPos >= Long.SIZE) {
-            throw new IllegalArgumentException("nBools - 1 + dstPos >= 64");
-        }
+        checkBitPosition("dstPos", dstPos, nBools, 1, Long.SIZE, "nBools - 1 + dstPos >= 64");
         long out = dstInit;
         for (int i = 0; i < nBools; i++) {
             final int shift = i + dstPos;
@@ -349,23 +365,27 @@ public class Conversion {
     /**
      * Converts binary (represented as boolean array) into a short using the default (little endian, LSB0) byte and bit ordering.
      *
-     * @param src     the binary to convert.
-     * @param srcPos  the position in {@code src}, in boolean unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBools} is zero or if
+     * {@code nBools} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The binary to convert.
+     * @param srcPos  The position in {@code src}, in boolean unit, from where to start the conversion.
      * @param dstInit initial value of the destination short.
-     * @param dstPos  the position of the LSB, in bits, in the result short.
-     * @param nBools  the number of booleans to convert.
-     * @return a short containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools - 1 + dstPos >= 16}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBools > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result short.
+     * @param nBools  The non-negative number of booleans to convert.
+     * @return A short containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || nBools - 1L + dstPos >= 16)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static short binaryToShort(final boolean[] src, final int srcPos, final short dstInit, final int dstPos, final int nBools) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBools) {
+        if (isEmptyConversion(src.length, srcPos, nBools)) {
             return dstInit;
         }
-        if (nBools - 1 + dstPos >= Short.SIZE) {
-            throw new IllegalArgumentException("nBools - 1 + dstPos >= 16");
-        }
+        checkBitPosition("dstPos", dstPos, nBools, 1, Short.SIZE, "nBools - 1 + dstPos >= 16");
         short out = dstInit;
         for (int i = 0; i < nBools; i++) {
             final int shift = i + dstPos;
@@ -379,23 +399,27 @@ public class Conversion {
     /**
      * Converts an array of byte into an int using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the byte array to convert.
-     * @param srcPos  the position in {@code src}, in byte unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBytes} is zero or if
+     * {@code nBytes} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The byte array to convert.
+     * @param srcPos  The position in {@code src}, in byte unit, from where to start the conversion.
      * @param dstInit initial value of the destination int.
-     * @param dstPos  the position of the LSB, in bits, in the result int.
-     * @param nBytes  the number of bytes to convert.
-     * @return an int containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + dstPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBytes > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result int.
+     * @param nBytes  The non-negative number of bytes to convert.
+     * @return An int containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nBytes - 1L) * 8 + dstPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static int byteArrayToInt(final byte[] src, final int srcPos, final int dstInit, final int dstPos, final int nBytes) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBytes) {
+        if (isEmptyConversion(src.length, srcPos, nBytes)) {
             return dstInit;
         }
-        if ((nBytes - 1) * Byte.SIZE + dstPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + dstPos >= 32");
-        }
+        checkBitPosition("dstPos", dstPos, nBytes, Byte.SIZE, Integer.SIZE, "(nBytes - 1) * 8 + dstPos >= 32");
         int out = dstInit;
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + dstPos;
@@ -409,23 +433,27 @@ public class Conversion {
     /**
      * Converts an array of byte into a long using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the byte array to convert.
-     * @param srcPos  the position in {@code src}, in byte unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBytes} is zero or if
+     * {@code nBytes} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The byte array to convert.
+     * @param srcPos  The position in {@code src}, in byte unit, from where to start the conversion.
      * @param dstInit initial value of the destination long.
-     * @param dstPos  the position of the LSB, in bits, in the result long.
-     * @param nBytes  the number of bytes to convert.
-     * @return a long containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + dstPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBytes > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result long.
+     * @param nBytes  The non-negative number of bytes to convert.
+     * @return A long containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nBytes - 1L) * 8 + dstPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static long byteArrayToLong(final byte[] src, final int srcPos, final long dstInit, final int dstPos, final int nBytes) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBytes) {
+        if (isEmptyConversion(src.length, srcPos, nBytes)) {
             return dstInit;
         }
-        if ((nBytes - 1) * Byte.SIZE + dstPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + dstPos >= 64");
-        }
+        checkBitPosition("dstPos", dstPos, nBytes, Byte.SIZE, Long.SIZE, "(nBytes - 1) * 8 + dstPos >= 64");
         long out = dstInit;
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + dstPos;
@@ -439,23 +467,27 @@ public class Conversion {
     /**
      * Converts an array of byte into a short using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the byte array to convert.
-     * @param srcPos  the position in {@code src}, in byte unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nBytes} is zero or if
+     * {@code nBytes} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The byte array to convert.
+     * @param srcPos  The position in {@code src}, in byte unit, from where to start the conversion.
      * @param dstInit initial value of the destination short.
-     * @param dstPos  the position of the LSB, in bits, in the result short.
-     * @param nBytes  the number of bytes to convert.
-     * @return a short containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + dstPos >= 16}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nBytes > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result short.
+     * @param nBytes  The non-negative number of bytes to convert.
+     * @return A short containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nBytes - 1L) * 8 + dstPos >= 16)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static short byteArrayToShort(final byte[] src, final int srcPos, final short dstInit, final int dstPos, final int nBytes) {
-        if (src.length == 0 && srcPos == 0 || 0 == nBytes) {
+        if (isEmptyConversion(src.length, srcPos, nBytes)) {
             return dstInit;
         }
-        if ((nBytes - 1) * Byte.SIZE + dstPos >= Short.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + dstPos >= 16");
-        }
+        checkBitPosition("dstPos", dstPos, nBytes, Byte.SIZE, Short.SIZE, "(nBytes - 1) * 8 + dstPos >= 16");
         short out = dstInit;
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + dstPos;
@@ -469,11 +501,11 @@ public class Conversion {
     /**
      * Converts bytes from an array into a UUID using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the byte array to convert.
-     * @param srcPos the position in {@code src} where to copy the result from.
-     * @return a UUID.
-     * @throws NullPointerException     if {@code src} is {@code null}.
-     * @throws IllegalArgumentException if array does not contain at least 16 bytes beginning with {@code srcPos}.
+     * @param src    The byte array to convert.
+     * @param srcPos The position in {@code src} where to copy the result from.
+     * @return A UUID.
+     * @throws NullPointerException     Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException Thrown if array does not contain at least 16 bytes beginning with {@code srcPos}.
      */
     public static UUID byteArrayToUuid(final byte[] src, final int srcPos) {
         if (src.length - srcPos < 16) {
@@ -485,23 +517,21 @@ public class Conversion {
     /**
      * Converts a byte into an array of boolean using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the byte to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBools the number of booleans to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools -  1 + srcPos >= 8}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBools > dst.length}.
+     * @param src    The byte to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBools The non-negative number of booleans to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBools} is zero.
+     * @throws NullPointerException           Thrown if {@code nBools > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if {@code nBools > 0} and {@code (srcPos < 0 || nBools - 1L + srcPos >= 8)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static boolean[] byteToBinary(final byte src, final int srcPos, final boolean[] dst, final int dstPos, final int nBools) {
         if (0 == nBools) {
             return dst;
         }
-        if (nBools - 1 + srcPos >= Byte.SIZE) {
-            throw new IllegalArgumentException("nBools -  1 + srcPos >= 8");
-        }
+        checkBitPosition("srcPos", srcPos, nBools, 1, Byte.SIZE, "nBools -  1 + srcPos >= 8");
         for (int i = 0; i < nBools; i++) {
             final int shift = i + srcPos;
             dst[dstPos + i] = (0x1 & src >> shift) != 0;
@@ -510,24 +540,28 @@ public class Conversion {
     }
 
     /**
-     * Converts a byte into an array of char using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a byte into a hexadecimal string using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the byte to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dstInit the initial value for the result String.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nHexs   the number of chars to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws IllegalArgumentException        if {@code (nHexs - 1) * 4 + srcPos >= 8}.
-     * @throws StringIndexOutOfBoundsException if {@code dst.init.length() < dstPos}.
+     * <p>
+     * The result is initialized from {@code dstInit}. Converted digits replace characters starting at {@code dstPos} and are appended as needed.
+     * If {@code nHexs} is zero, {@code dstInit} is returned without validating the other arguments.
+     * </p>
+     *
+     * @param src     The byte to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dstInit The initial value for the result String.
+     * @param dstPos  The position in the result string where to start writing hexadecimal digits.
+     * @param nHexs   The non-negative number of hexadecimal digits to write.
+     * @return A {@link String} with the converted hex digits based on {@code dstInit}, or {@code dstInit} if {@code nHexs} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHexs < 0}, or if {@code nHexs > 0} and {@code (srcPos < 0 || (nHexs - 1L) * 4 + srcPos >= 8)}.
+     * @throws NullPointerException            Thrown if {@code nHexs > 0}, the source bit positions are valid, and {@code dstInit} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if {@code nHexs > 0} and {@code (dstPos < 0 || dstInit.length() < dstPos)}.
      */
     public static String byteToHex(final byte src, final int srcPos, final String dstInit, final int dstPos, final int nHexs) {
         if (0 == nHexs) {
             return dstInit;
         }
-        if ((nHexs - 1) * 4 + srcPos >= Byte.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + srcPos >= 8");
-        }
+        checkBitPosition("srcPos", srcPos, nHexs, 4, Byte.SIZE, "(nHexs - 1) * 4 + srcPos >= 8");
         final StringBuilder sb = new StringBuilder(dstInit);
         int append = sb.length();
         for (int i = 0; i < nHexs; i++) {
@@ -544,15 +578,52 @@ public class Conversion {
     }
 
     /**
+     * Checks the element count and the starting bit positions of the first and last elements in a primitive value.
+     *
+     * <p>
+     * The last element may extend beyond the most significant bit. The calculation uses {@code long} arithmetic to prevent overflow.
+     * </p>
+     *
+     * @param name           The name of the bit position parameter.
+     * @param pos            The starting bit position.
+     * @param count          The number of elements to convert.
+     * @param bitsPerElement The number of bits per element.
+     * @param width          The width of the primitive in bits.
+     * @param message        The exception message when the last element starts beyond the primitive.
+     * @throws IllegalArgumentException Thrown if {@code pos} or {@code count} is negative, or if the last element starts at or beyond {@code width}.
+     */
+    private static void checkBitPosition(final String name, final int pos, final int count, final int bitsPerElement, final int width, final String message) {
+        if (pos < 0) {
+            throw new IllegalArgumentException(name + " < 0: " + pos);
+        }
+        checkCount(count);
+        if ((count - 1L) * bitsPerElement + pos >= width) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    /**
+     * Checks that the number of elements to convert is non-negative.
+     *
+     * @param count The number of elements to convert.
+     * @throws IllegalArgumentException Thrown if {@code count} is negative.
+     */
+    private static void checkCount(final int count) {
+        if (count < 0) {
+            throw new IllegalArgumentException("count < 0: " + count);
+        }
+    }
+
+    /**
      * Converts a hexadecimal digit into binary (represented as boolean array) using the MSB0 bit ordering.
      *
      * <p>
      * '1' is converted as follow: (0, 0, 0, 1).
      * </p>
      *
-     * @param hexChar the hexadecimal digit to convert.
-     * @return a boolean array with the binary representation of {@code hexDigit}.
-     * @throws IllegalArgumentException if {@code hexDigit} is not a hexadecimal digit.
+     * @param hexChar The hexadecimal digit to convert.
+     * @return A boolean array with the binary representation of {@code hexDigit}.
+     * @throws IllegalArgumentException Thrown if {@code hexDigit} is not a hexadecimal digit.
      */
     public static boolean[] hexDigitMsb0ToBinary(final char hexChar) {
         switch (hexChar) {
@@ -606,9 +677,9 @@ public class Conversion {
      * '1' is converted to 8.
      * </p>
      *
-     * @param hexChar the hexadecimal digit to convert.
-     * @return an int equals to {@code hexDigit}.
-     * @throws IllegalArgumentException if {@code hexDigit} is not a hexadecimal digit.
+     * @param hexChar The hexadecimal digit to convert.
+     * @return An int equals to {@code hexDigit}.
+     * @throws IllegalArgumentException Thrown if {@code hexDigit} is not a hexadecimal digit.
      */
     public static int hexDigitMsb0ToInt(final char hexChar) {
         switch (hexChar) {
@@ -662,9 +733,9 @@ public class Conversion {
      * '1' is converted as follow: (1, 0, 0, 0).
      * </p>
      *
-     * @param hexChar the hexadecimal digit to convert.
-     * @return a boolean array with the binary representation of {@code hexDigit}.
-     * @throws IllegalArgumentException if {@code hexDigit} is not a hexadecimal digit.
+     * @param hexChar The hexadecimal digit to convert.
+     * @return A boolean array with the binary representation of {@code hexDigit}.
+     * @throws IllegalArgumentException Thrown if {@code hexDigit} is not a hexadecimal digit.
      */
     public static boolean[] hexDigitToBinary(final char hexChar) {
         switch (hexChar) {
@@ -715,39 +786,39 @@ public class Conversion {
      * Converts a hexadecimal digit into an int using the default (LSB0) bit ordering.
      *
      * <p>
-     * '1' is converted to 1
+     * '1' is converted to 1.
      * </p>
      *
-     * @param hexChar the hexadecimal digit to convert.
-     * @return an int equals to {@code hexDigit}.
-     * @throws IllegalArgumentException if {@code hexDigit} is not a hexadecimal digit.
+     * @param hexChar The hexadecimal digit to convert.
+     * @return An int equals to {@code hexDigit}.
+     * @throws IllegalArgumentException Thrown if {@code hexDigit} is not a hexadecimal digit.
      */
     public static int hexDigitToInt(final char hexChar) {
-        final int digit = Character.digit(hexChar, 16);
-        if (digit < 0) {
+        if (!CharUtils.isHex(hexChar)) {
             throw new IllegalArgumentException("Cannot convert '" + hexChar + "' to a hexadecimal digit");
         }
-        return digit;
+        return Character.digit(hexChar, 16);
     }
 
     /**
      * Converts a hexadecimal string into a byte using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the hexadecimal string to convert.
-     * @param srcPos  the position in {@code src}, in char unit, from where to start the conversion.
+     * @param src     The hexadecimal string to convert.
+     * @param srcPos  The position in {@code src}, in char unit, from where to start the conversion.
      * @param dstInit initial value of the destination byte.
-     * @param dstPos  the position of the LSB, in bits, in the result byte.
-     * @param nHex    the number of Chars to convert.
-     * @return a byte containing the selected bits.
-     * @throws IllegalArgumentException if {@code (nHex-1)*4+dstPos >= 8}.
+     * @param dstPos  The position of the LSB, in bits, in the result byte.
+     * @param nHex    The non-negative number of chars to convert.
+     * @return A byte containing the selected bits, or {@code dstInit} if {@code nHex} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHex < 0}, if {@code nHex > 0} and {@code (dstPos < 0 || (nHex - 1L) * 4 + dstPos >= 8)},
+     *                                         or if a selected character is not an ASCII hexadecimal digit.
+     * @throws NullPointerException            Thrown if {@code nHex > 0}, the destination bit positions are valid, and {@code src} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static byte hexToByte(final String src, final int srcPos, final byte dstInit, final int dstPos, final int nHex) {
         if (0 == nHex) {
             return dstInit;
         }
-        if ((nHex - 1) * 4 + dstPos >= Byte.SIZE) {
-            throw new IllegalArgumentException("(nHex - 1) * 4 + dstPos >= 8");
-        }
+        checkBitPosition("dstPos", dstPos, nHex, 4, Byte.SIZE, "(nHex - 1) * 4 + dstPos >= 8");
         byte out = dstInit;
         for (int i = 0; i < nHex; i++) {
             final int shift = i * 4 + dstPos;
@@ -759,23 +830,24 @@ public class Conversion {
     }
 
     /**
-     * Converts an array of char into an int using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a hexadecimal string into an int using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the hexadecimal string to convert.
-     * @param srcPos  the position in {@code src}, in char unit, from where to start the conversion.
+     * @param src     The hexadecimal string to convert.
+     * @param srcPos  The position in {@code src}, in char unit, from where to start the conversion.
      * @param dstInit initial value of the destination int.
-     * @param dstPos  the position of the LSB, in bits, in the result int.
-     * @param nHex    the number of chars to convert.
-     * @return an int containing the selected bits.
-     * @throws IllegalArgumentException if {@code (nHexs - 1) * 4 + dstPos >= 32}.
+     * @param dstPos  The position of the LSB, in bits, in the result int.
+     * @param nHex    The non-negative number of chars to convert.
+     * @return An int containing the selected bits, or {@code dstInit} if {@code nHex} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHex < 0}, if {@code nHex > 0} and {@code (dstPos < 0 || (nHex - 1L) * 4 + dstPos >= 32)},
+     *                                         or if a selected character is not an ASCII hexadecimal digit.
+     * @throws NullPointerException            Thrown if {@code nHex > 0}, the destination bit positions are valid, and {@code src} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static int hexToInt(final String src, final int srcPos, final int dstInit, final int dstPos, final int nHex) {
         if (0 == nHex) {
             return dstInit;
         }
-        if ((nHex - 1) * 4 + dstPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + dstPos >= 32");
-        }
+        checkBitPosition("dstPos", dstPos, nHex, 4, Integer.SIZE, "(nHexs - 1) * 4 + dstPos >= 32");
         int out = dstInit;
         for (int i = 0; i < nHex; i++) {
             final int shift = i * 4 + dstPos;
@@ -787,23 +859,24 @@ public class Conversion {
     }
 
     /**
-     * Converts an array of char into a long using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a hexadecimal string into a long using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the hexadecimal string to convert.
-     * @param srcPos  the position in {@code src}, in char unit, from where to start the conversion.
+     * @param src     The hexadecimal string to convert.
+     * @param srcPos  The position in {@code src}, in char unit, from where to start the conversion.
      * @param dstInit initial value of the destination long.
-     * @param dstPos  the position of the LSB, in bits, in the result long.
-     * @param nHex    the number of chars to convert.
-     * @return a long containing the selected bits.
-     * @throws IllegalArgumentException if {@code (nHexs - 1) * 4 + dstPos >= 64}.
+     * @param dstPos  The position of the LSB, in bits, in the result long.
+     * @param nHex    The non-negative number of chars to convert.
+     * @return A long containing the selected bits, or {@code dstInit} if {@code nHex} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHex < 0}, if {@code nHex > 0} and {@code (dstPos < 0 || (nHex - 1L) * 4 + dstPos >= 64)},
+     *                                         or if a selected character is not an ASCII hexadecimal digit.
+     * @throws NullPointerException            Thrown if {@code nHex > 0}, the destination bit positions are valid, and {@code src} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static long hexToLong(final String src, final int srcPos, final long dstInit, final int dstPos, final int nHex) {
         if (0 == nHex) {
             return dstInit;
         }
-        if ((nHex - 1) * 4 + dstPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + dstPos >= 64");
-        }
+        checkBitPosition("dstPos", dstPos, nHex, 4, Long.SIZE, "(nHexs - 1) * 4 + dstPos >= 64");
         long out = dstInit;
         for (int i = 0; i < nHex; i++) {
             final int shift = i * 4 + dstPos;
@@ -815,23 +888,24 @@ public class Conversion {
     }
 
     /**
-     * Converts an array of char into a short using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a hexadecimal string into a short using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the hexadecimal string to convert.
-     * @param srcPos  the position in {@code src}, in char unit, from where to start the conversion.
+     * @param src     The hexadecimal string to convert.
+     * @param srcPos  The position in {@code src}, in char unit, from where to start the conversion.
      * @param dstInit initial value of the destination short.
-     * @param dstPos  the position of the LSB, in bits, in the result short.
-     * @param nHex    the number of chars to convert.
-     * @return a short containing the selected bits.
-     * @throws IllegalArgumentException if {@code (nHexs - 1) * 4 + dstPos >= 16}.
+     * @param dstPos  The position of the LSB, in bits, in the result short.
+     * @param nHex    The non-negative number of chars to convert.
+     * @return A short containing the selected bits, or {@code dstInit} if {@code nHex} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHex < 0}, if {@code nHex > 0} and {@code (dstPos < 0 || (nHex - 1L) * 4 + dstPos >= 16)},
+     *                                         or if a selected character is not an ASCII hexadecimal digit.
+     * @throws NullPointerException            Thrown if {@code nHex > 0}, the destination bit positions are valid, and {@code src} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static short hexToShort(final String src, final int srcPos, final short dstInit, final int dstPos, final int nHex) {
         if (0 == nHex) {
             return dstInit;
         }
-        if ((nHex - 1) * 4 + dstPos >= Short.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + dstPos >= 16");
-        }
+        checkBitPosition("dstPos", dstPos, nHex, 4, Short.SIZE, "(nHexs - 1) * 4 + dstPos >= 16");
         short out = dstInit;
         for (int i = 0; i < nHex; i++) {
             final int shift = i * 4 + dstPos;
@@ -845,23 +919,27 @@ public class Conversion {
     /**
      * Converts an array of int into a long using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the int array to convert.
-     * @param srcPos  the position in {@code src}, in int unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nInts} is zero or if
+     * {@code nInts} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The int array to convert.
+     * @param srcPos  The position in {@code src}, in int unit, from where to start the conversion.
      * @param dstInit initial value of the destination long.
-     * @param dstPos  the position of the LSB, in bits, in the result long.
-     * @param nInts   the number of ints to convert.
-     * @return a long containing the selected bits.
-     * @throws IllegalArgumentException       if {@code (nInts - 1) * 32 + dstPos >= 64}.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nInts > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result long.
+     * @param nInts   The non-negative number of ints to convert.
+     * @return A long containing the selected bits.
+     * @throws IllegalArgumentException       Thrown if {@code nInts < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nInts - 1L) * 32 + dstPos >= 64)}.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static long intArrayToLong(final int[] src, final int srcPos, final long dstInit, final int dstPos, final int nInts) {
-        if (src.length == 0 && srcPos == 0 || 0 == nInts) {
+        if (isEmptyConversion(src.length, srcPos, nInts)) {
             return dstInit;
         }
-        if ((nInts - 1) * Integer.SIZE + dstPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nInts - 1) * 32 + dstPos >= 64");
-        }
+        checkBitPosition("dstPos", dstPos, nInts, Integer.SIZE, Long.SIZE, "(nInts - 1) * 32 + dstPos >= 64");
         long out = dstInit;
         for (int i = 0; i < nInts; i++) {
             final int shift = i * Integer.SIZE + dstPos;
@@ -875,23 +953,21 @@ public class Conversion {
     /**
      * Converts an int into an array of boolean using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the int to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBools the number of booleans to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools -  1 + srcPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBools > dst.length}.
+     * @param src    The int to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBools The non-negative number of booleans to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBools} is zero.
+     * @throws NullPointerException           Thrown if {@code nBools > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if {@code nBools > 0} and {@code (srcPos < 0 || nBools - 1L + srcPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static boolean[] intToBinary(final int src, final int srcPos, final boolean[] dst, final int dstPos, final int nBools) {
         if (0 == nBools) {
             return dst;
         }
-        if (nBools - 1 + srcPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("nBools -  1 + srcPos >= 32");
-        }
+        checkBitPosition("srcPos", srcPos, nBools, 1, Integer.SIZE, "nBools -  1 + srcPos >= 32");
         for (int i = 0; i < nBools; i++) {
             final int shift = i + srcPos;
             dst[dstPos + i] = (0x1 & src >> shift) != 0;
@@ -902,23 +978,22 @@ public class Conversion {
     /**
      * Converts an int into an array of byte using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the int to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBytes the number of bytes to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + srcPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBytes > dst.length}.
+     * @param src    The int to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBytes The non-negative number of bytes to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBytes} is zero.
+     * @throws NullPointerException           Thrown if {@code nBytes > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if {@code nBytes > 0} and
+     *                                        {@code (srcPos < 0 || (nBytes - 1L) * 8 + srcPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static byte[] intToByteArray(final int src, final int srcPos, final byte[] dst, final int dstPos, final int nBytes) {
         if (0 == nBytes) {
             return dst;
         }
-        if ((nBytes - 1) * Byte.SIZE + srcPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + srcPos >= 32");
-        }
+        checkBitPosition("srcPos", srcPos, nBytes, Byte.SIZE, Integer.SIZE, "(nBytes - 1) * 8 + srcPos >= 32");
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + srcPos;
             dst[dstPos + i] = (byte) (0xff & src >> shift);
@@ -927,24 +1002,28 @@ public class Conversion {
     }
 
     /**
-     * Converts an int into an array of char using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts an int into a hexadecimal string using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the int to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dstInit the initial value for the result String.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nHexs   the number of chars to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws IllegalArgumentException        if {@code (nHexs - 1) * 4 + srcPos >= 32}.
-     * @throws StringIndexOutOfBoundsException if {@code dst.init.length() < dstPos}.
+     * <p>
+     * The result is initialized from {@code dstInit}. Converted digits replace characters starting at {@code dstPos} and are appended as needed.
+     * If {@code nHexs} is zero, {@code dstInit} is returned without validating the other arguments.
+     * </p>
+     *
+     * @param src     The int to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dstInit The initial value for the result String.
+     * @param dstPos  The position in the result string where to start writing hexadecimal digits.
+     * @param nHexs   The non-negative number of hexadecimal digits to write.
+     * @return A {@link String} with the converted hex digits based on {@code dstInit}, or {@code dstInit} if {@code nHexs} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHexs < 0}, or if {@code nHexs > 0} and {@code (srcPos < 0 || (nHexs - 1L) * 4 + srcPos >= 32)}.
+     * @throws NullPointerException            Thrown if {@code nHexs > 0}, the source bit positions are valid, and {@code dstInit} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if {@code nHexs > 0} and {@code (dstPos < 0 || dstInit.length() < dstPos)}.
      */
     public static String intToHex(final int src, final int srcPos, final String dstInit, final int dstPos, final int nHexs) {
         if (0 == nHexs) {
             return dstInit;
         }
-        if ((nHexs - 1) * 4 + srcPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + srcPos >= 32");
-        }
+        checkBitPosition("srcPos", srcPos, nHexs, 4, Integer.SIZE, "(nHexs - 1) * 4 + srcPos >= 32");
         final StringBuilder sb = new StringBuilder(dstInit);
         int append = sb.length();
         for (int i = 0; i < nHexs; i++) {
@@ -970,12 +1049,12 @@ public class Conversion {
      * 1 returns '1'
      * </p>
      * <p>
-     * 10 returns 'A' and so on...
+     * 10 returns 'a' and so on...
      * </p>
      *
-     * @param nibble the 4 bits to convert.
-     * @return a hexadecimal digit representing the 4 LSB of {@code nibble}.
-     * @throws IllegalArgumentException if {@code nibble < 0} or {@code nibble > 15}.
+     * @param nibble The 4 bits to convert.
+     * @return A hexadecimal digit representing the 4 LSB of {@code nibble}.
+     * @throws IllegalArgumentException Thrown if {@code nibble < 0} or {@code nibble > 15}.
      */
     public static char intToHexDigit(final int nibble) {
         final char c = Character.forDigit(nibble, 16);
@@ -998,9 +1077,9 @@ public class Conversion {
      * 10 returns '5' and so on...
      * </p>
      *
-     * @param nibble the 4 bits to convert.
-     * @return a hexadecimal digit representing the 4 LSB of {@code nibble}.
-     * @throws IllegalArgumentException if {@code nibble < 0} or {@code nibble > 15}.
+     * @param nibble The 4 bits to convert.
+     * @return A hexadecimal digit representing the 4 LSB of {@code nibble}.
+     * @throws IllegalArgumentException Thrown if {@code nibble < 0} or {@code nibble > 15}.
      */
     public static char intToHexDigitMsb0(final int nibble) {
         switch (nibble) {
@@ -1044,23 +1123,22 @@ public class Conversion {
     /**
      * Converts an int into an array of short using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the int to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst     the destination array.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nShorts the number of shorts to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nShorts - 1) * 16 + srcPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nShorts > dst.length}.
+     * @param src     The int to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst     The destination array.
+     * @param dstPos  The position in {@code dst} where to copy the result.
+     * @param nShorts The non-negative number of shorts to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nShorts} is zero.
+     * @throws NullPointerException           Thrown if {@code nShorts > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nShorts < 0}, or if {@code nShorts > 0} and
+     *                                        {@code (srcPos < 0 || (nShorts - 1L) * 16 + srcPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static short[] intToShortArray(final int src, final int srcPos, final short[] dst, final int dstPos, final int nShorts) {
         if (0 == nShorts) {
             return dst;
         }
-        if ((nShorts - 1) * Short.SIZE + srcPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nShorts - 1) * 16 + srcPos >= 32");
-        }
+        checkBitPosition("srcPos", srcPos, nShorts, Short.SIZE, Integer.SIZE, "(nShorts - 1) * 16 + srcPos >= 32");
         for (int i = 0; i < nShorts; i++) {
             final int shift = i * Short.SIZE + srcPos;
             dst[dstPos + i] = (short) (0xffff & src >> shift);
@@ -1069,25 +1147,35 @@ public class Conversion {
     }
 
     /**
+     * Tests whether an array conversion can return the initial value without validating the destination bit position.
+     *
+     * @param srcLength The length of the source array.
+     * @param srcPos    The starting index in the source array.
+     * @param count     The number of elements to convert.
+     * @return {@code true} if {@code count == 0} or if {@code count > 0}, {@code srcLength == 0}, and {@code srcPos == 0}.
+     */
+    private static boolean isEmptyConversion(final int srcLength, final int srcPos, final int count) {
+        return count == 0 || count > 0 && srcLength == 0 && srcPos == 0;
+    }
+
+    /**
      * Converts a long into an array of boolean using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the long to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBools the number of booleans to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools -  1 + srcPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBools > dst.length}.
+     * @param src    The long to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBools The non-negative number of booleans to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBools} is zero.
+     * @throws NullPointerException           Thrown if {@code nBools > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if {@code nBools > 0} and {@code (srcPos < 0 || nBools - 1L + srcPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static boolean[] longToBinary(final long src, final int srcPos, final boolean[] dst, final int dstPos, final int nBools) {
         if (0 == nBools) {
             return dst;
         }
-        if (nBools - 1 + srcPos >= Long.SIZE) {
-            throw new IllegalArgumentException("nBools -  1 + srcPos >= 64");
-        }
+        checkBitPosition("srcPos", srcPos, nBools, 1, Long.SIZE, "nBools -  1 + srcPos >= 64");
         for (int i = 0; i < nBools; i++) {
             final int shift = i + srcPos;
             dst[dstPos + i] = (0x1 & src >> shift) != 0;
@@ -1098,23 +1186,22 @@ public class Conversion {
     /**
      * Converts a long into an array of byte using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the long to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBytes the number of bytes to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + srcPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBytes > dst.length}.
+     * @param src    The long to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBytes The non-negative number of bytes to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBytes} is zero.
+     * @throws NullPointerException           Thrown if {@code nBytes > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if {@code nBytes > 0} and
+     *                                        {@code (srcPos < 0 || (nBytes - 1L) * 8 + srcPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static byte[] longToByteArray(final long src, final int srcPos, final byte[] dst, final int dstPos, final int nBytes) {
         if (0 == nBytes) {
             return dst;
         }
-        if ((nBytes - 1) * Byte.SIZE + srcPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + srcPos >= 64");
-        }
+        checkBitPosition("srcPos", srcPos, nBytes, Byte.SIZE, Long.SIZE, "(nBytes - 1) * 8 + srcPos >= 64");
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + srcPos;
             dst[dstPos + i] = (byte) (0xff & src >> shift);
@@ -1123,24 +1210,28 @@ public class Conversion {
     }
 
     /**
-     * Converts a long into an array of char using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a long into a hexadecimal string using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the long to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dstInit the initial value for the result String.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nHexs   the number of chars to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws IllegalArgumentException        if {@code (nHexs - 1) * 4 + srcPos >= 64}.
-     * @throws StringIndexOutOfBoundsException if {@code dst.init.length() < dstPos}.
+     * <p>
+     * The result is initialized from {@code dstInit}. Converted digits replace characters starting at {@code dstPos} and are appended as needed.
+     * If {@code nHexs} is zero, {@code dstInit} is returned without validating the other arguments.
+     * </p>
+     *
+     * @param src     The long to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dstInit The initial value for the result String.
+     * @param dstPos  The position in the result string where to start writing hexadecimal digits.
+     * @param nHexs   The non-negative number of hexadecimal digits to write.
+     * @return A {@link String} with the converted hex digits based on {@code dstInit}, or {@code dstInit} if {@code nHexs} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHexs < 0}, or if {@code nHexs > 0} and {@code (srcPos < 0 || (nHexs - 1L) * 4 + srcPos >= 64)}.
+     * @throws NullPointerException            Thrown if {@code nHexs > 0}, the source bit positions are valid, and {@code dstInit} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if {@code nHexs > 0} and {@code (dstPos < 0 || dstInit.length() < dstPos)}.
      */
     public static String longToHex(final long src, final int srcPos, final String dstInit, final int dstPos, final int nHexs) {
         if (0 == nHexs) {
             return dstInit;
         }
-        if ((nHexs - 1) * 4 + srcPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + srcPos >= 64");
-        }
+        checkBitPosition("srcPos", srcPos, nHexs, 4, Long.SIZE, "(nHexs - 1) * 4 + srcPos >= 64");
         final StringBuilder sb = new StringBuilder(dstInit);
         int append = sb.length();
         for (int i = 0; i < nHexs; i++) {
@@ -1159,23 +1250,21 @@ public class Conversion {
     /**
      * Converts a long into an array of int using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the long to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nInts  the number of ints to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null} and {@code nInts > 0}.
-     * @throws IllegalArgumentException       if {@code (nInts - 1) * 32 + srcPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nInts > dst.length}.
+     * @param src    The long to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nInts  The non-negative number of ints to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nInts} is zero.
+     * @throws NullPointerException           Thrown if {@code nInts > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nInts < 0}, or if {@code nInts > 0} and {@code (srcPos < 0 || (nInts - 1L) * 32 + srcPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static int[] longToIntArray(final long src, final int srcPos, final int[] dst, final int dstPos, final int nInts) {
         if (0 == nInts) {
             return dst;
         }
-        if ((nInts - 1) * Integer.SIZE + srcPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nInts - 1) * 32 + srcPos >= 64");
-        }
+        checkBitPosition("srcPos", srcPos, nInts, Integer.SIZE, Long.SIZE, "(nInts - 1) * 32 + srcPos >= 64");
         for (int i = 0; i < nInts; i++) {
             final int shift = i * Integer.SIZE + srcPos;
             dst[dstPos + i] = (int) (0xffffffff & src >> shift);
@@ -1186,23 +1275,22 @@ public class Conversion {
     /**
      * Converts a long into an array of short using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the long to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst     the destination array.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nShorts the number of shorts to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nShorts - 1) * 16 + srcPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nShorts > dst.length}.
+     * @param src     The long to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst     The destination array.
+     * @param dstPos  The position in {@code dst} where to copy the result.
+     * @param nShorts The non-negative number of shorts to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nShorts} is zero.
+     * @throws NullPointerException           Thrown if {@code nShorts > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nShorts < 0}, or if {@code nShorts > 0} and
+     *                                        {@code (srcPos < 0 || (nShorts - 1L) * 16 + srcPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static short[] longToShortArray(final long src, final int srcPos, final short[] dst, final int dstPos, final int nShorts) {
         if (0 == nShorts) {
             return dst;
         }
-        if ((nShorts - 1) * Short.SIZE + srcPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nShorts - 1) * 16 + srcPos >= 64");
-        }
+        checkBitPosition("srcPos", srcPos, nShorts, Short.SIZE, Long.SIZE, "(nShorts - 1) * 16 + srcPos >= 64");
         for (int i = 0; i < nShorts; i++) {
             final int shift = i * Short.SIZE + srcPos;
             dst[dstPos + i] = (short) (0xffff & src >> shift);
@@ -1213,23 +1301,27 @@ public class Conversion {
     /**
      * Converts an array of short into an int using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the short array to convert.
-     * @param srcPos  the position in {@code src}, in short unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nShorts} is zero or if
+     * {@code nShorts} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The short array to convert.
+     * @param srcPos  The position in {@code src}, in short unit, from where to start the conversion.
      * @param dstInit initial value of the destination int.
-     * @param dstPos  the position of the LSB, in bits, in the result int.
-     * @param nShorts the number of shorts to convert.
-     * @return an int containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nShorts - 1) * 16 + dstPos >= 32}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nShorts > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result int.
+     * @param nShorts The non-negative number of shorts to convert.
+     * @return An int containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nShorts < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nShorts - 1L) * 16 + dstPos >= 32)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static int shortArrayToInt(final short[] src, final int srcPos, final int dstInit, final int dstPos, final int nShorts) {
-        if (src.length == 0 && srcPos == 0 || 0 == nShorts) {
+        if (isEmptyConversion(src.length, srcPos, nShorts)) {
             return dstInit;
         }
-        if ((nShorts - 1) * Short.SIZE + dstPos >= Integer.SIZE) {
-            throw new IllegalArgumentException("(nShorts - 1) * 16 + dstPos >= 32");
-        }
+        checkBitPosition("dstPos", dstPos, nShorts, Short.SIZE, Integer.SIZE, "(nShorts - 1) * 16 + dstPos >= 32");
         int out = dstInit;
         for (int i = 0; i < nShorts; i++) {
             final int shift = i * Short.SIZE + dstPos;
@@ -1243,23 +1335,27 @@ public class Conversion {
     /**
      * Converts an array of short into a long using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the short array to convert.
-     * @param srcPos  the position in {@code src}, in short unit, from where to start the conversion.
+     * <p>
+     * For a non-null {@code src}, this method returns {@code dstInit} without checking {@code dstPos} if {@code nShorts} is zero or if
+     * {@code nShorts} is positive, {@code src} is empty, and {@code srcPos} is zero.
+     * </p>
+     *
+     * @param src     The short array to convert.
+     * @param srcPos  The position in {@code src}, in short unit, from where to start the conversion.
      * @param dstInit initial value of the destination long.
-     * @param dstPos  the position of the LSB, in bits, in the result long.
-     * @param nShorts the number of shorts to convert.
-     * @return a long containing the selected bits.
-     * @throws NullPointerException           if {@code src} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nShorts - 1) * 16 + dstPos >= 64}.
-     * @throws ArrayIndexOutOfBoundsException if {@code srcPos + nShorts > src.length}.
+     * @param dstPos  The position of the LSB, in bits, in the result long.
+     * @param nShorts The non-negative number of shorts to convert.
+     * @return A long containing the selected bits.
+     * @throws NullPointerException           Thrown if {@code src} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nShorts < 0}, or if the method does not return early and
+     *                                        {@code (dstPos < 0 || (nShorts - 1L) * 16 + dstPos >= 64)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to read outside {@code src}.
      */
     public static long shortArrayToLong(final short[] src, final int srcPos, final long dstInit, final int dstPos, final int nShorts) {
-        if (src.length == 0 && srcPos == 0 || 0 == nShorts) {
+        if (isEmptyConversion(src.length, srcPos, nShorts)) {
             return dstInit;
         }
-        if ((nShorts - 1) * Short.SIZE + dstPos >= Long.SIZE) {
-            throw new IllegalArgumentException("(nShorts - 1) * 16 + dstPos >= 64");
-        }
+        checkBitPosition("dstPos", dstPos, nShorts, Short.SIZE, Long.SIZE, "(nShorts - 1) * 16 + dstPos >= 64");
         long out = dstInit;
         for (int i = 0; i < nShorts; i++) {
             final int shift = i * Short.SIZE + dstPos;
@@ -1273,24 +1369,21 @@ public class Conversion {
     /**
      * Converts a short into an array of boolean using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the short to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBools the number of booleans to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBools -  1 + srcPos >= 16}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBools > dst.length}.
+     * @param src    The short to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBools The non-negative number of booleans to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBools} is zero.
+     * @throws NullPointerException           Thrown if {@code nBools > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBools < 0}, or if {@code nBools > 0} and {@code (srcPos < 0 || nBools - 1L + srcPos >= 16)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static boolean[] shortToBinary(final short src, final int srcPos, final boolean[] dst, final int dstPos, final int nBools) {
         if (0 == nBools) {
             return dst;
         }
-        if (nBools - 1 + srcPos >= Short.SIZE) {
-            throw new IllegalArgumentException("nBools -  1 + srcPos >= 16");
-        }
-        assert nBools - 1 < Short.SIZE - srcPos;
+        checkBitPosition("srcPos", srcPos, nBools, 1, Short.SIZE, "nBools -  1 + srcPos >= 16");
         for (int i = 0; i < nBools; i++) {
             final int shift = i + srcPos;
             dst[dstPos + i] = (0x1 & src >> shift) != 0;
@@ -1301,23 +1394,22 @@ public class Conversion {
     /**
      * Converts a short into an array of byte using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the short to convert.
-     * @param srcPos the position in {@code src}, in bits, from where to start the conversion.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBytes the number of bytes to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code (nBytes - 1) * 8 + srcPos >= 16}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBytes > dst.length}.
+     * @param src    The short to convert.
+     * @param srcPos The position in {@code src}, in bits, from where to start the conversion.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBytes The non-negative number of bytes to copy to {@code dst}.
+     * @return {@code dst}, unchanged if {@code nBytes} is zero.
+     * @throws NullPointerException           Thrown if {@code nBytes > 0}, the source bit positions are valid, and {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0}, or if {@code nBytes > 0} and
+     *                                        {@code (srcPos < 0 || (nBytes - 1L) * 8 + srcPos >= 16)}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static byte[] shortToByteArray(final short src, final int srcPos, final byte[] dst, final int dstPos, final int nBytes) {
         if (0 == nBytes) {
             return dst;
         }
-        if ((nBytes - 1) * Byte.SIZE + srcPos >= Short.SIZE) {
-            throw new IllegalArgumentException("(nBytes - 1) * 8 + srcPos >= 16");
-        }
+        checkBitPosition("srcPos", srcPos, nBytes, Byte.SIZE, Short.SIZE, "(nBytes - 1) * 8 + srcPos >= 16");
         for (int i = 0; i < nBytes; i++) {
             final int shift = i * Byte.SIZE + srcPos;
             dst[dstPos + i] = (byte) (0xff & src >> shift);
@@ -1326,24 +1418,28 @@ public class Conversion {
     }
 
     /**
-     * Converts a short into an array of char using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a short into a hexadecimal string using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src     the short to convert.
-     * @param srcPos  the position in {@code src}, in bits, from where to start the conversion.
-     * @param dstInit the initial value for the result String.
-     * @param dstPos  the position in {@code dst} where to copy the result.
-     * @param nHexs   the number of chars to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws IllegalArgumentException        if {@code (nHexs - 1) * 4 + srcPos >= 16}.
-     * @throws StringIndexOutOfBoundsException if {@code dst.init.length() < dstPos}.
+     * <p>
+     * The result is initialized from {@code dstInit}. Converted digits replace characters starting at {@code dstPos} and are appended as needed.
+     * If {@code nHexs} is zero, {@code dstInit} is returned without validating the other arguments.
+     * </p>
+     *
+     * @param src     The short to convert.
+     * @param srcPos  The position in {@code src}, in bits, from where to start the conversion.
+     * @param dstInit The initial value for the result String.
+     * @param dstPos  The position in the result string where to start writing hexadecimal digits.
+     * @param nHexs   The non-negative number of hexadecimal digits to write.
+     * @return A {@link String} with the converted hex digits based on {@code dstInit}, or {@code dstInit} if {@code nHexs} is zero.
+     * @throws IllegalArgumentException        Thrown if {@code nHexs < 0}, or if {@code nHexs > 0} and {@code (srcPos < 0 || (nHexs - 1L) * 4 + srcPos >= 16)}.
+     * @throws NullPointerException            Thrown if {@code nHexs > 0}, the source bit positions are valid, and {@code dstInit} is {@code null}.
+     * @throws StringIndexOutOfBoundsException Thrown if {@code nHexs > 0} and {@code (dstPos < 0 || dstInit.length() < dstPos)}.
      */
     public static String shortToHex(final short src, final int srcPos, final String dstInit, final int dstPos, final int nHexs) {
         if (0 == nHexs) {
             return dstInit;
         }
-        if ((nHexs - 1) * 4 + srcPos >= Short.SIZE) {
-            throw new IllegalArgumentException("(nHexs - 1) * 4 + srcPos >= 16");
-        }
+        checkBitPosition("srcPos", srcPos, nHexs, 4, Short.SIZE, "(nHexs - 1) * 4 + srcPos >= 16");
         final StringBuilder sb = new StringBuilder(dstInit);
         int append = sb.length();
         for (int i = 0; i < nHexs; i++) {
@@ -1360,21 +1456,27 @@ public class Conversion {
     }
 
     /**
-     * Converts UUID into an array of byte using the default (little-endian, LSB0) byte and bit ordering.
+     * Converts a UUID into a byte array using the default (little-endian, LSB0) byte and bit ordering.
      *
-     * @param src    the UUID to convert.
-     * @param dst    the destination array.
-     * @param dstPos the position in {@code dst} where to copy the result.
-     * @param nBytes the number of bytes to copy to {@code dst}, must be smaller or equal to the width of the input (from srcPos to MSB).
-     * @return {@code dst}.
-     * @throws NullPointerException           if {@code dst} is {@code null}.
-     * @throws IllegalArgumentException       if {@code nBytes > 16}.
-     * @throws ArrayIndexOutOfBoundsException if {@code dstPos + nBytes > dst.length}.
+     * <p>
+     * The 16-byte representation starts with the most significant 64 bits of the UUID, followed by the least significant 64 bits.
+     * Each half is encoded in little-endian byte order. This method copies the first {@code nBytes} bytes of that representation.
+     * </p>
+     *
+     * @param src    The UUID to convert.
+     * @param dst    The destination array.
+     * @param dstPos The position in {@code dst} where to copy the result.
+     * @param nBytes The number of bytes to copy to {@code dst}, from 0 to 16 inclusive.
+     * @return {@code dst}, unchanged if {@code nBytes} is zero.
+     * @throws NullPointerException           Thrown if {@code 1 <= nBytes && nBytes <= 16} and either {@code src} or {@code dst} is {@code null}.
+     * @throws IllegalArgumentException       Thrown if {@code nBytes < 0 || nBytes > 16}.
+     * @throws ArrayIndexOutOfBoundsException Thrown if the conversion attempts to write outside {@code dst}.
      */
     public static byte[] uuidToByteArray(final UUID src, final byte[] dst, final int dstPos, final int nBytes) {
         if (0 == nBytes) {
             return dst;
         }
+        checkCount(nBytes);
         if (nBytes > 16) {
             throw new IllegalArgumentException("nBytes > 16");
         }

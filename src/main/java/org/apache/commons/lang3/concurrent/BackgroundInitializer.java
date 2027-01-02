@@ -31,8 +31,8 @@ import org.apache.commons.lang3.function.FailableSupplier;
  *
  * <p>
  * Applications often have to do some expensive initialization steps when they
- * are started, e.g. constructing a connection to a database, reading a
- * configuration file, etc. Doing these things in parallel can enhance
+ * are started, for example, constructing a connection to a database, reading a
+ * configuration file, and so on. Doing these things in parallel can enhance
  * performance as the CPU load can be improved. However, when access to the
  * resources initialized in a background thread is actually required,
  * synchronization has to be performed to ensure that their initialization is
@@ -78,11 +78,11 @@ import org.apache.commons.lang3.function.FailableSupplier;
  * The methods provided by {@link BackgroundInitializer} provide for minimal
  * interaction with the wrapped {@link Future} object. It is also possible to
  * obtain the {@link Future} object directly. Then the enhanced functionality
- * offered by {@link Future} can be used, e.g. to check whether the background
+ * offered by {@link Future} can be used, for example, to check whether the background
  * operation is complete or to cancel the operation.
  * </p>
  *
- * @param <T> the type of the object managed by this initializer class
+ * @param <T> The type of the object managed by this initializer class
  * @since 3.0
  */
 public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, Exception> {
@@ -118,7 +118,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
          * Sets the external executor service for executing tasks. null is a permitted value.
          *
          * @see org.apache.commons.lang3.concurrent.BackgroundInitializer#setExternalExecutor(ExecutorService)
-         * @param externalExecutor the {@link ExecutorService} to be used.
+         * @param externalExecutor The {@link ExecutorService} to be used.
          * @return {@code this} instance.
          */
         public Builder<I, T> setExternalExecutor(final ExecutorService externalExecutor) {
@@ -129,6 +129,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     }
 
     private final class InitializationTask implements Callable<T> {
+
         /** Stores the executor service to be destroyed at the end. */
         private final ExecutorService execFinally;
 
@@ -136,7 +137,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
          * Creates a new instance of {@link InitializationTask} and initializes
          * it with the {@link ExecutorService} to be destroyed at the end.
          *
-         * @param exec the {@link ExecutorService}
+         * @param exec The {@link ExecutorService}
          */
         InitializationTask(final ExecutorService exec) {
             execFinally = exec;
@@ -145,8 +146,8 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
         /**
          * Initiates initialization and returns the result.
          *
-         * @return the result object
-         * @throws Exception if an error occurs
+         * @return The result object
+         * @throws Exception Thrown if an error occurs
          */
         @Override
         public T call() throws Exception {
@@ -163,8 +164,8 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     /**
      * Creates a new builder.
      *
-     * @param <T> the type of object to build.
-     * @return a new builder.
+     * @param <T> The type of object to build.
+     * @return A new builder.
      * @since 3.14.0
      */
     public static <T> Builder<BackgroundInitializer<T>, T> builder() {
@@ -195,7 +196,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * scheduled at this service. Otherwise a new temporary {@code
      * ExecutorService} is created.
      *
-     * @param exec an external {@link ExecutorService} to be used for task.
+     * @param exec An external {@link ExecutorService} to be used for task.
      * execution
      */
     protected BackgroundInitializer(final ExecutorService exec) {
@@ -205,9 +206,9 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     /**
      * Constructs a new instance.
      *
-     * @param initializer the initializer supplier called by {@link #initialize()}.
-     * @param closer the closer consumer called by {@link #close()}.
-     * @param exec the {@link ExecutorService} to be used @see #setExternalExecutor(ExecutorService)
+     * @param initializer The initializer supplier called by {@link #initialize()}.
+     * @param closer The closer consumer called by {@link #close()}.
+     * @param exec The {@link ExecutorService} to be used @see #setExternalExecutor(ExecutorService)
      */
     private BackgroundInitializer(final FailableSupplier<T, ConcurrentException> initializer, final FailableConsumer<T, ConcurrentException> closer, final ExecutorService exec) {
         super(initializer, closer);
@@ -218,7 +219,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * Creates the {@link ExecutorService} to be used. This method is called if
      * no {@link ExecutorService} was provided at construction time.
      *
-     * @return the {@link ExecutorService} to be used.
+     * @return The {@link ExecutorService} to be used.
      */
     private ExecutorService createExecutor() {
         return Executors.newFixedThreadPool(getTaskCount());
@@ -231,9 +232,9 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * method. If a temporary {@link ExecutorService} is used, it is destroyed
      * at the end of the task.
      *
-     * @param execDestroy the {@link ExecutorService} to be destroyed by the
+     * @param execDestroy The {@link ExecutorService} to be destroyed by the
      * task.
-     * @return a task for the background initialization.
+     * @return A task for the background initialization.
      */
     private Callable<T> createTask(final ExecutorService execDestroy) {
         return new InitializationTask(execDestroy);
@@ -248,10 +249,10 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * was called causes an {@link IllegalStateException} exception to be
      * thrown.
      *
-     * @return the object produced by this initializer.
-     * @throws ConcurrentException if a checked exception occurred during
+     * @return The object produced by this initializer.
+     * @throws ConcurrentException Thrown if a checked exception occurred during
      * background processing.
-     * @throws IllegalStateException if {@link #start()} has not been called.
+     * @throws IllegalStateException Thrown if {@link #start()} has not been called.
      */
     @Override
     public T get() throws ConcurrentException {
@@ -270,11 +271,11 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     /**
      * Gets the {@link ExecutorService} that is actually used for executing
      * the background task. This method can be called after {@link #start()}
-     * (before {@code start()} it returns <strong>null</strong>). If an external executor
+     * (before {@code start()} it returns {@code null}). If an external executor
      * was set, this is also the active executor. Otherwise this method returns
      * the temporary executor that was created by this object.
      *
-     * @return the {@link ExecutorService} for executing the background task.
+     * @return The {@link ExecutorService} for executing the background task.
      */
     protected final synchronized ExecutorService getActiveExecutor() {
         return executor;
@@ -283,7 +284,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     /**
      * Gets the external {@link ExecutorService} to be used by this class.
      *
-     * @return the {@link ExecutorService}.
+     * @return The {@link ExecutorService}.
      */
     public final synchronized ExecutorService getExternalExecutor() {
         return externalExecutor;
@@ -294,12 +295,12 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * was called. Therefore this method can only be called after {@code
      * start()}.
      *
-     * @return the {@link Future} object wrapped by this initializer.
-     * @throws IllegalStateException if {@link #start()} has not been called.
+     * @return The {@link Future} object wrapped by this initializer.
+     * @throws IllegalStateException Thrown if {@link #start()} has not been called.
      */
     public synchronized Future<T> getFuture() {
         if (future == null) {
-            throw new IllegalStateException("start() must be called first!");
+            throw new IllegalStateException("start() must be called first.");
         }
         return future;
     }
@@ -313,7 +314,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * method. Therefore overriding methods should be careful with obtaining
      * other locks and return as fast as possible.
      *
-     * @return the number of background tasks required by this initializer.
+     * @return The number of background tasks required by this initializer.
      */
     protected int getTaskCount() {
         return 1;
@@ -329,11 +330,19 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
     }
 
     /**
-     * Tests whether this instance is initialized. Once initialized, always returns true.
-     * If initialization failed then the failure will be cached and this will never return
-     * true.
+     * Tests whether initialization has completed successfully.
      *
-     * @return true if initialization completed successfully, otherwise false.
+     * <p>
+     * Returns {@code false} if initialization has not started, is still running, failed, or was canceled.
+     * </p>
+     *
+     * <p>
+     * This method retrieves the result of the completed {@link Future} to check for failure. Depending on the future implementation, this retrieval may throw
+     * {@link InterruptedException} even if the result is already available. In that case, this method returns {@code false} and preserves the calling thread's
+     * interrupt status. Consequently, a call can return {@code false} even after a previous call returned {@code true}.
+     * </p>
+     *
+     * @return {@code true} if initialization completed successfully and its result could be retrieved, otherwise {@code false}.
      * @since 3.14.0
      */
     @Override
@@ -344,7 +353,10 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
         try {
             future.get();
             return true;
-        } catch (CancellationException | ExecutionException | InterruptedException e) {
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (CancellationException | ExecutionException e) {
             return false;
         }
     }
@@ -353,7 +365,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * Tests whether this {@link BackgroundInitializer} has already
      * been started.
      *
-     * @return a flag whether the {@link #start()} method has already been
+     * @return A flag whether the {@link #start()} method has already been
      * called.
      */
     public synchronized boolean isStarted() {
@@ -370,13 +382,13 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * method must be called before {@link #start()}; otherwise an exception is
      * thrown.
      *
-     * @param externalExecutor the {@link ExecutorService} to be used.
-     * @throws IllegalStateException if this initializer has already been
+     * @param externalExecutor The {@link ExecutorService} to be used.
+     * @throws IllegalStateException Thrown if this initializer has already been
      * started.
      */
     public final synchronized void setExternalExecutor(final ExecutorService externalExecutor) {
         if (isStarted()) {
-            throw new IllegalStateException("Cannot set ExecutorService after start()!");
+            throw new IllegalStateException("Cannot set ExecutorService after start().");
         }
         this.externalExecutor = externalExecutor;
     }
@@ -389,7 +401,7 @@ public class BackgroundInitializer<T> extends AbstractConcurrentInitializer<T, E
      * successful: only the first invocation of this method returns <strong>true</strong>,
      * following invocations will return <strong>false</strong>.
      *
-     * @return a flag whether the initializer could be started successfully.
+     * @return A flag whether the initializer could be started successfully.
      */
     public synchronized boolean start() {
         // Not yet started?

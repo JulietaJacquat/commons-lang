@@ -21,11 +21,11 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * A simple implementation of the <a
  * href="https://martinfowler.com/bliki/CircuitBreaker.html">Circuit Breaker</a> pattern
- * that opens if the requested increment amount is greater than a given threshold.
+ * that opens if the accumulated value exceeds a given threshold.
  *
  * <p>
- * It contains an internal counter that starts in zero, and each call increments the counter by a given amount.
- * If the threshold is zero, the circuit breaker will be in a permanent <em>open</em> state.
+ * The internal counter starts at zero. Each valid increment adds to the counter.
+ * If the threshold is zero, any valid increment, including zero, opens the circuit breaker.
  * </p>
  *
  * <p>
@@ -41,15 +41,19 @@ import java.util.concurrent.atomic.AtomicLong;
  *     if (breaker.incrementAndCheckState(memoryUsed)) {
  *         // actually handle this request
  *     } else {
- *         // do something else, e.g. send an error code
+ *         // do something else, for example, send an error code
  *     }
  * }
  * </pre>
  *
- * <p>#Thread safe#</p>
+ * <p>
+ * #Thread safe#
+ * </p>
+ *
  * @since 3.5
  */
 public class ThresholdCircuitBreaker extends AbstractCircuitBreaker<Long> {
+
     /**
      * The initial value of the internal counter.
      */
@@ -68,7 +72,7 @@ public class ThresholdCircuitBreaker extends AbstractCircuitBreaker<Long> {
     /**
      * Creates a new instance of {@link ThresholdCircuitBreaker} and initializes the threshold.
      *
-     * @param threshold the threshold.
+     * @param threshold The threshold.
      */
     public ThresholdCircuitBreaker(final long threshold) {
         this.used = new AtomicLong(INITIAL_COUNT);
@@ -86,7 +90,9 @@ public class ThresholdCircuitBreaker extends AbstractCircuitBreaker<Long> {
     /**
      * {@inheritDoc}
      *
-     * <p>Resets the internal counter back to its initial value (zero).</p>
+     * <p>
+     * Resets the internal counter back to its initial value (zero).
+     * </p>
      */
     @Override
     public void close() {
@@ -97,7 +103,7 @@ public class ThresholdCircuitBreaker extends AbstractCircuitBreaker<Long> {
     /**
      * Gets the threshold.
      *
-     * @return the threshold
+     * @return The threshold
      */
     public long getThreshold() {
         return threshold;
@@ -106,19 +112,37 @@ public class ThresholdCircuitBreaker extends AbstractCircuitBreaker<Long> {
     /**
      * {@inheritDoc}
      *
-     * <p>If the threshold is zero, the circuit breaker will be in a permanent <em>open</em> state.</p>
+     * <p>
+     * If the threshold is zero, any valid increment, including zero, opens the circuit breaker.
+     * </p>
+     * <p>
+     * Reaching a positive threshold exactly does not open the circuit breaker.
+     * If the sum would exceed {@link Long#MAX_VALUE}, the counter saturates at {@link Long#MAX_VALUE} and the circuit breaker opens.
+     * </p>
+     * <p>
+     * Rejected increments leave the counter and circuit breaker state unchanged.
+     * </p>
+     *
+     * @throws IllegalArgumentException Thrown if the increment is negative.
+     * @throws NullPointerException Thrown if the increment is null.
      */
     @Override
     public boolean incrementAndCheckState(final Long increment) {
+        final long delta = increment.longValue();
+        if (delta < 0) {
+            throw new IllegalArgumentException("Increment must not be negative: " + delta);
+        }
         if (threshold == 0) {
             open();
         }
-
-        final long used = this.used.addAndGet(increment);
-        if (used > threshold) {
+        final long previous = used.getAndAccumulate(delta, (current, add) -> {
+            final long next = current + add;
+            // Both operands are non-negative, so overflow shows up as a decrease: saturate.
+            return next < current ? Long.MAX_VALUE : next;
+        });
+        if (previous > threshold || delta > threshold - previous) {
             open();
         }
-
         return checkState();
     }
 

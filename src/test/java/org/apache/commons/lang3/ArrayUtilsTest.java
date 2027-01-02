@@ -41,6 +41,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -97,6 +98,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertNullPointerException(() -> ArrayUtils.arraycopy(arr, 0, 0, 1, Suppliers.nul()));
         assertNullPointerException(() -> ArrayUtils.arraycopy(arr, 0, 0, 1, (Supplier<String[]>) null));
     }
+
     /**
      * Tests generic array creation with parameters of same type.
      */
@@ -360,6 +362,10 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertTrue(ArrayUtils.contains(a, Double.POSITIVE_INFINITY));
         assertTrue(ArrayUtils.contains(a, Double.NEGATIVE_INFINITY));
         assertTrue(ArrayUtils.contains(a, Double.NaN));
+
+        assertTrue(ArrayUtils.contains(a, Double.POSITIVE_INFINITY, 0.1));
+        assertTrue(ArrayUtils.contains(a, Double.NEGATIVE_INFINITY, 0.1));
+        assertTrue(ArrayUtils.contains(a, Double.NaN, 0.1));
     }
 
     @Test
@@ -545,18 +551,35 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testHashCode() {
-        final long[][] array1 = {{2, 5}, {4, 5}};
-        final long[][] array2 = {{2, 5}, {4, 6}};
+        // JRE edge cases:
+        assertEquals(0, Arrays.hashCode((Object[]) null));
+        assertEquals(0, Arrays.hashCode((long[]) null));
+        assertEquals(1, Arrays.hashCode(ArrayUtils.EMPTY_OBJECT_ARRAY));
+        assertEquals(1, Arrays.hashCode(ArrayUtils.EMPTY_BOOLEAN_OBJECT_ARRAY));
+        assertEquals(0, Objects.hash((Object[]) null));
+        assertEquals(1, Objects.hash(ArrayUtils.EMPTY_OBJECT_ARRAY));
+        // Our edge cases:
+        // assertEquals(0, ArrayUtils.hashCode(null));
+        // assertEquals(1, ArrayUtils.hashCode(ArrayUtils.EMPTY_OBJECT_ARRAY));
+        // assertEquals(1, ArrayUtils.hashCode(ArrayUtils.EMPTY_BOOLEAN_OBJECT_ARRAY));
+        // General cases:
+        final long[][] array1 = { { 2, 5 }, { 4, 5 } };
+        final long[][] array2 = { { 2, 5 }, { 4, 6 } };
         assertEquals(ArrayUtils.hashCode(array1), ArrayUtils.hashCode(array1));
         assertNotEquals(ArrayUtils.hashCode(array1), ArrayUtils.hashCode(array2));
-
-        final Object[] array3 = {new String(new char[]{'A', 'B'})};
-        final Object[] array4 = {"AB"};
+        // Objects
+        final Object[] array3 = { new String(new char[] { 'A', 'B' }) };
+        final Object[] array4 = { "AB" };
         assertEquals(ArrayUtils.hashCode(array3), ArrayUtils.hashCode(array3));
         assertEquals(ArrayUtils.hashCode(array3), ArrayUtils.hashCode(array4));
-
-        final Object[] arrayA = {new boolean[]{true, false}, new int[]{6, 7}};
-        final Object[] arrayB = {new boolean[]{true, false}, new int[]{6, 7}};
+        // Primitives to Objects
+        final Object[] arrayA = { new boolean[] { true, false }, new int[] { 6, 7 } };
+        final Object[] arrayB = { new boolean[] { true, false }, new int[] { 6, 7 } };
+        // assertEquals(Arrays.hashCode(new Integer[] { 1 }), ArrayUtils.hashCode(new Integer[] { 1 }));
+        // assertEquals(Arrays.hashCode(arrayA), ArrayUtils.hashCode(arrayA));
+        // assertEquals(Arrays.hashCode(arrayB), ArrayUtils.hashCode(arrayB));
+        assertEquals(ArrayUtils.hashCode(arrayA), ArrayUtils.hashCode(arrayA));
+        assertEquals(ArrayUtils.hashCode(arrayA), ArrayUtils.hashCode(arrayB));
         assertEquals(ArrayUtils.hashCode(arrayB), ArrayUtils.hashCode(arrayA));
     }
 
@@ -1116,17 +1139,21 @@ class ArrayUtilsTest extends AbstractLangTest {
     void testIndexOfDoubleNaN() {
         final double[] array = { Double.NEGATIVE_INFINITY, Double.NaN, Double.POSITIVE_INFINITY, Double.NaN };
         assertEquals(0, ArrayUtils.indexOf(array, Double.NEGATIVE_INFINITY));
+        assertEquals(0, ArrayUtils.indexOf(array, Double.NEGATIVE_INFINITY, (double) 0));
         assertEquals(1, ArrayUtils.indexOf(array, Double.NaN));
+        assertEquals(1, ArrayUtils.indexOf(array, Double.NaN, (double) 0));
         assertEquals(2, ArrayUtils.indexOf(array, Double.POSITIVE_INFINITY));
-
+        assertEquals(2, ArrayUtils.indexOf(array, Double.POSITIVE_INFINITY, (double) 0));
     }
 
     @Test
     void testIndexOfDoubleTolerance() {
         double[] array = null;
         assertEquals(-1, ArrayUtils.indexOf(array, (double) 0, (double) 0));
+        assertEquals(-1, ArrayUtils.indexOf(array, Double.NaN, (double) 0));
         array = new double[0];
         assertEquals(-1, ArrayUtils.indexOf(array, (double) 0, (double) 0));
+        assertEquals(-1, ArrayUtils.indexOf(array, Double.NaN, (double) 0));
         array = new double[]{0, 1, 2, 3, 0};
         assertEquals(0, ArrayUtils.indexOf(array, 0, 0.3));
         assertEquals(2, ArrayUtils.indexOf(array, 2.2, 0.35));
@@ -1798,6 +1825,27 @@ class ArrayUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testLastIndexOfDoubleInfinity() {
+        final double[] array = { Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY };
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Double.POSITIVE_INFINITY));
+        assertEquals(3, ArrayUtils.lastIndexOf(array, Double.NEGATIVE_INFINITY));
+        assertEquals(0, ArrayUtils.lastIndexOf(array, Double.POSITIVE_INFINITY, 1));
+        assertEquals(1, ArrayUtils.lastIndexOf(array, Double.NEGATIVE_INFINITY, 2));
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Double.POSITIVE_INFINITY, array.length, (double) 0));
+        assertEquals(1, ArrayUtils.lastIndexOf(array, Double.NEGATIVE_INFINITY, 2, (double) 0));
+    }
+
+    @Test
+    void testLastIndexOfDoubleNaN() {
+        final double[] array = { Double.NaN, Double.NEGATIVE_INFINITY, Double.NaN, Double.POSITIVE_INFINITY };
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Double.NaN));
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Double.NaN, (double) 0));
+        assertEquals(0, ArrayUtils.lastIndexOf(array, Double.NaN, 1));
+        assertEquals(0, ArrayUtils.lastIndexOf(array, Double.NaN, 1, (double) 0));
+        assertEquals(-1, ArrayUtils.lastIndexOf(array, Double.NaN, -1));
+    }
+
+    @Test
     void testLastIndexOfDoubleTolerance() {
         double[] array = null;
         assertEquals(-1, ArrayUtils.lastIndexOf(array, (double) 0, (double) 0));
@@ -1855,6 +1903,23 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertEquals(2, ArrayUtils.lastIndexOf(array, 2));
         assertEquals(3, ArrayUtils.lastIndexOf(array, 3));
         assertEquals(-1, ArrayUtils.lastIndexOf(array, 99));
+    }
+
+    @Test
+    void testLastIndexOfFloatInfinity() {
+        final float[] array = { Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY };
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Float.POSITIVE_INFINITY));
+        assertEquals(3, ArrayUtils.lastIndexOf(array, Float.NEGATIVE_INFINITY));
+        assertEquals(0, ArrayUtils.lastIndexOf(array, Float.POSITIVE_INFINITY, 1));
+        assertEquals(1, ArrayUtils.lastIndexOf(array, Float.NEGATIVE_INFINITY, 2));
+    }
+
+    @Test
+    void testLastIndexOfFloatNaN() {
+        final float[] array = { Float.NaN, Float.NEGATIVE_INFINITY, Float.NaN, Float.POSITIVE_INFINITY };
+        assertEquals(2, ArrayUtils.lastIndexOf(array, Float.NaN));
+        assertEquals(0, ArrayUtils.lastIndexOf(array, Float.NaN, 1));
+        assertEquals(-1, ArrayUtils.lastIndexOf(array, Float.NaN, -1));
     }
 
     @Test
@@ -1967,6 +2032,12 @@ class ArrayUtilsTest extends AbstractLangTest {
 
         assertEquals(-1, ArrayUtils.lastIndexOf(array, null, -1));
         assertEquals(5, ArrayUtils.lastIndexOf(array, "0", 88));
+    }
+
+    @Test
+    void testMaxArrayLength() {
+        assertEquals(Integer.MAX_VALUE - 8, ArrayUtils.SAFE_MAX_ARRAY_LENGTH);
+        assertEquals(Integer.MAX_VALUE - 8, ArrayUtils.SOFT_MAX_ARRAY_LENGTH);
     }
 
     @Test
@@ -2736,6 +2807,47 @@ class ArrayUtilsTest extends AbstractLangTest {
         array = null;
         ArrayUtils.reverse(array, 0, 3);
         assertNull(array);
+    }
+
+    @Test
+    void testReverseRangeEndIntMinValue() {
+        // endIndexExclusive == Integer.MIN_VALUE is an undervalue (< start index), documented as no change.
+        // The unclamped `Math.min(length, end) - 1` underflowed to Integer.MAX_VALUE and indexed out of bounds.
+        final boolean[] booleans = {true, false, true};
+        ArrayUtils.reverse(booleans, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new boolean[]{true, false, true}, booleans);
+
+        final byte[] bytes = {1, 2, 3};
+        ArrayUtils.reverse(bytes, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new byte[]{1, 2, 3}, bytes);
+
+        final char[] chars = {'a', 'b', 'c'};
+        ArrayUtils.reverse(chars, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new char[]{'a', 'b', 'c'}, chars);
+
+        final double[] doubles = {1, 2, 3};
+        ArrayUtils.reverse(doubles, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new double[]{1, 2, 3}, doubles);
+
+        final float[] floats = {1, 2, 3};
+        ArrayUtils.reverse(floats, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new float[]{1, 2, 3}, floats);
+
+        final int[] ints = {1, 2, 3};
+        ArrayUtils.reverse(ints, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new int[]{1, 2, 3}, ints);
+
+        final long[] longs = {1, 2, 3};
+        ArrayUtils.reverse(longs, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new long[]{1, 2, 3}, longs);
+
+        final Object[] objects = {"a", "b", "c"};
+        ArrayUtils.reverse(objects, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new Object[]{"a", "b", "c"}, objects);
+
+        final short[] shorts = {1, 2, 3};
+        ArrayUtils.reverse(shorts, 0, Integer.MIN_VALUE);
+        assertArrayEquals(new short[]{1, 2, 3}, shorts);
     }
 
     @Test
@@ -5198,6 +5310,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleBoolean() {
+        ArrayUtils.shuffle((boolean[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BOOLEAN_ARRAY);
         // Don't use a "small" array to reduce spurious failures.
         final boolean[] array1 = { true, false, true, true, false, false, true, false, false, true, true, false, true, true, false, false, true, false, false,
                 true, true, false, true, true, false, false, true, false, false, true, false, true, true, false, true, true, false, false, true, false, false,
@@ -5209,17 +5323,27 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleBooleanRandom() {
+        ArrayUtils.shuffle((boolean[]) null, null);
+        ArrayUtils.shuffle((boolean[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BOOLEAN_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BOOLEAN_ARRAY, seededRandom());
         // Don't use a "small" array to reduce spurious failures.
         final boolean[] array1 = { true, false, true, true, false, false, true, false, false, true, true, false, true, true, false, false, true, false, false,
                 true, true, false, true, true, false, false, true, false, false, true, false, true, true, false, true, true, false, false, true, false, false,
                 false, true, true, false, false, true, false, false, true, false, true, true, false, true, true, false, false, true, false };
         final boolean[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
     }
 
     @Test
     void testShuffleByte() {
+        ArrayUtils.shuffle((byte[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BYTE_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final byte[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
@@ -5234,11 +5358,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleByteRandom() {
+        ArrayUtils.shuffle((byte[]) null, null);
+        ArrayUtils.shuffle((byte[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BYTE_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_BYTE_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final byte[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final byte[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final byte element : array2) {
@@ -5248,6 +5380,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleChar() {
+        ArrayUtils.shuffle((char[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_CHAR_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final char[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
@@ -5262,11 +5396,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleCharRandom() {
+        ArrayUtils.shuffle((char[]) null, null);
+        ArrayUtils.shuffle((char[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_CHAR_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_CHAR_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final char[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final char[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final char element : array2) {
@@ -5276,6 +5418,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleDouble() {
+        ArrayUtils.shuffle((double[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_DOUBLE_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final double[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
@@ -5290,11 +5434,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleDoubleRandom() {
+        ArrayUtils.shuffle((double[]) null, null);
+        ArrayUtils.shuffle((double[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_DOUBLE_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_DOUBLE_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final double[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
                 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final double[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final double element : array2) {
@@ -5304,6 +5456,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleFloat() {
+        ArrayUtils.shuffle((float[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_FLOAT_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final float[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
@@ -5318,11 +5472,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleFloatRandom() {
+        ArrayUtils.shuffle((float[]) null, null);
+        ArrayUtils.shuffle((float[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_FLOAT_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_FLOAT_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final float[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
                 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final float[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final float element : array2) {
@@ -5332,6 +5494,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleInt() {
+        ArrayUtils.shuffle((int[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_INT_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final int[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
@@ -5346,11 +5510,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleIntRandom() {
+        ArrayUtils.shuffle((int[]) null, null);
+        ArrayUtils.shuffle((int[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_INT_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_INT_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final int[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final int[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1);
         assertFalse(Arrays.equals(array1, array2));
         for (final int element : array2) {
@@ -5360,6 +5532,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleLong() {
+        ArrayUtils.shuffle((long[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_LONG_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final long[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
@@ -5374,11 +5548,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleLongRandom() {
+        ArrayUtils.shuffle((long[]) null, null);
+        ArrayUtils.shuffle((long[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_LONG_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_LONG_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final long[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2,
                 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final long[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final long element : array2) {
@@ -5388,6 +5570,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleShort() {
+        ArrayUtils.shuffle((short[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_SHORT_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final short[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
@@ -5402,11 +5586,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleShortRandom() {
+        ArrayUtils.shuffle((short[]) null, null);
+        ArrayUtils.shuffle((short[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_SHORT_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_SHORT_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final short[] array1 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1,
                 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
                 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         final short[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final short element : array2) {
@@ -5416,6 +5608,8 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleString() {
+        ArrayUtils.shuffle((String[]) null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_STRING_ARRAY);
         // Don't use a "small" array, reduce spurious failures.
         final String[] array1 = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2",
                 "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8",
@@ -5430,11 +5624,19 @@ class ArrayUtilsTest extends AbstractLangTest {
 
     @Test
     void testShuffleStringRandom() {
+        ArrayUtils.shuffle((String[]) null, null);
+        ArrayUtils.shuffle((String[]) null, seededRandom());
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_STRING_ARRAY, null);
+        ArrayUtils.shuffle(ArrayUtils.EMPTY_STRING_ARRAY, seededRandom());
         // Don't use a "small" array, reduce spurious failures.
         final String[] array1 = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2",
                 "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8",
                 "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" };
         final String[] array2 = ArrayUtils.clone(array1);
+        // no shuffle
+        ArrayUtils.shuffle(array1, null);
+        assertTrue(Arrays.equals(array1, array2));
+        // actual shuffle
         ArrayUtils.shuffle(array1, seededRandom());
         assertFalse(Arrays.equals(array1, array2));
         for (final String element : array2) {
@@ -5461,7 +5663,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         // data is 1 short for expected at the end
         System.arraycopy(sig, 0, data, 0, sig.length - 1);
         assertFalse(ArrayUtils.startsWith(data, sig));
-        // data is mimatched at the start
+        // data is mismatched at the start
         System.arraycopy(sig, 0, data, 0, sig.length);
         data[0] = 0;
         assertFalse(ArrayUtils.startsWith(data, sig));
@@ -5503,6 +5705,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertSame(ArrayUtils.EMPTY_BOOLEAN_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_BOOLEAN_ARRAY, 1, 2),
                 "empty array, object test");
         assertSame(ArrayUtils.EMPTY_BOOLEAN_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_BOOLEAN_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, object test");
         assertSame(ArrayUtils.EMPTY_BOOLEAN_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_BOOLEAN_ARRAY, ArrayUtils.subarray(array, 8733, 4),
                 "start overshoot, any end, object test");
@@ -5534,6 +5737,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         // empty-return tests
         assertSame(ArrayUtils.EMPTY_BYTE_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_BYTE_ARRAY, 1, 2), "empty array, object test");
         assertSame(ArrayUtils.EMPTY_BYTE_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_BYTE_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_BYTE_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_BYTE_ARRAY, ArrayUtils.subarray(array, 8733, 4), "start overshoot, any end, object test");
         // array type tests
@@ -5562,6 +5766,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         // empty-return tests
         assertSame(ArrayUtils.EMPTY_DOUBLE_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_DOUBLE_ARRAY, 1, 2), "empty array, object test");
         assertSame(ArrayUtils.EMPTY_DOUBLE_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_DOUBLE_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_DOUBLE_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_DOUBLE_ARRAY, ArrayUtils.subarray(array, 8733, 4), "start overshoot, any end, object test");
         // array type tests
@@ -5590,6 +5795,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         // empty-return tests
         assertSame(ArrayUtils.EMPTY_FLOAT_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_FLOAT_ARRAY, 1, 2), "empty array, object test");
         assertSame(ArrayUtils.EMPTY_FLOAT_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_FLOAT_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_FLOAT_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_FLOAT_ARRAY, ArrayUtils.subarray(array, 8733, 4), "start overshoot, any end, object test");
         // array type tests
@@ -5618,6 +5824,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         // empty-return tests
         assertSame(ArrayUtils.EMPTY_INT_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_INT_ARRAY, 1, 2), "empty array, object test");
         assertSame(ArrayUtils.EMPTY_INT_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_INT_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_INT_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_INT_ARRAY, ArrayUtils.subarray(array, 8733, 4), "start overshoot, any end, object test");
         // array type tests
@@ -5666,6 +5873,7 @@ class ArrayUtilsTest extends AbstractLangTest {
                 "empty array, object test");
 
         assertSame(ArrayUtils.EMPTY_LONG_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_LONG_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
 
         assertSame(ArrayUtils.EMPTY_LONG_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
 
@@ -5693,6 +5901,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertNull(ArrayUtils.subarray(nullArray, 0, 3), "null input");
         assertEquals("", StringUtils.join(ArrayUtils.subarray(ArrayUtils.EMPTY_OBJECT_ARRAY, 1, 2)), "empty array");
         assertEquals("", StringUtils.join(ArrayUtils.subarray(objectArray, 4, 2)), "start > end");
+        assertEquals("", StringUtils.join(ArrayUtils.subarray(objectArray, 2147483647, -2147483648)), "start > end");
         assertEquals("", StringUtils.join(ArrayUtils.subarray(objectArray, 3, 3)), "start == end");
         assertEquals("abcd", StringUtils.join(ArrayUtils.subarray(objectArray, -2, 4)), "start undershoot, normal end");
         assertEquals("", StringUtils.join(ArrayUtils.subarray(objectArray, 33, 4)), "start overshoot, any end");
@@ -5745,6 +5954,7 @@ class ArrayUtilsTest extends AbstractLangTest {
         assertSame(ArrayUtils.EMPTY_SHORT_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_SHORT_ARRAY, 1, 2),
                 "empty array, object test");
         assertSame(ArrayUtils.EMPTY_SHORT_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_SHORT_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_SHORT_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_SHORT_ARRAY, ArrayUtils.subarray(array, 8733, 4),
                 "start overshoot, any end, object test");
@@ -5780,6 +5990,7 @@ class ArrayUtilsTest extends AbstractLangTest {
 
         assertSame(ArrayUtils.EMPTY_CHAR_ARRAY, ArrayUtils.subarray(ArrayUtils.EMPTY_CHAR_ARRAY, 1, 2), "empty array, object test");
         assertSame(ArrayUtils.EMPTY_CHAR_ARRAY, ArrayUtils.subarray(array, 4, 1), "start > end, object test");
+        assertSame(ArrayUtils.EMPTY_CHAR_ARRAY, ArrayUtils.subarray(array, 2147483647, -2147483648), "start > end, possible overflow");
         assertSame(ArrayUtils.EMPTY_CHAR_ARRAY, ArrayUtils.subarray(array, 3, 3), "start == end, object test");
         assertSame(ArrayUtils.EMPTY_CHAR_ARRAY, ArrayUtils.subarray(array, 8733, 4), "start overshoot, any end, object test");
 

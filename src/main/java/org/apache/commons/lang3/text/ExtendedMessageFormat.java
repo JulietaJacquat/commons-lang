@@ -31,15 +31,20 @@ import org.apache.commons.lang3.Validate;
 
 /**
  * Extends {@link java.text.MessageFormat} to allow pluggable/additional formatting
- * options for embedded format elements.  Client code should specify a registry
+ * options for embedded format elements.
+ * <p>
+ * Client code should specify a registry
  * of {@link FormatFactory} instances associated with {@link String}
  * format names.  This registry will be consulted when the format elements are
  * parsed from the message pattern.  In this way custom patterns can be specified,
  * and the formats supported by {@link java.text.MessageFormat} can be overridden
  * at the format and/or format style level (see MessageFormat).  A "format element"
- * embedded in the message pattern is specified (<strong>()?</strong> signifies optionality):<br>
+ * embedded in the message pattern is specified (<strong>()?</strong> signifies optionality):
+ * </p>
+ * <p>
  * <code>{</code><em>argument-number</em><strong>(</strong>{@code ,}<em>format-name</em><b>
  * (</b>{@code ,}<em>format-style</em><strong>)?)?</strong><code>}</code>
+ * </p>
  *
  * <p>
  * <em>format-name</em> and <em>format-style</em> values are trimmed of surrounding whitespace
@@ -50,13 +55,21 @@ import org.apache.commons.lang3.Validate;
  * found is used for this format element.
  * </p>
  *
- * <p><strong>NOTICE:</strong> The various subformat mutator methods are considered unnecessary; they exist on the parent
+ * <p>
+ * Quoting follows {@link MessageFormat}: doubled single quotes represent a literal single quote, and an unmatched single quote is treated as closed
+ * at the end of the pattern. Format elements within quoted text are treated as literal text.
+ * </p>
+ *
+ * <p>
+ * <strong>NOTICE:</strong> The various subformat mutator methods are considered unnecessary; they exist on the parent
  * class to allow the type of customization which it is the job of this class to provide in
  * a configurable fashion.  These methods have thus been disabled and will throw
  * {@link UnsupportedOperationException} if called.
  * </p>
  *
- * <p>Limitations inherited from {@link java.text.MessageFormat}:</p>
+ * <p>
+ * Limitations inherited from {@link java.text.MessageFormat}:
+ * </p>
  * <ul>
  * <li>When using "choice" subformats, support for nested formatting instructions is limited
  *     to that provided by the base class.</li>
@@ -65,7 +78,7 @@ import org.apache.commons.lang3.Validate;
  * </ul>
  *
  * @since 2.4
- * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes-report.html#a3.6">3.6</a>, use Apache Commons Text
+ * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes.html#a3.6">3.6</a>, use Apache Commons Text
  * <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/ExtendedMessageFormat.html">
  * ExtendedMessageFormat</a>.
  */
@@ -92,8 +105,8 @@ public class ExtendedMessageFormat extends MessageFormat {
     /**
      * Create a new ExtendedMessageFormat for the default locale.
      *
-     * @param pattern  the pattern to use, not null
-     * @throws IllegalArgumentException in case of a bad pattern.
+     * @param pattern  The pattern to use, not null
+     * @throws IllegalArgumentException Thrown in case of a bad pattern.
      */
     public ExtendedMessageFormat(final String pattern) {
         this(pattern, Locale.getDefault());
@@ -102,9 +115,9 @@ public class ExtendedMessageFormat extends MessageFormat {
     /**
      * Create a new ExtendedMessageFormat.
      *
-     * @param pattern  the pattern to use, not null
-     * @param locale  the locale to use, not null
-     * @throws IllegalArgumentException in case of a bad pattern.
+     * @param pattern  The pattern to use, not null
+     * @param locale  The locale to use, or {@code null} to use {@link Locale#getDefault()}.
+     * @throws IllegalArgumentException Thrown in case of a bad pattern.
      */
     public ExtendedMessageFormat(final String pattern, final Locale locale) {
         this(pattern, locale, null);
@@ -113,10 +126,10 @@ public class ExtendedMessageFormat extends MessageFormat {
     /**
      * Create a new ExtendedMessageFormat.
      *
-     * @param pattern  the pattern to use, not null.
-     * @param locale  the locale to use.
-     * @param registry  the registry of format factories, may be null.
-     * @throws IllegalArgumentException in case of a bad pattern.
+     * @param pattern  The pattern to use, not null.
+     * @param locale  The locale to use, or {@code null} to use {@link Locale#getDefault()}.
+     * @param registry  The registry of format factories, may be null.
+     * @throws IllegalArgumentException Thrown in case of a bad pattern.
      */
     public ExtendedMessageFormat(final String pattern, final Locale locale, final Map<String, ? extends FormatFactory> registry) {
         super(EMPTY_PATTERN);
@@ -128,26 +141,29 @@ public class ExtendedMessageFormat extends MessageFormat {
     /**
      * Create a new ExtendedMessageFormat for the default locale.
      *
-     * @param pattern  the pattern to use, not null
-     * @param registry  the registry of format factories, may be null
-     * @throws IllegalArgumentException in case of a bad pattern.
+     * @param pattern  The pattern to use, not null
+     * @param registry  The registry of format factories, may be null
+     * @throws IllegalArgumentException Thrown in case of a bad pattern.
      */
     public ExtendedMessageFormat(final String pattern, final Map<String, ? extends FormatFactory> registry) {
         this(pattern, Locale.getDefault(), registry);
     }
 
     /**
-     * Consume a quoted string, adding it to {@code appendTo} if
-     * specified.
+     * Consumes a quoted string, adding it to {@code appendTo} if specified.
+     * <p>
+     * An unmatched quote is treated as if it were closed at the end of the pattern, as by {@link MessageFormat}. This does not close an unfinished format
+     * element.
+     * </p>
      *
-     * @param pattern pattern to parse
-     * @param pos current parse position
+     * @param pattern  pattern to parse, as a char array created once by the caller (avoids copying the entire pattern for every token parsed)
+     * @param pos      current parse position
      * @param appendTo optional StringBuilder to append
      * @return {@code appendTo}
      */
-    private StringBuilder appendQuotedString(final String pattern, final ParsePosition pos,
+    private StringBuilder appendQuotedString(final char[] pattern, final ParsePosition pos,
             final StringBuilder appendTo) {
-        assert pattern.toCharArray()[pos.getIndex()] == QUOTE :
+        assert pattern[pos.getIndex()] == QUOTE :
             "Quoted string must start with quote character";
 
         // handle quote character at the beginning of the string
@@ -157,17 +173,17 @@ public class ExtendedMessageFormat extends MessageFormat {
         next(pos);
 
         final int start = pos.getIndex();
-        final char[] c = pattern.toCharArray();
-        for (int i = pos.getIndex(); i < pattern.length(); i++) {
-            if (c[pos.getIndex()] == QUOTE) {
+        for (int i = pos.getIndex(); i < pattern.length; i++) {
+            if (pattern[pos.getIndex()] == QUOTE) {
                 next(pos);
-                return appendTo == null ? null : appendTo.append(c, start,
+                return appendTo == null ? null : appendTo.append(pattern, start,
                         pos.getIndex() - start);
             }
             next(pos);
         }
-        throw new IllegalArgumentException(
-                "Unterminated quoted string at position " + start);
+        // MessageFormat treats an unmatched quote as closed at the end of the pattern
+        return appendTo == null ? null : appendTo.append(pattern, start,
+                pos.getIndex() - start);
     }
 
     /**
@@ -192,19 +208,19 @@ public class ExtendedMessageFormat extends MessageFormat {
         while (pos.getIndex() < pattern.length()) {
             switch (c[pos.getIndex()]) {
             case QUOTE:
-                appendQuotedString(pattern, pos, stripCustom);
+                appendQuotedString(c, pos, stripCustom);
                 break;
             case START_FE:
                 fmtCount++;
-                seekNonWs(pattern, pos);
+                seekNonWs(c, pos);
                 final int start = pos.getIndex();
-                final int index = readArgumentIndex(pattern, next(pos));
+                final int index = readArgumentIndex(pattern, c, next(pos));
                 stripCustom.append(START_FE).append(index);
-                seekNonWs(pattern, pos);
+                seekNonWs(c, pos);
                 Format format = null;
                 String formatDescription = null;
                 if (c[pos.getIndex()] == START_FMT) {
-                    formatDescription = parseFormatDescription(pattern,
+                    formatDescription = parseFormatDescription(pattern, c,
                             next(pos));
                     format = getFormat(formatDescription);
                     if (format == null) {
@@ -244,6 +260,7 @@ public class ExtendedMessageFormat extends MessageFormat {
 
     /**
      * Learn whether the specified Collection contains non-null elements.
+     *
      * @param coll to check
      * @return {@code true} if some Object was found, {@code false} otherwise.
      */
@@ -259,10 +276,7 @@ public class ExtendedMessageFormat extends MessageFormat {
         if (this == obj) {
             return true;
         }
-        if (!super.equals(obj)) {
-            return false;
-        }
-        if (!(obj instanceof ExtendedMessageFormat)) {
+        if (!super.equals(obj) || !(obj instanceof ExtendedMessageFormat)) {
             return false;
         }
         final ExtendedMessageFormat other = (ExtendedMessageFormat) obj;
@@ -281,9 +295,10 @@ public class ExtendedMessageFormat extends MessageFormat {
             String args = null;
             final int i = desc.indexOf(START_FMT);
             if (i > 0) {
-                name = desc.substring(0, i).trim();
+                name = desc.substring(0, i);
                 args = desc.substring(i + 1).trim();
             }
+            name = name.trim();
             final FormatFactory factory = registry.get(name);
             if (factory != null) {
                 return factory.getFormat(name, args, getLocale());
@@ -293,12 +308,12 @@ public class ExtendedMessageFormat extends MessageFormat {
     }
 
     /**
-     * Consume quoted string only
+     * Gets to the end of the quoted string by advancing the parse position.
      *
-     * @param pattern pattern to parse
+     * @param pattern pattern to parse, as a char array created once by the caller
      * @param pos current parse position
      */
-    private void getQuotedString(final String pattern, final ParsePosition pos) {
+    private void getQuotedString(final char[] pattern, final ParsePosition pos) {
         appendQuotedString(pattern, pos, null);
     }
 
@@ -322,18 +337,19 @@ public class ExtendedMessageFormat extends MessageFormat {
         }
         final StringBuilder sb = new StringBuilder(pattern.length() * 2);
         final ParsePosition pos = new ParsePosition(0);
+        final char[] chars = pattern.toCharArray();
         int fe = -1;
         int depth = 0;
         while (pos.getIndex() < pattern.length()) {
             final char c = pattern.charAt(pos.getIndex());
             switch (c) {
             case QUOTE:
-                appendQuotedString(pattern, pos, sb);
+                appendQuotedString(chars, pos, sb);
                 break;
             case START_FE:
                 depth++;
-                sb.append(START_FE).append(readArgumentIndex(pattern, next(pos)));
-                // do not look for custom patterns when they are embedded, e.g. in a choice
+                sb.append(START_FE).append(readArgumentIndex(pattern, chars, next(pos)));
+                // do not look for custom patterns when they are embedded, for example, in a choice
                 if (depth == 1) {
                     fe++;
                     final String customPattern = customPatterns.get(fe);
@@ -368,29 +384,33 @@ public class ExtendedMessageFormat extends MessageFormat {
      * Parse the format component of a format element.
      *
      * @param pattern string to parse
+     * @param chars the pattern as a char array created once by the caller
      * @param pos current parse position
      * @return Format description String
      */
-    private String parseFormatDescription(final String pattern, final ParsePosition pos) {
+    private String parseFormatDescription(final String pattern, final char[] chars, final ParsePosition pos) {
         final int start = pos.getIndex();
-        seekNonWs(pattern, pos);
+        seekNonWs(chars, pos);
         final int text = pos.getIndex();
         int depth = 1;
-        for (; pos.getIndex() < pattern.length(); next(pos)) {
+        while (pos.getIndex() < pattern.length()) {
             switch (pattern.charAt(pos.getIndex())) {
             case START_FE:
                 depth++;
+                next(pos);
                 break;
             case END_FE:
                 depth--;
                 if (depth == 0) {
                     return pattern.substring(text, pos.getIndex());
                 }
+                next(pos);
                 break;
             case QUOTE:
-                getQuotedString(pattern, pos);
+                getQuotedString(chars, pos);
                 break;
             default:
+                next(pos);
                 break;
             }
         }
@@ -402,18 +422,22 @@ public class ExtendedMessageFormat extends MessageFormat {
      * Reads the argument index from the current format element
      *
      * @param pattern pattern to parse
+     * @param chars the pattern as a char array created once by the caller
      * @param pos current parse position
      * @return argument index
      */
-    private int readArgumentIndex(final String pattern, final ParsePosition pos) {
+    private int readArgumentIndex(final String pattern, final char[] chars, final ParsePosition pos) {
         final int start = pos.getIndex();
-        seekNonWs(pattern, pos);
+        seekNonWs(chars, pos);
         final StringBuilder result = new StringBuilder();
         boolean error = false;
         for (; !error && pos.getIndex() < pattern.length(); next(pos)) {
             char c = pattern.charAt(pos.getIndex());
             if (Character.isWhitespace(c)) {
-                seekNonWs(pattern, pos);
+                seekNonWs(chars, pos);
+                if (pos.getIndex() >= pattern.length()) {
+                    break;
+                }
                 c = pattern.charAt(pos.getIndex());
                 if (c != START_FMT && c != END_FE) {
                     error = true;
@@ -432,35 +456,34 @@ public class ExtendedMessageFormat extends MessageFormat {
             result.append(c);
         }
         if (error) {
-            throw new IllegalArgumentException(
-                    "Invalid format argument index at position " + start + ": "
-                            + pattern.substring(start, pos.getIndex()));
+            throw new IllegalArgumentException("Invalid format argument index at position " + start + ": " + pattern.substring(start, pos.getIndex()));
         }
-        throw new IllegalArgumentException(
-                "Unterminated format element at position " + start);
+        throw new IllegalArgumentException("Unterminated format element at position " + start);
     }
 
     /**
      * Consume whitespace from the current parse position.
      *
-     * @param pattern String to read
+     * @param buffer the pattern to read, as a char array created once by the caller (avoids
+     *        copying the entire pattern on every call)
      * @param pos current position
      */
-    private void seekNonWs(final String pattern, final ParsePosition pos) {
-        int len;
-        final char[] buffer = pattern.toCharArray();
-        do {
-            len = StrMatcher.splitMatcher().isMatch(buffer, pos.getIndex());
+    private void seekNonWs(final char[] buffer, final ParsePosition pos) {
+        while (pos.getIndex() < buffer.length) {
+            final int len = StrMatcher.splitMatcher().isMatch(buffer, pos.getIndex());
+            if (len == 0) {
+                break;
+            }
             pos.setIndex(pos.getIndex() + len);
-        } while (len > 0 && pos.getIndex() < pattern.length());
+        }
     }
 
     /**
-     * Throws UnsupportedOperationException - see class Javadoc for details.
+     * Sets no format and always throws {@link UnsupportedOperationException}. See the class Javadoc for details.
      *
      * @param formatElementIndex format element index
-     * @param newFormat the new format
-     * @throws UnsupportedOperationException always thrown since this isn't supported by ExtendMessageFormat
+     * @param newFormat The new format
+     * @throws UnsupportedOperationException Thrown because this operation is not supported.
      */
     @Override
     public void setFormat(final int formatElementIndex, final Format newFormat) {
@@ -468,11 +491,11 @@ public class ExtendedMessageFormat extends MessageFormat {
     }
 
     /**
-     * Throws UnsupportedOperationException - see class Javadoc for details.
+     * Sets no format and always throws {@link UnsupportedOperationException}. See the class Javadoc for details.
      *
      * @param argumentIndex argument index
-     * @param newFormat the new format
-     * @throws UnsupportedOperationException always thrown since this isn't supported by ExtendMessageFormat
+     * @param newFormat The new format
+     * @throws UnsupportedOperationException Thrown because this operation is not supported.
      */
     @Override
     public void setFormatByArgumentIndex(final int argumentIndex, final Format newFormat) {
@@ -480,10 +503,10 @@ public class ExtendedMessageFormat extends MessageFormat {
     }
 
     /**
-     * Throws UnsupportedOperationException - see class Javadoc for details.
+     * Sets no format and always throws {@link UnsupportedOperationException}. See the class Javadoc for details.
      *
      * @param newFormats new formats
-     * @throws UnsupportedOperationException always thrown since this isn't supported by ExtendMessageFormat
+     * @throws UnsupportedOperationException Thrown because this operation is not supported.
      */
     @Override
     public void setFormats(final Format[] newFormats) {
@@ -491,10 +514,10 @@ public class ExtendedMessageFormat extends MessageFormat {
     }
 
     /**
-     * Throws UnsupportedOperationException - see class Javadoc for details.
+     * Sets no format and always throws {@link UnsupportedOperationException}. See the class Javadoc for details.
      *
      * @param newFormats new formats
-     * @throws UnsupportedOperationException always thrown since this isn't supported by ExtendMessageFormat
+     * @throws UnsupportedOperationException Thrown because this operation is not supported.
      */
     @Override
     public void setFormatsByArgumentIndex(final Format[] newFormats) {

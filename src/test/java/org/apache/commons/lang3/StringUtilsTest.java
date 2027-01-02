@@ -31,6 +31,7 @@ import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -39,16 +40,19 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.function.Suppliers;
+import org.apache.commons.lang3.function.TriFunction;
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.apache.commons.lang3.text.WordUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.DefaultLocale;
 import org.junitpioneer.jupiter.ReadsDefaultLocale;
@@ -137,6 +141,35 @@ class StringUtilsTest extends AbstractLangTest {
     private static final boolean[] ARRAY_FALSE_FALSE = {false, false};
     private static final boolean[] ARRAY_FALSE_TRUE = {false, true};
     private static final boolean[] ARRAY_FALSE_TRUE_FALSE = {false, true, false};
+
+    private static void assertNoLoneSurrogates(final String result) {
+        for (int i = 0; i < result.length(); i++) {
+            final char ch = result.charAt(i);
+            if (Character.isHighSurrogate(ch)) {
+                assertTrue(i + 1 < result.length() && Character.isLowSurrogate(result.charAt(i + 1)),
+                        "lone high surrogate in: " + result);
+                i++; // skip the paired low surrogate
+            } else {
+                assertFalse(Character.isLowSurrogate(ch), "lone low surrogate in: " + result);
+            }
+        }
+    }
+
+    static Stream<TriFunction<String, Integer, String, String>> testPadSurrogatePair() {
+        return Stream.of(
+                StringUtils::center,
+                StringUtils::leftPad,
+                StringUtils::rightPad);
+    }
+
+    static Stream<CharBuffer> testToCodePointsCharBuffer() {
+        final String text = "\uD800\uDC00\uD800\uDC00\uD800\uDC00";
+        final CharBuffer array = CharBuffer.wrap(text.toCharArray());
+        final CharBuffer direct = ByteBuffer.allocateDirect(text.length() * Character.BYTES).asCharBuffer();
+        direct.put(text);
+        direct.flip();
+        return Stream.of(array, CharBuffer.wrap(text), array.asReadOnlyBuffer(), direct, direct.asReadOnlyBuffer());
+    }
 
     private void innerTestSplit(final char separator, final String sepStr, final char noMatch) {
         final String msg = "Failed on separator hex(" + Integer.toHexString(separator) +
@@ -290,6 +323,36 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("'cat'", StringUtils.capitalize("'cat'"));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "a,A",
+        "\u00FF,\u0178",
+        "\u01C9,\u01C8",
+        "\uD801\uDC28,\uD801\uDC00"
+    })
+    void testCapitalizeAndUncapitalizeFirstCodePoint(final String lower, final String title) {
+        assertEquals(title, StringUtils.capitalize(lower));
+        assertEquals(lower, StringUtils.uncapitalize(title));
+        assertSame(title, StringUtils.capitalize(title));
+        assertSame(lower, StringUtils.uncapitalize(lower));
+
+        // Include mixed case, a surrogate pair and both kinds of unpaired surrogate in the suffix.
+        final String suffix = "aB\uD83D\uDE00\uD800x\uDC00";
+        final String lowerCase = lower + suffix;
+        final String titleCase = title + suffix;
+        assertEquals(titleCase, StringUtils.capitalize(lowerCase));
+        assertEquals(lowerCase, StringUtils.uncapitalize(titleCase));
+        assertSame(titleCase, StringUtils.capitalize(titleCase));
+        assertSame(lowerCase, StringUtils.uncapitalize(lowerCase));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "\uD83D\uDE00aB", "\uD800aB", "\uDC00aB" })
+    void testCapitalizeAndUncapitalizeUnchanged(final String input) {
+        assertSame(input, StringUtils.capitalize(input));
+        assertSame(input, StringUtils.uncapitalize(input));
+    }
+
     @Test
     void testCenter_StringInt() {
         assertNull(StringUtils.center(null, -1));
@@ -341,6 +404,17 @@ class StringUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    void testCenterSurrogatePair() {
+        final String grin = "\uD83D\uDE00";
+        assertEquals("a", StringUtils.center("a", 2, grin));
+        assertEquals("a" + grin, StringUtils.center("a", 3, grin));
+        assertEquals("a" + grin, StringUtils.center("a", 4, grin));
+        assertEquals(grin + "a" + grin, StringUtils.center("a", 5, grin));
+        assertEquals(grin + "a" + grin, StringUtils.center("a", 6, grin));
+        assertEquals(grin + "a" + grin + grin, StringUtils.center("a", 7, grin));
+    }
+
+    @Test
     void testChomp() {
 
         final String[][] chompCases = {
@@ -388,6 +462,11 @@ class StringUtilsTest extends AbstractLangTest {
 
         final String[][] chopCases = {
                 {FOO_UNCAP + "\r\n", FOO_UNCAP},
+                {"a\r\n\r\n", "a\r\n"},
+                {"a\r\n\n", "a\r\n"},
+                {"a\r\r\n", "a\r"},
+                {"a\n\r", "a\n"},
+                {"a\rx", "a\r"},
                 {FOO_UNCAP + "\n", FOO_UNCAP},
                 {FOO_UNCAP + "\r", FOO_UNCAP},
                 {FOO_UNCAP + " \r", FOO_UNCAP + " "},
@@ -399,6 +478,15 @@ class StringUtilsTest extends AbstractLangTest {
                 {null, null},
                 {"", ""},
                 {"a", ""},
+                // U+1F600: a trailing supplementary code point must be dropped whole, not split into a lone surrogate
+                {"\uD83D\uDE00", ""},
+                {"x\uD83D\uDE00", "x"},
+                {"\uD83D\uDE00x", "\uD83D\uDE00"},
+                {"\uD83D\uDE00\r\n", "\uD83D\uDE00"},
+                {"\r\n\uD83D\uDE00", "\r\n"},
+                {"x\uD800", "x"},
+                {"x\uDC00", "x"},
+                {"\uD800\r\n", "\uD800"},
         };
         for (final String[] chopCase : chopCases) {
             final String original = chopCase[0];
@@ -523,12 +611,20 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("", StringUtils.deleteWhitespace(""));
         assertEquals("", StringUtils.deleteWhitespace("  \u000C  \t\t\u001F\n\n \u000B  "));
         assertEquals("", StringUtils.deleteWhitespace(StringUtilsTest.WHITESPACE));
-        assertEquals(StringUtilsTest.NON_WHITESPACE, StringUtils.deleteWhitespace(StringUtilsTest.NON_WHITESPACE));
+        assertSame(StringUtilsTest.NON_WHITESPACE, StringUtils.deleteWhitespace(StringUtilsTest.NON_WHITESPACE));
         // Note: u-2007 and u-000A both cause problems in the source code
         // it should ignore 2007 but delete 000A
         assertEquals("\u00A0\u202F", StringUtils.deleteWhitespace("  \u00A0  \t\t\n\n \u202F  "));
         assertEquals("\u00A0\u202F", StringUtils.deleteWhitespace("\u00A0\u202F"));
         assertEquals("test", StringUtils.deleteWhitespace("\u000Bt  \t\n\u0009e\rs\n\n   \tt"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "abc", "a\u00A0" + Supplementary.CharU20000 + "\uD800" })
+    void testDeleteWhitespaceFirstMatch(final String prefix) {
+        assertSame(prefix, StringUtils.deleteWhitespace(prefix));
+        assertEquals(prefix, StringUtils.deleteWhitespace(prefix + " "));
+        assertEquals(prefix + "bc", StringUtils.deleteWhitespace(prefix + "\u2003b\t \nc"));
     }
 
     @Test
@@ -542,6 +638,11 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("robot", StringUtils.difference("i am a machine", "i am a robot"));
         assertEquals("", StringUtils.difference("abc", "abc"));
         assertEquals("you are a robot", StringUtils.difference("i am a robot", "you are a robot"));
+        // 0x10400 and 0x10401 share the same high surrogate; the difference must not begin with a lone low surrogate
+        final String cp10400 = new String(Character.toChars(0x10400));
+        final String cp10401 = new String(Character.toChars(0x10401));
+        assertEquals(cp10401, StringUtils.difference(cp10400, cp10401));
+        assertEquals("Y", StringUtils.difference(cp10400 + "X", cp10400 + "Y"));
     }
 
     @Test
@@ -563,6 +664,11 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals(0, StringUtils.indexOfDifference("abcde", "xyz"));
         assertEquals(0, StringUtils.indexOfDifference("xyz", "abcde"));
         assertEquals(7, StringUtils.indexOfDifference("i am a machine", "i am a robot"));
+        // a difference that falls inside a shared surrogate pair is reported at the start of the pair, not mid-pair
+        final String cp10400 = new String(Character.toChars(0x10400));
+        final String cp10401 = new String(Character.toChars(0x10401));
+        assertEquals(0, StringUtils.indexOfDifference(new String[] {cp10400, cp10401}));
+        assertEquals(2, StringUtils.indexOfDifference(new String[] {cp10400 + "X", cp10400 + "Y"}));
     }
 
     @Test
@@ -576,6 +682,42 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals(7, StringUtils.indexOfDifference("i am a machine", "i am a robot"));
         assertEquals(-1, StringUtils.indexOfDifference("foo", "foo"));
         assertEquals(0, StringUtils.indexOfDifference("i am a robot", "you are a robot"));
+        // a difference that falls inside a shared surrogate pair is reported at the start of the pair, not mid-pair
+        final String cp10400 = new String(Character.toChars(0x10400));
+        final String cp10401 = new String(Character.toChars(0x10401));
+        assertEquals(0, StringUtils.indexOfDifference(cp10400, cp10401));
+        assertEquals(2, StringUtils.indexOfDifference(cp10400 + "X", cp10400 + "Y"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "x" })
+    void testDifferenceAtUnpairedHighSurrogate(final String suffix) {
+        final String prefix = Supplementary.CharU24000;
+        final CharSequence unpaired = new StringBuilder(prefix + Supplementary.CharUSuppCharHigh + suffix);
+        final CharSequence paired = CharBuffer.wrap(prefix + Supplementary.CharU20000);
+        assertEquals(prefix.length(), StringUtils.indexOfDifference(unpaired, paired));
+        assertEquals(prefix.length(), StringUtils.indexOfDifference(paired, unpaired));
+        assertEquals(prefix.length(), StringUtils.indexOfDifference(new CharSequence[] { unpaired, paired }));
+        assertEquals(prefix.length(), StringUtils.indexOfDifference(new CharSequence[] { paired, unpaired }));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testDifferenceSharedUnpairedSurrogate(final String surrogate) {
+        assertEquals(1, StringUtils.indexOfDifference(surrogate, surrogate + "x"));
+        assertEquals(1, StringUtils.indexOfDifference(surrogate + "x", surrogate + "y", surrogate));
+        assertEquals("x", StringUtils.difference(surrogate, surrogate + "x"));
+        assertEquals(surrogate, StringUtils.getCommonPrefix(surrogate + "x", surrogate + "y"));
+    }
+
+    @Test
+    void testDifferenceTrailingHighSurrogate() {
+        final String high = Supplementary.CharUSuppCharHigh;
+        final String pair = Supplementary.CharU20000;
+        assertEquals(pair, StringUtils.difference(high, pair));
+        assertEquals(high, StringUtils.difference(pair, high));
+        assertEquals("", StringUtils.getCommonPrefix(high, pair));
+        assertEquals("", StringUtils.getCommonPrefix(pair, high));
     }
 
     /**
@@ -679,6 +821,20 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("", StringUtils.getCommonPrefix("abcde", "xyz"));
         assertEquals("", StringUtils.getCommonPrefix("xyz", "abcde"));
         assertEquals("i am a ", StringUtils.getCommonPrefix("i am a machine", "i am a robot"));
+        // 0x10400 and 0x10401 share the high surrogate but differ; the common prefix must not be a lone high surrogate
+        final String cp10400 = new String(Character.toChars(0x10400));
+        final String cp10401 = new String(Character.toChars(0x10401));
+        assertEquals("", StringUtils.getCommonPrefix(cp10400, cp10401));
+        assertEquals(cp10400, StringUtils.getCommonPrefix(cp10400 + "X", cp10400 + "Y"));
+    }
+
+    @Test
+    void testGetCommonPrefixSurrogatePairInLastString() {
+        final String unpaired = "a" + Supplementary.CharUSuppCharHigh;
+        final String paired = "a" + Supplementary.CharU20000;
+        assertEquals("a", StringUtils.getCommonPrefix(unpaired + "x", unpaired + "y", paired));
+        assertEquals("a", StringUtils.getCommonPrefix(unpaired, unpaired + "x", paired));
+        assertEquals("a", StringUtils.getCommonPrefix(paired, unpaired + "x", unpaired + "y"));
     }
 
     @Test
@@ -689,7 +845,39 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("1000", StringUtils.getDigits("1000$"));
         assertEquals("12345", StringUtils.getDigits("123password45"));
         assertEquals("5417543010", StringUtils.getDigits("(541) 754-3010"));
+        assertEquals("0123456789", StringUtils.getDigits("0123456789"));
         assertEquals("\u0967\u0968\u0969", StringUtils.getDigits("\u0967\u0968\u0969"));
+    }
+
+    @Test
+    void testGetDigitsKeycaps() {
+        assertEquals("0123456789", StringUtils.getDigits("0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣#️⃣"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-", "\u00B2", "\uD83D\uDE00", "\uD835x\uDFCF" })
+    void testGetDigitsNonDigits(final String nonDigits) {
+        assertEquals(StringUtils.EMPTY, StringUtils.getDigits(nonDigits));
+        assertEquals("1", StringUtils.getDigits("1" + nonDigits));
+        assertEquals("2", StringUtils.getDigits(nonDigits + "2"));
+        assertEquals("123", StringUtils.getDigits("1" + nonDigits + "2" + nonDigits + "3"));
+    }
+
+    @Test
+    void testGetDigitsSupplementary() {
+        // U+1D7CF MATHEMATICAL BOLD DIGIT ONE occupies two UTF-16 code units.
+        final String mathOne = new String(Character.toChars(0x1D7CF));
+        assertEquals(mathOne, StringUtils.getDigits(mathOne));
+        final String digits = mathOne + "3\u0968";
+        assertEquals(digits, StringUtils.getDigits(digits));
+        assertEquals(digits, StringUtils.getDigits(digits + "x"));
+        assertEquals(mathOne, StringUtils.getDigits("x" + mathOne));
+        assertEquals(mathOne + "9", StringUtils.getDigits("a" + mathOne + "9"));
+        assertEquals(mathOne + mathOne + "9", StringUtils.getDigits(mathOne + "😀" + mathOne + "-9"));
+        assertEquals("1" + mathOne, StringUtils.getDigits("1-" + mathOne));
+        assertEquals("12" + mathOne, StringUtils.getDigits("1-2" + mathOne));
+        assertEquals(digits + digits, StringUtils.getDigits(digits + "😀" + digits));
+        assertEquals(digits + mathOne, StringUtils.getDigits("a" + digits + "\uD835-" + mathOne + "\uDFCF"));
     }
 
     @Test
@@ -923,6 +1111,17 @@ class StringUtilsTest extends AbstractLangTest {
     }
 
     /**
+     * Test for {@link StringUtils#isAllLowerCase(CharSequence)} with supplementary code points.
+     */
+    @Test
+    void testIsAllLowerCaseSupplementary() {
+        // U+10428 DESERET SMALL LETTER LONG I is a lowercase supplementary letter
+        assertTrue(StringUtils.isAllLowerCase(new String(Character.toChars(0x10428))));
+        // U+10400 DESERET CAPITAL LETTER LONG I is an uppercase supplementary letter
+        assertFalse(StringUtils.isAllLowerCase(new String(Character.toChars(0x10400))));
+    }
+
+    /**
      * Test for {@link StringUtils#isAllUpperCase(CharSequence)}.
      */
     @Test
@@ -937,6 +1136,17 @@ class StringUtilsTest extends AbstractLangTest {
         assertFalse(StringUtils.isAllUpperCase("A C"));
         assertFalse(StringUtils.isAllUpperCase("A1C"));
         assertFalse(StringUtils.isAllUpperCase("A/C"));
+    }
+
+    /**
+     * Test for {@link StringUtils#isAllUpperCase(CharSequence)} with supplementary code points.
+     */
+    @Test
+    void testIsAllUpperCaseSupplementary() {
+        // U+10400 DESERET CAPITAL LETTER LONG I is an uppercase supplementary letter
+        assertTrue(StringUtils.isAllUpperCase(new String(Character.toChars(0x10400))));
+        // U+10428 DESERET SMALL LETTER LONG I is a lowercase supplementary letter
+        assertFalse(StringUtils.isAllUpperCase(new String(Character.toChars(0x10428))));
     }
 
     /**
@@ -960,6 +1170,17 @@ class StringUtilsTest extends AbstractLangTest {
         assertTrue(StringUtils.isMixedCase("aBc\n"));
         assertTrue(StringUtils.isMixedCase("A1c"));
         assertTrue(StringUtils.isMixedCase("a/C"));
+    }
+
+    /**
+     * Test for {@link StringUtils#isMixedCase(CharSequence)} with supplementary code points.
+     */
+    @Test
+    void testIsMixedCaseSupplementary() {
+        // lowercase 'a' mixed with the uppercase supplementary letter U+10400
+        assertTrue(StringUtils.isMixedCase("a" + new String(Character.toChars(0x10400))));
+        // a single uppercase supplementary letter is not mixed case
+        assertFalse(StringUtils.isMixedCase(new String(Character.toChars(0x10400))));
     }
 
     @Test
@@ -1073,6 +1294,12 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("", StringUtils.join(EMPTY_ARRAY_LIST, ""));
 
         assertEquals("", StringUtils.join(MIXED_ARRAY_LIST, "", 0, MIXED_ARRAY_LIST.length - 1));
+        assertEquals("", StringUtils.join(MIXED_ARRAY_LIST, null, 0, MIXED_ARRAY_LIST.length - 1));
+        assertEquals(TEXT_LIST_NOSEP, StringUtils.join(ARRAY_LIST, null, 0, ARRAY_LIST.length));
+        assertEquals("abc", StringUtils.join(new String[] { "a", "b", "c" }, null, 0, 3));
+        assertEquals("bc", StringUtils.join(new String[] { "a", "b", "c" }, null, 1, 3));
+        assertEquals("", StringUtils.join(EMPTY_ARRAY_LIST, null, 0, 0));
+        assertEquals("", StringUtils.join(new String[] { "a", "b", "c" }, null, 2, 2));
     }
 
     @ParameterizedTest
@@ -1211,6 +1438,60 @@ class StringUtilsTest extends AbstractLangTest {
         assertNull(StringUtils.join((Object[]) null));
     }
 
+    @Test
+    void testJoinEmptyRangePastEndOfArray() {
+        final String[] array = { "a", "b", "c" };
+        assertEquals("", StringUtils.join(array, "--", 5, 5));
+        assertEquals("", StringUtils.join(new boolean[] { true, false, true }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new byte[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new char[] { 'a', 'b', 'c' }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new double[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new float[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new int[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new long[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new short[] { 1, 2, 3 }, ';', 5, 5));
+        assertEquals("", StringUtils.join(new int[] { 1, 2, 3 }, ';', 5, 4));
+        assertEquals("", StringUtils.join(new int[0], ';', 1, 1));
+        assertEquals("", StringUtils.join(new int[0], ';', Integer.MAX_VALUE, Integer.MAX_VALUE));
+    }
+
+    @Test
+    void testJoinInvalidPrimitiveArrayRange() {
+        final int[] array = { 1, 2, 3 };
+        assertThrows(ArrayIndexOutOfBoundsException.class, () -> StringUtils.join(array, ';', 0, 5));
+        assertThrows(ArrayIndexOutOfBoundsException.class, () -> StringUtils.join(array, ';', 5, 6));
+        assertThrows(ArrayIndexOutOfBoundsException.class, () -> StringUtils.join(array, ';', -1, -1));
+    }
+
+    @Test
+    void testJoinListRangeExtremeStartIndexOverflow() {
+        final List<String> list = Arrays.asList("a", "b", "c");
+        assertThrows(IndexOutOfBoundsException.class, () -> StringUtils.join(list, ';', Integer.MIN_VALUE, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> StringUtils.join(list, ";", Integer.MIN_VALUE, 0));
+    }
+
+    @Test
+    void testJoinRangeExtremeEndIndexOverflow() {
+        // endIndex - startIndex overflows an int for extreme end indexes; the range must still be empty.
+        final String[] array = { "a", "b", "c" };
+        assertEquals("", StringUtils.join(array, "--", 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(array, '-', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(array, "--", 2, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new boolean[] { true, false, true }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new byte[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new char[] { 'a', 'b', 'c' }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new double[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new float[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new int[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new long[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(new short[] { 1, 2, 3 }, ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(Arrays.asList(ARRAY_LIST), ';', 1, Integer.MIN_VALUE));
+        assertEquals("", StringUtils.join(Arrays.asList(ARRAY_LIST), ";", 1, Integer.MIN_VALUE));
+        // A non-overflowing reversed range is empty as documented, and valid ranges are unchanged.
+        assertEquals("", StringUtils.join(array, "--", 2, 1));
+        assertEquals("b--c", StringUtils.join(array, "--", 1, 3));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {",", ";", Supplementary.CharU20000, Supplementary.CharU20001})
     void testJoinWith(final String delimiter) {
@@ -1257,6 +1538,7 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("     ", StringUtils.leftPad("", 5));
         assertEquals("  abc", StringUtils.leftPad("abc", 5));
         assertEquals("abc", StringUtils.leftPad("abc", 2));
+        assertEquals("abc", StringUtils.leftPad("abc", Integer.MIN_VALUE));
     }
 
     @Test
@@ -1267,6 +1549,7 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("xxabc", StringUtils.leftPad("abc", 5, 'x'));
         assertEquals("\uffff\uffffabc", StringUtils.leftPad("abc", 5, '\uffff'));
         assertEquals("abc", StringUtils.leftPad("abc", 2, ' '));
+        assertEquals("abc", StringUtils.leftPad("abc", Integer.MIN_VALUE, ' '));
         final String str = StringUtils.leftPad("aaa", 10000, 'a');  // bigger than pad length
         assertEquals(10000, str.length());
         assertTrue(StringUtils.containsOnly(str, 'a'));
@@ -1284,6 +1567,16 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abc", StringUtils.leftPad("abc", -1, " "));
         assertEquals("  abc", StringUtils.leftPad("abc", 5, null));
         assertEquals("  abc", StringUtils.leftPad("abc", 5, ""));
+        assertEquals("abc", StringUtils.leftPad("abc", Integer.MIN_VALUE, " "));
+    }
+
+    @Test
+    void testLeftPadSurrogatePair() {
+        final String grin = "\uD83D\uDE00";
+        assertEquals("a", StringUtils.leftPad("a", 2, grin));
+        assertEquals(grin + "a", StringUtils.leftPad("a", 3, grin));
+        assertEquals(grin + "a", StringUtils.leftPad("a", 4, grin));
+        assertEquals(grin + grin + "a", StringUtils.leftPad("a", 5, grin));
     }
 
     @Test
@@ -1334,8 +1627,17 @@ class StringUtilsTest extends AbstractLangTest {
     }
 
     @Test
+    @DefaultLocale("tr")
+    void testLowerCaseNullLocale() {
+        assertNull(StringUtils.lowerCase(null, null));
+        assertEquals("", StringUtils.lowerCase("", null));
+        assertEquals("\u0131", StringUtils.lowerCase("I", null));
+        assertEquals("i", StringUtils.lowerCase("I", Locale.ENGLISH));
+    }
+
+    @Test
     void testNormalizeSpace() {
-        // Java says a non-breaking whitespace is not a whitespace.
+        // Character.isWhitespace excludes non-breaking space; normalizeSpace converts it explicitly.
         assertFalse(Character.isWhitespace('\u00A0'));
         //
         assertNull(StringUtils.normalizeSpace(null));
@@ -1358,6 +1660,26 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("a   b c", StringUtils.normalizeSpace("a\t\f\r  " + HARD_SPACE + HARD_SPACE + "b\u000B   c\n"));
         assertEquals("b", StringUtils.normalizeSpace("\u0000b"));
         assertEquals("b", StringUtils.normalizeSpace("b\u0000"));
+    }
+
+    @Test
+    void testNormalizeSpaceNonBreakingSpace() {
+        assertEquals("", StringUtils.normalizeSpace("\u00A0"));
+        assertEquals("", StringUtils.normalizeSpace("\u00A0\u00A0"));
+        assertEquals("a", StringUtils.normalizeSpace("\u00A0a"));
+        assertEquals("a", StringUtils.normalizeSpace("a\u00A0"));
+        assertEquals("a", StringUtils.normalizeSpace(" \u00A0a\u00A0 "));
+        assertEquals("a b", StringUtils.normalizeSpace("a\u00A0b"));
+        assertEquals("a  b", StringUtils.normalizeSpace("a\u00A0\u00A0b"));
+        assertEquals("a  b", StringUtils.normalizeSpace("a\u00A0 b"));
+        assertEquals("a  b", StringUtils.normalizeSpace("a \u00A0b"));
+        assertEquals("\u2007a\u2007", StringUtils.normalizeSpace("\u2007a\u2007"));
+        assertEquals("\u202Fa\u202F", StringUtils.normalizeSpace("\u202Fa\u202F"));
+    }
+
+    @Test
+    void testNormalizeSpaceUnicodeWhitespace() {
+        assertEquals("a b", StringUtils.normalizeSpace("\u2003a\u2003\u2003b\u2003"));
     }
 
     @Test
@@ -1386,6 +1708,76 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abcdzzzz", StringUtils.overlay("abcdef", "zzzz", 10, 4));
         assertEquals("abcdefzzzz", StringUtils.overlay("abcdef", "zzzz", 8, 10));
         assertEquals("abcdefzzzz", StringUtils.overlay("abcdef", "zzzz", 10, 8));
+    }
+
+    @Test
+    void testOverlaySurrogatePair() {
+        final String grin = "😀";
+        // overlaying across surrogate pair boundary backs off start and advances end
+        assertEquals("X", StringUtils.overlay(grin, "X", 1, 1));
+        assertEquals("aXb", StringUtils.overlay("a" + grin + "b", "X", 1, 3));
+        assertEquals("aXb", StringUtils.overlay("a" + grin + "b", "X", 2, 2));
+        // An empty overlay still removes the pair when both indices fall inside it.
+        assertEquals("ab", StringUtils.overlay("a" + grin + "b", "", 2, 2));
+        assertEquals("ab", StringUtils.overlay("a" + grin + "b", null, 2, 2));
+
+        final String source = "a" + grin + "b" + grin + "cd" + grin + "ef";
+        for (int start = 0; start <= source.length(); start++) {
+            for (int end = 0; end <= source.length(); end++) {
+                final String result = StringUtils.overlay(source, "X", start, end);
+                for (int i = 0; i < result.length(); i++) {
+                    final char ch = result.charAt(i);
+                    if (Character.isHighSurrogate(ch)) {
+                        assertTrue(i + 1 < result.length() && Character.isLowSurrogate(result.charAt(i + 1)), "lone high surrogate in: " + result);
+                        i++; // skip the paired low surrogate
+                    } else {
+                        assertFalse(Character.isLowSurrogate(ch), "lone low surrogate in: " + result);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void testPadMixedSurrogatePair() {
+        final String grin = "\uD83D\uDE00";
+        final String pad = "a" + grin + "b";
+        // A cut inside the first occurrence of the pad string.
+        assertEquals("ax", StringUtils.leftPad("x", 3, pad));
+        assertEquals("xa", StringUtils.rightPad("x", 3, pad));
+        // A cut inside a repeated occurrence of the pad string.
+        assertEquals("a" + grin + "bax", StringUtils.leftPad("x", 7, pad));
+        assertEquals("xa" + grin + "ba", StringUtils.rightPad("x", 7, pad));
+        // Preserve complete pairs before and after a complete repetition.
+        assertEquals("a" + grin + "x", StringUtils.leftPad("x", 4, pad));
+        assertEquals("xa" + grin + "ba" + grin, StringUtils.rightPad("x", 8, pad));
+        // Right padding can either leave the result short or compensate for a shortened left pad.
+        assertEquals("axa", StringUtils.center("x", 4, pad));
+        assertEquals("axa" + grin + "b", StringUtils.center("x", 6, pad));
+        assertEquals("a" + grin + "xa" + grin, StringUtils.center("x", 7, pad));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void testPadSurrogatePair(final TriFunction<String, Integer, String, String> padFunction) {
+        final String grin = "\uD83D\uDE00";
+        final String[] testStrings = {"", "a", "hello", grin, "a" + grin + "b"};
+        final String[] padStrings = {grin, "a" + grin, grin + "b", "a" + grin + "b", grin + "\uD83C\uDF89"};
+        for (final String str : testStrings) {
+            for (final String padStr : padStrings) {
+                for (int size = 0; size <= 15; size++) {
+                    final String result = padFunction.apply(str, size, padStr);
+                    assertNoLoneSurrogates(result);
+                    if (size <= str.length()) {
+                        assertEquals(str, result);
+                    } else {
+                        assertTrue(result.length() == size || result.length() == size - 1,
+                                "Unexpected result length " + result.length() + " for requested size " + size);
+                        assertTrue(result.contains(str));
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -1713,6 +2105,7 @@ class StringUtilsTest extends AbstractLangTest {
         final String str = StringUtils.repeat("a", 10000);  // bigger than pad limit
         assertEquals(10000, str.length());
         assertTrue(StringUtils.containsOnly(str, 'a'));
+        assertThrows(IllegalArgumentException.class, () -> StringUtils.repeat("aa", 1_073_741_824));
     }
 
     @Test
@@ -1720,13 +2113,44 @@ class StringUtilsTest extends AbstractLangTest {
         assertNull(StringUtils.repeat(null, null, 2));
         assertNull(StringUtils.repeat(null, "x", 2));
         assertEquals("", StringUtils.repeat("", null, 2));
-
         assertEquals("", StringUtils.repeat("ab", "", 0));
         assertEquals("", StringUtils.repeat("", "", 2));
-
         assertEquals("xx", StringUtils.repeat("", "x", 3));
-
         assertEquals("?, ?, ?", StringUtils.repeat("?", ", ", 3));
+        assertThrows(IllegalArgumentException.class, () -> StringUtils.repeat("?", ", ", 1_073_741_824));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "'', ab, 4, ababab",
+        "'', abc, 3, abcabc",
+        "ab, ab, 2, ababab",
+        "a-, -, 3, a--a--a-",
+        "\uD83D\uDE00, \uD83D\uDE80, 3, \uD83D\uDE00\uD83D\uDE80\uD83D\uDE00\uD83D\uDE80\uD83D\uDE00"
+    })
+    void testRepeatWithSeparatorContent(final String text, final String separator, final int count, final String expected) {
+        assertEquals(expected, StringUtils.repeat(text, separator, count));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { Integer.MIN_VALUE, -1, 0 })
+    void testRepeatWithSeparatorNonPositiveCount(final int count) {
+        assertEquals("", StringUtils.repeat("ab", "<>", count));
+        assertEquals("", StringUtils.repeat("", "<>", count));
+        assertNull(StringUtils.repeat(null, "<>", count));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void testRepeatWithSeparatorNullOrEmpty(final String separator) {
+        assertEquals("ababab", StringUtils.repeat("ab", separator, 3));
+        assertEquals("", StringUtils.repeat("", separator, Integer.MAX_VALUE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "ab" })
+    void testRepeatWithSeparatorSingleCopy(final String text) {
+        assertEquals(text, StringUtils.repeat(text, "unused", 1));
     }
 
     /**
@@ -1734,7 +2158,7 @@ class StringUtilsTest extends AbstractLangTest {
      */
     @Test
     void testReplace_StringStringArrayStringArray() {
-        //JAVADOC TESTS START
+        // JAVADOC TESTS START
         assertNull(StringUtils.replaceEach(null, new String[]{"a"}, new String[]{"b"}));
         assertEquals(StringUtils.replaceEach("", new String[]{"a"}, new String[]{"b"}), "");
         assertEquals(StringUtils.replaceEach("aba", null, null), "aba");
@@ -1746,7 +2170,7 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals(StringUtils.replaceEach("aba", new String[]{null}, new String[]{"a"}), "aba");
         assertEquals(StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"w", "t"}), "wcte");
         assertEquals(StringUtils.replaceEach("abcde", new String[]{"ab", "d"}, new String[]{"d", "t"}), "dcte");
-        //JAVADOC TESTS END
+        // JAVADOC TESTS END
 
         assertEquals("bcc", StringUtils.replaceEach("abc", new String[]{"a", "b"}, new String[]{"b", "c"}));
         assertEquals("q651.506bera", StringUtils.replaceEach("d216.102oren",
@@ -1762,9 +2186,6 @@ class StringUtilsTest extends AbstractLangTest {
         // Test null safety inside arrays - LANG-552
         assertEquals(StringUtils.replaceEach("aba", new String[]{"a"}, new String[]{null}), "aba");
         assertEquals(StringUtils.replaceEach("aba", new String[]{"a", "b"}, new String[]{"c", null}), "cbc");
-
-        assertIllegalArgumentException(() -> StringUtils.replaceEach("abba", new String[] { "a" }, new String[] { "b", "a" }),
-                "StringUtils.replaceEach(String, String[], String[]) expecting IllegalArgumentException");
     }
 
     /**
@@ -1778,7 +2199,6 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", null, null));
         assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", new String[0], null));
         assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", null, new String[0]));
-        assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", new String[0], null));
 
         assertEquals("b", StringUtils.replaceEachRepeatedly("aba", new String[]{"a"}, new String[]{""}));
         assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", new String[]{null}, new String[]{"a"}));
@@ -1794,11 +2214,13 @@ class StringUtilsTest extends AbstractLangTest {
                 new String[]{"aa"}, new String[]{"a"}));
 
         // Test default TTL exceeded. 33 characters reduced to 17, then 9, 5, 3, 2 (still found).
-        assertThrows(IllegalStateException.class,
-                () -> StringUtils.replaceEachRepeatedly("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", new String[] { "aa" }, new String[] { "a" }),
-                "Cannot be resolved within the default time-to-live limit");
-        // Test larger TTL for larger search lists. Replace repeatedly until there are no more possible replacements.
-        assertEquals("000000000", StringUtils.replaceEachRepeatedly("aA0aA0aA0",
+        final IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> StringUtils.replaceEachRepeatedly("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", new String[] { "aa" }, new String[] { "a" }));
+        assertEquals("Replacement iteration limit exceeded", exception.getMessage());
+
+        // The iteration budget is a fixed constant (no longer derived from the search-list size, which let the
+        // input choose the recursion depth): a 61-step replacement chain exceeds the budget and aborts.
+        assertThrows(IllegalStateException.class, () -> StringUtils.replaceEachRepeatedly("aA0aA0aA0",
                 new String[]{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n",
                         "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "A", "B", "C", "D",
                         "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
@@ -1806,7 +2228,8 @@ class StringUtilsTest extends AbstractLangTest {
                 new String[]{"b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o",
                         "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "A", "B", "C", "D", "E",
                         "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U",
-                        "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"}));
+                        "V", "W", "X", "Y", "Z", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"}),
+                "Cannot be resolved within the fixed time-to-live limit");
 
         // Test long infinite cycle: a -> b -> ... -> 9 -> 0 -> a -> b -> ...
         assertThrows(IllegalStateException.class,
@@ -1939,6 +2362,7 @@ class StringUtilsTest extends AbstractLangTest {
 
         assertEquals("ac", StringUtils.replaceChars("abc", "b", null));
         assertEquals("ac", StringUtils.replaceChars("abc", "b", ""));
+        assertEquals("", StringUtils.replaceChars("abba", "ab", null));
         assertEquals("axc", StringUtils.replaceChars("abc", "b", "x"));
 
         assertEquals("ayzya", StringUtils.replaceChars("abcba", "bc", "yz"));
@@ -1959,6 +2383,167 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("q651.506bera", StringUtils.replaceChars("d216.102oren",
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789",
                 "nopqrstuvwxyzabcdefghijklmNOPQRSTUVWXYZABCDEFGHIJKLM567891234"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "pqr", "a" + Supplementary.CharU20001 + "\uDC00" })
+    void testReplaceCharsFirstMatch(final String prefix) {
+        final String match = Supplementary.CharU20000;
+        assertSame(prefix, StringUtils.replaceChars(prefix, match, "x"));
+        assertEquals(prefix, StringUtils.replaceChars(prefix + match, match, null));
+        assertEquals(prefix + "x", StringUtils.replaceChars(prefix + match, match, "x"));
+        assertEquals(prefix + "axc", StringUtils.replaceChars(prefix + match + "abc", "b" + match, "x"));
+    }
+
+    @Test
+    void testReplaceCharsFirstMatchOffsets() {
+        final String first = Supplementary.CharU20000;
+        final String second = Supplementary.CharU20001;
+        final String search = first + "a" + second + "b" + second;
+        final String input = "pre-" + second + "a-" + first + second;
+        // The first match starts at UTF-16 index 4 in the input, 3 in the search String and 2 in the replacement String.
+        assertEquals("pre-zy-xz", StringUtils.replaceChars(input, search, "xyzuv"));
+        assertEquals("pre-y-x", StringUtils.replaceChars(input, search, "xy"));
+    }
+
+    @Test
+    void testReplaceCharsLongSearch() {
+        final String search = StringUtils.repeat('a', 4095) + 'z';
+        final String replacements = StringUtils.repeat('x', 4095) + 'y';
+        assertEquals("", StringUtils.replaceChars("z", search, null));
+        assertEquals("y", StringUtils.replaceChars("z", search, replacements));
+        assertEquals("pre-yx", StringUtils.replaceChars("pre-za", search, replacements));
+    }
+
+    @Test
+    void testReplaceCharsOutOfOrderMappings() {
+        final String first = Supplementary.CharU20000;
+        final String second = Supplementary.CharU20001;
+        final String search = "ab" + first + "c";
+        final String input = "cba" + first + "c";
+        assertEquals("z" + second + "xyz", StringUtils.replaceChars(input, search, "x" + second + "yz"));
+        assertEquals("yx", StringUtils.replaceChars(input, search, "xy"));
+        assertEquals("zyyzx", StringUtils.replaceChars("cbbc" + first, first + "bc", "xyz"));
+        assertEquals("zyyz" + first, StringUtils.replaceChars("cbbca", "abc", first + "yz"));
+        assertEquals("yy" + first, StringUtils.replaceChars("cbbca", "abc", first + "y"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharU20001, Supplementary.CharU24000, Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testReplaceCharsRejectsPartialSurrogateMatches(final String other) {
+        final String input = "a" + other + "b";
+        assertSame(input, StringUtils.replaceChars(input, Supplementary.CharU20000, "x"));
+        assertEquals("x" + other + "b", StringUtils.replaceChars(input, "a" + Supplementary.CharU20000, "xy"));
+    }
+
+    @Test
+    void testReplaceCharsSupplementaryDeletion() {
+        final String first = Supplementary.CharU20000;
+        final String second = Supplementary.CharU20001;
+        final String input = first + "a" + second;
+        assertEquals("a" + second, StringUtils.replaceChars(input, first, null));
+        assertEquals("a" + second, StringUtils.replaceChars(input, first, ""));
+        assertEquals("xa", StringUtils.replaceChars(input, first + second, "x"));
+    }
+
+    @Test
+    void testReplaceCharsSupplementaryMapping() {
+        final String first = Supplementary.CharU20000;
+        final String second = Supplementary.CharU20001;
+        assertEquals("xyx", StringUtils.replaceChars(first + second + first, first + second, "xy"));
+        assertEquals("xy", StringUtils.replaceChars(first + "a", first + "a", "xy"));
+        assertEquals(second + "x", StringUtils.replaceChars(first + second, first + second + first, second + "xy"));
+        assertEquals("x-" + second + "y-x", StringUtils.replaceChars("a-" + second + first + "-a", "a" + first, "xy"));
+        // An unmatched supplementary character still occupies one mapping position.
+        assertEquals("x-z", StringUtils.replaceChars("a-c", "a" + first + "c", "xyz"));
+        assertEquals("x-z", StringUtils.replaceChars("a-d", "abcd", "x" + first + "yz"));
+    }
+
+    @Test
+    void testReplaceCharsSupplementaryReplacement() {
+        final String replacement = Supplementary.CharU20000;
+        assertEquals(replacement, StringUtils.replaceChars("x", "x", replacement));
+        assertEquals(replacement + "y" + replacement, StringUtils.replaceChars("aba", "ab", replacement + "yz"));
+        assertEquals(replacement, StringUtils.replaceChars("ab", "ab", replacement));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testReplaceCharsUnpairedSurrogate(final String surrogate) {
+        final String pair = Supplementary.CharU20000;
+        assertSame(pair, StringUtils.replaceChars(pair, surrogate, "x"));
+        assertSame(pair, StringUtils.replaceChars(pair, "a" + surrogate, null));
+        assertEquals(pair + "x", StringUtils.replaceChars(pair + surrogate, surrogate, "x"));
+        assertEquals("xy", StringUtils.replaceChars(pair + surrogate, pair + surrogate, "xy"));
+        assertEquals(surrogate, StringUtils.replaceChars(pair, pair, surrogate));
+    }
+
+    @Test
+    void testReplaceEachDistantMatch() {
+        assertEquals("xxxxxxY", StringUtils.replaceEach("aaaaaab", new String[] { "a", "b" }, new String[] { "x", "Y" }));
+        assertEquals("Y", StringUtils.replaceEach("aaaaaab", new String[] { "a", "b" }, new String[] { "", "Y" }));
+    }
+
+    @Test
+    void testReplaceEachIgnoredRules() {
+        final String text = "abc";
+        assertSame(text, StringUtils.replaceEach(text, new String[] { null, "", "absent", "a" }, new String[] { "x", "x", "x", null }));
+        final String[] searches = { "", null, "a", "b" };
+        final String[] replacements = { "x", "x", "X", null };
+        assertEquals("Xbc", StringUtils.replaceEach(text, searches, replacements));
+        assertEquals("Xbc", StringUtils.replaceEachRepeatedly(text, searches, replacements));
+    }
+
+    @Test
+    void testReplaceEachMismatchedArrayLengths() {
+        final String[] searches = { "a" };
+        final String[] replacements = { "b", "a" };
+        assertNull(StringUtils.replaceEach(null, searches, replacements));
+        assertNull(StringUtils.replaceEachRepeatedly(null, searches, replacements));
+        assertEquals("", StringUtils.replaceEach("", searches, replacements));
+        assertEquals("", StringUtils.replaceEachRepeatedly("", searches, replacements));
+        assertIllegalArgumentException(() -> StringUtils.replaceEach("abba", searches, replacements));
+        assertIllegalArgumentException(() -> StringUtils.replaceEachRepeatedly("abba", searches, replacements));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void testReplaceEachNullOrEmptyArray(final String[] array) {
+        final String[] searches = { "a" };
+        final String[] replacements = { "b" };
+        assertEquals("aba", StringUtils.replaceEach("aba", array, replacements));
+        assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", array, replacements));
+        assertEquals("aba", StringUtils.replaceEach("aba", searches, array));
+        assertEquals("aba", StringUtils.replaceEachRepeatedly("aba", searches, array));
+    }
+
+    @Test
+    void testReplaceEachOverlappingMatches() {
+        // The first replacement consumes a previously found match of "bc"; the later one must still be found.
+        assertEquals("XcY", StringUtils.replaceEach("abcbc", new String[] { "ab", "bc" }, new String[] { "X", "Y" }));
+        assertEquals("XX", StringUtils.replaceEach("abab", new String[] { "ab", "b" }, new String[] { "X", "Y" }));
+    }
+
+    /**
+     * Preserves unchanged ranges and individual UTF-16 code units in single and repeated replacement passes.
+     *
+     * @param value the text repeated between replacement tokens.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "", "plain", "\u4e2d\u6587", "\ud83d\ude00", "\ud83d", "\ude00" })
+    void testReplaceEachPreservesUnchangedRanges(final String value) {
+        final String padding = StringUtils.repeat(value, 128);
+        final String text = padding + "<a>" + padding + "<b>" + padding;
+        final String[] searches = { "<a>", "<b>" };
+        final String[] replacements = { "<b>", "X" };
+        assertEquals(padding + "<b>" + padding + "X" + padding, StringUtils.replaceEach(text, searches, replacements));
+        assertEquals(padding + "X" + padding + "X" + padding, StringUtils.replaceEachRepeatedly(text, searches, replacements));
+    }
+
+    @Test
+    void testReplaceEachSamePositionUsesSearchOrder() {
+        assertEquals("XbXb", StringUtils.replaceEach("abab", new String[] { "a", "ab" }, new String[] { "X", "Y" }));
+        assertEquals("YY", StringUtils.replaceEach("abab", new String[] { "ab", "a" }, new String[] { "Y", "X" }));
     }
 
     @Test
@@ -2137,6 +2722,7 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abc  ", StringUtils.rightPad("abc", 5));
         assertEquals("abc", StringUtils.rightPad("abc", 2));
         assertEquals("abc", StringUtils.rightPad("abc", -1));
+        assertEquals("abc", StringUtils.rightPad("abc", Integer.MIN_VALUE));
     }
 
     @Test
@@ -2147,6 +2733,7 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abc", StringUtils.rightPad("abc", 2, ' '));
         assertEquals("abc", StringUtils.rightPad("abc", -1, ' '));
         assertEquals("abcxx", StringUtils.rightPad("abc", 5, 'x'));
+        assertEquals("abc", StringUtils.rightPad("abc", Integer.MIN_VALUE, ' '));
         final String str = StringUtils.rightPad("aaa", 10000, 'a');  // bigger than pad length
         assertEquals(10000, str.length());
         assertTrue(StringUtils.containsOnly(str, 'a'));
@@ -2164,6 +2751,16 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abc", StringUtils.rightPad("abc", -1, " "));
         assertEquals("abc  ", StringUtils.rightPad("abc", 5, null));
         assertEquals("abc  ", StringUtils.rightPad("abc", 5, ""));
+        assertEquals("abc", StringUtils.rightPad("abc", Integer.MIN_VALUE, " "));
+    }
+
+    @Test
+    void testRightPadSurrogatePair() {
+        final String grin = "\uD83D\uDE00";
+        assertEquals("a", StringUtils.rightPad("a", 2, grin));
+        assertEquals("a" + grin, StringUtils.rightPad("a", 3, grin));
+        assertEquals("a" + grin, StringUtils.rightPad("a", 4, grin));
+        assertEquals("a" + grin + grin, StringUtils.rightPad("a", 5, grin));
     }
 
     @Test
@@ -2179,6 +2776,38 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("cdefgab", StringUtils.rotate("abcdefg", -9));
         assertEquals("efgabcd", StringUtils.rotate("abcdefg", 17));
         assertEquals("defgabc", StringUtils.rotate("abcdefg", -17));
+    }
+
+    @Test
+    void testRotateExtremeShifts() {
+        assertEquals("BA😀", StringUtils.rotate("A😀B", Integer.MIN_VALUE));
+        assertEquals("😀BCA", StringUtils.rotate("A😀BC", Integer.MAX_VALUE));
+    }
+
+    @Test
+    void testRotateSupplementaryCharacters() {
+        assertEquals("😀A", StringUtils.rotate("A😀", 1));
+        assertEquals("AB😀", StringUtils.rotate("😀AB", -1));
+        assertEquals("😀😁A", StringUtils.rotate("A😀😁", 2));
+        assertEquals("A😀😁", StringUtils.rotate("😀😁A", -2));
+    }
+
+    @Test
+    void testRotateSupplementaryWrapAround() {
+        final String input = "A😀B";
+        assertSame(input, StringUtils.rotate(input, 3));
+        assertSame(input, StringUtils.rotate(input, -3));
+        assertEquals("BA😀", StringUtils.rotate(input, 4));
+        assertEquals("😀BA", StringUtils.rotate(input, -4));
+        assertSame("😀", StringUtils.rotate("😀", 1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testRotateUnpairedSurrogate(final String surrogate) {
+        final String pair = Supplementary.CharU20000;
+        assertEquals(pair + surrogate, StringUtils.rotate(surrogate + pair, 1));
+        assertEquals(surrogate + pair, StringUtils.rotate(pair + surrogate, -1));
     }
 
     @Test
@@ -2268,54 +2897,40 @@ class StringUtilsTest extends AbstractLangTest {
     void testSplitByCharacterType() {
         assertNull(StringUtils.splitByCharacterType(null));
         assertEquals(0, StringUtils.splitByCharacterType("").length);
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", " ", "de", " ",
-                "fg"}, StringUtils.splitByCharacterType("ab de fg")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", "   ", "de", " ",
-                "fg"}, StringUtils.splitByCharacterType("ab   de fg")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", ":", "cd", ":",
-                "ef"}, StringUtils.splitByCharacterType("ab:cd:ef")));
-
-        assertTrue(Objects.deepEquals(new String[]{"number", "5"},
-                StringUtils.splitByCharacterType("number5")));
-
-        assertTrue(Objects.deepEquals(new String[]{"foo", "B", "ar"},
-                StringUtils.splitByCharacterType("fooBar")));
-
-        assertTrue(Objects.deepEquals(new String[]{"foo", "200", "B", "ar"},
-                StringUtils.splitByCharacterType("foo200Bar")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ASFR", "ules"},
-                StringUtils.splitByCharacterType("ASFRules")));
+        assertArrayEquals(new String[] { "ab", " ", "de", " ", "fg" }, StringUtils.splitByCharacterType("ab de fg"));
+        assertArrayEquals(new String[] { "ab", "   ", "de", " ", "fg" }, StringUtils.splitByCharacterType("ab   de fg"));
+        assertArrayEquals(new String[] { "ab", ":", "cd", ":", "ef" }, StringUtils.splitByCharacterType("ab:cd:ef"));
+        assertArrayEquals(new String[] { "number", "5" }, StringUtils.splitByCharacterType("number5"));
+        assertArrayEquals(new String[] { "foo", "B", "ar" }, StringUtils.splitByCharacterType("fooBar"));
+        assertArrayEquals(new String[] { "foo", "200", "B", "ar" }, StringUtils.splitByCharacterType("foo200Bar"));
+        assertArrayEquals(new String[] { "ASFR", "ules" }, StringUtils.splitByCharacterType("ASFRules"));
+        // Supplementary code points are classified by their own type, not split apart as surrogates.
+        // U+1D400 MATHEMATICAL BOLD CAPITAL A is an upper-case letter, like ASCII 'A'.
+        final String boldA = new String(Character.toChars(0x1D400));
+        // U+1D7D3 MATHEMATICAL BOLD DIGIT FIVE is a decimal digit, like ASCII '5'.
+        final String boldFive = new String(Character.toChars(0x1D7D3));
+        assertArrayEquals(new String[] { "A" + boldA }, StringUtils.splitByCharacterType("A" + boldA));
+        assertArrayEquals(new String[] { "5" + boldFive }, StringUtils.splitByCharacterType("5" + boldFive));
+        assertArrayEquals(new String[] { boldA, "5" + boldFive, "z" }, StringUtils.splitByCharacterType(boldA + "5" + boldFive + "z"));
     }
 
     @Test
     void testSplitByCharacterTypeCamelCase() {
         assertNull(StringUtils.splitByCharacterTypeCamelCase(null));
         assertEquals(0, StringUtils.splitByCharacterTypeCamelCase("").length);
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", " ", "de", " ",
-                "fg"}, StringUtils.splitByCharacterTypeCamelCase("ab de fg")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", "   ", "de", " ",
-                "fg"}, StringUtils.splitByCharacterTypeCamelCase("ab   de fg")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ab", ":", "cd", ":",
-                "ef"}, StringUtils.splitByCharacterTypeCamelCase("ab:cd:ef")));
-
-        assertTrue(Objects.deepEquals(new String[]{"number", "5"},
-                StringUtils.splitByCharacterTypeCamelCase("number5")));
-
-        assertTrue(Objects.deepEquals(new String[]{"foo", "Bar"},
-                StringUtils.splitByCharacterTypeCamelCase("fooBar")));
-
-        assertTrue(Objects.deepEquals(new String[]{"foo", "200", "Bar"},
-                StringUtils.splitByCharacterTypeCamelCase("foo200Bar")));
-
-        assertTrue(Objects.deepEquals(new String[]{"ASF", "Rules"},
-                StringUtils.splitByCharacterTypeCamelCase("ASFRules")));
+        assertArrayEquals(new String[] { "ab", " ", "de", " ", "fg" }, StringUtils.splitByCharacterTypeCamelCase("ab de fg"));
+        assertArrayEquals(new String[] { "ab", "   ", "de", " ", "fg" }, StringUtils.splitByCharacterTypeCamelCase("ab   de fg"));
+        assertArrayEquals(new String[] { "ab", ":", "cd", ":", "ef" }, StringUtils.splitByCharacterTypeCamelCase("ab:cd:ef"));
+        assertArrayEquals(new String[] { "number", "5" }, StringUtils.splitByCharacterTypeCamelCase("number5"));
+        assertArrayEquals(new String[] { "foo", "Bar" }, StringUtils.splitByCharacterTypeCamelCase("fooBar"));
+        assertArrayEquals(new String[] { "foo", "200", "Bar" }, StringUtils.splitByCharacterTypeCamelCase("foo200Bar"));
+        assertArrayEquals(new String[] { "ASF", "Rules" }, StringUtils.splitByCharacterTypeCamelCase("ASFRules"));
+        // A supplementary upper-case letter immediately before a lower-case run joins the following token,
+        // exactly as a BMP upper-case letter does. U+1D400 MATHEMATICAL BOLD CAPITAL A is an upper-case letter.
+        final String boldA = new String(Character.toChars(0x1D400));
+        assertArrayEquals(new String[] { boldA + "bc" }, StringUtils.splitByCharacterTypeCamelCase(boldA + "bc"));
+        assertArrayEquals(new String[] { "AB", boldA + "cd" }, StringUtils.splitByCharacterTypeCamelCase("AB" + boldA + "cd"));
+        assertArrayEquals(new String[] { "foo", boldA + "bar" }, StringUtils.splitByCharacterTypeCamelCase("foo" + boldA + "bar"));
     }
 
     @Test
@@ -2459,6 +3074,20 @@ class StringUtilsTest extends AbstractLangTest {
         for (int i = 0; i < splitOnStringExpectedResults.length; i++) {
             assertEquals(splitOnStringExpectedResults[i], splitOnStringResults[i]);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "a:b:,       :,   'a,b'",
+        "a:,         :,   a",
+        "ab-!-cd-!-, -!-, 'ab,cd'",
+    })
+    void testSplitByWholeStringDropsTrailingEmpty(final String str, final String separator, final String expected) {
+        final String[] expectedTokens = expected.split(",");
+        // a trailing separator must not leak an empty token (it is dropped, like leading and adjacent ones)
+        assertArrayEquals(expectedTokens, StringUtils.splitByWholeSeparator(str, separator));
+        // the preserve-all-tokens variant still keeps the trailing empty token
+        assertArrayEquals(ArrayUtils.add(expectedTokens, ""), StringUtils.splitByWholeSeparatorPreserveAllTokens(str, separator));
     }
 
     @Test
@@ -2778,8 +3407,47 @@ class StringUtilsTest extends AbstractLangTest {
 
     }
 
-    // Methods on StringUtils that are immutable in spirit (i.e. calculate the length)
-    // should take a CharSequence parameter. Methods that are mutable in spirit (i.e. capitalize)
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharU20001, Supplementary.CharU24000, Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testSplitRejectsPartialSurrogateMatches(final String other) {
+        final String input = "a" + other + "b";
+        assertArrayEquals(new String[] { input }, StringUtils.split(input, Supplementary.CharU20000));
+        assertArrayEquals(new String[] { input }, StringUtils.splitPreserveAllTokens(input, Supplementary.CharU20000));
+    }
+
+    @Test
+    void testSplitSupplementarySeparator() {
+        final String separator = Supplementary.CharU20000;
+        final String input = separator + "a" + separator + separator + "b" + separator;
+        assertArrayEquals(new String[] { "a", "b" }, StringUtils.split(input, separator));
+        assertArrayEquals(new String[] { "", "a", "", "b", "" }, StringUtils.splitPreserveAllTokens(input, separator));
+    }
+
+    @Test
+    void testSplitSupplementarySeparatorsWithMax() {
+        final String first = Supplementary.CharU20000;
+        final String second = Supplementary.CharU20001;
+        final String separators = first + ":" + second;
+        final String remainder = "b" + first + "c:d";
+        final String input = "a" + first + second + remainder;
+        assertArrayEquals(new String[] { "a", "b", "c", "d" }, StringUtils.split(input, separators, 0));
+        assertArrayEquals(new String[] { "a", "", "b", "c", "d" }, StringUtils.splitPreserveAllTokens(input, separators, 0));
+        assertArrayEquals(new String[] { "a", remainder }, StringUtils.split(input, separators, 2));
+        assertArrayEquals(new String[] { "a", second + remainder }, StringUtils.splitPreserveAllTokens(input, separators, 2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { Supplementary.CharUSuppCharHigh, Supplementary.CharUSuppCharLow })
+    void testSplitUnpairedSurrogateSeparator(final String separator) {
+        final String pair = Supplementary.CharU20000;
+        final String input = pair + separator + "b";
+        assertArrayEquals(new String[] { pair, "b" }, StringUtils.split(input, separator));
+        assertArrayEquals(new String[] { pair, "b" }, StringUtils.splitPreserveAllTokens(input, separator));
+        assertArrayEquals(new String[] { "a", "b" }, StringUtils.split("a" + separator + "b", pair + separator));
+    }
+
+    // Methods on StringUtils that are immutable in spirit (such as calculating the length)
+    // should take a CharSequence parameter. Methods that are mutable in spirit (such as capitalizing a string)
     // should take a String or String[] parameter and return String or String[].
     // This test enforces that this is done.
     @Test
@@ -2824,8 +3492,9 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("", StringUtils.swapCase(""));
         assertEquals("  ", StringUtils.swapCase("  "));
 
-        assertEquals("i", WordUtils.swapCase("I"));
-        assertEquals("I", WordUtils.swapCase("i"));
+        assertEquals("i", StringUtils.swapCase("I"));
+        assertEquals("I", StringUtils.swapCase("i"));
+        assertEquals("\u0178\u00FF", StringUtils.swapCase("\u00FF\u0178"));
         assertEquals("I AM HERE 123", StringUtils.swapCase("i am here 123"));
         assertEquals("i aM hERE 123", StringUtils.swapCase("I Am Here 123"));
         assertEquals("I AM here 123", StringUtils.swapCase("i am HERE 123"));
@@ -2833,8 +3502,81 @@ class StringUtilsTest extends AbstractLangTest {
 
         final String test = "This String contains a TitleCase character: \u01C8";
         final String expect = "tHIS sTRING CONTAINS A tITLEcASE CHARACTER: \u01C9";
-        assertEquals(expect, WordUtils.swapCase(test));
         assertEquals(expect, StringUtils.swapCase(test));
+    }
+
+    @Test
+    void testSwapCaseLatin1() {
+        final StringBuilder input = new StringBuilder();
+        final StringBuilder expected = new StringBuilder();
+        for (char ch = 0; ch <= '\u00FF'; ch++) {
+            input.append(ch);
+            expected.append(Character.isUpperCase(ch) ? Character.toLowerCase(ch) : Character.toUpperCase(ch));
+        }
+        assertEquals(expected.toString(), StringUtils.swapCase(input.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ĄČĘĖĮŠŲŪŽ, ąčęėįšųūž",
+        "Élèves déjà âgés, éLÈVES DÉJÀ ÂGÉS",
+        "ÉÉééaAßß, ééÉÉAaßß",
+        "Straße für Grüße, sTRAßE FÜR gRÜßE",
+        "Καλημέρα κόσμε, κΑΛΗΜΈΡΑ ΚΌΣΜΕ",
+        "Привет друзья, пРИВЕТ ДРУЗЬЯ",
+        "春A夏\u0100秋\u0400冬\u2160, 春a夏\u0101秋\u0450冬\u2170",
+        "\u0100\u0400\u0101\u0450, \u0101\u0450\u0100\u0400",
+        "\u01C7\u01C8\u01C9, \u01C9\u01C9\u01C7",
+        "\u00B5\u00FF\u0100, \u039C\u0178\u0101",
+        "\u0100\u0400\uD801\uDC00\uD83D\uDE00, \u0101\u0450\uD801\uDC28\uD83D\uDE00"
+    })
+    void testSwapCaseMultilingual(final String input, final String expected) {
+        assertEquals(expected, StringUtils.swapCase(input));
+    }
+
+    @Test
+    void testSwapCaseOtherUnicodeCategories() {
+        // Roman numerals, circled letters and a combining mark have case mappings outside the usual letter categories.
+        assertEquals("\u2170\u2160", StringUtils.swapCase("\u2160\u2170"));
+        assertEquals("\u24D0\u24B6", StringUtils.swapCase("\u24B6\u24D0"));
+        assertEquals("A\u0399", StringUtils.swapCase("a\u0345"));
+    }
+
+    @Test
+    void testSwapCaseSupplementary() {
+        final String upper = "\uD801\uDC00";
+        final String lower = "\uD801\uDC28";
+        assertEquals(lower + lower + upper + upper, StringUtils.swapCase(upper + upper + lower + lower));
+        assertEquals(lower + upper + "\uD801\uDC29", StringUtils.swapCase(upper + lower + "\uD801\uDC01"));
+        assertEquals(upper + "é" + lower + "\u0178", StringUtils.swapCase(lower + "É" + upper + "ÿ"));
+        assertEquals(lower + "A" + upper, StringUtils.swapCase(upper + "a" + lower));
+        assertEquals("123" + upper + "b" + lower, StringUtils.swapCase("123" + lower + "B" + upper));
+    }
+
+    @Test
+    void testSwapCaseSupplementarySurrogates() {
+        // The Deseret letter and the rat emoji share the same low surrogate. The last pair uses the maximum low surrogate.
+        final String input = "a\uD801\uDC00\uD83D\uDC00\uD801\uDFFF";
+        final String expected = "A\uD801\uDC28\uD83D\uDC00\uD801\uDFFF";
+        assertEquals(expected, StringUtils.swapCase(input));
+        assertEquals(input, StringUtils.swapCase(expected));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "123 !", "春夏秋冬", "\u00DF", "\u02B0", "\uD83D\uDE00", "\uD800!\uDC00" })
+    void testSwapCaseUnchanged(final String unchanged) {
+        assertSame(unchanged, StringUtils.swapCase(unchanged));
+        assertEquals(unchanged + "A", StringUtils.swapCase(unchanged + "a"));
+        assertEquals("a" + unchanged + "B", StringUtils.swapCase("A" + unchanged + "b"));
+    }
+
+    @Test
+    void testSwapCaseUnicodeBlockBoundaries() {
+        // U+03FF and U+0400 straddle a block boundary. U+0400, U+2000 and U+10400 have the same offset in different blocks.
+        final String input = "a\u03FF\u0400\u2000\uD801\uDC00\uDBFF\uDFFF";
+        final String expected = "A\u037D\u0450\u2000\uD801\uDC28\uDBFF\uDFFF";
+        assertEquals(expected, StringUtils.swapCase(input));
+        assertEquals(input, StringUtils.swapCase(expected));
     }
 
     @Test
@@ -2845,11 +3587,34 @@ class StringUtilsTest extends AbstractLangTest {
         final int[] codePoints = { 'a', orphanedHighSurrogate, 'b', 'c', supplementary, 'd', orphanedLowSurrogate, 'e' };
         final String s = new String(codePoints, 0, codePoints.length);
         assertArrayEquals(codePoints, StringUtils.toCodePoints(s));
+        assertArrayEquals(codePoints, StringUtils.toCodePoints(new StringBuilder(s)));
+        assertArrayEquals(codePoints, StringUtils.toCodePoints(new StringBuffer(s)));
         assertNull(StringUtils.toCodePoints(null));
-        assertArrayEquals(ArrayUtils.EMPTY_INT_ARRAY, StringUtils.toCodePoints(""));
+        assertSame(ArrayUtils.EMPTY_INT_ARRAY, StringUtils.toCodePoints(""));
+        assertSame(ArrayUtils.EMPTY_INT_ARRAY, StringUtils.toCodePoints(new StringBuffer()));
+        assertSame(ArrayUtils.EMPTY_INT_ARRAY, StringUtils.toCodePoints(new StringBuilder()));
         assertArrayEquals(new int[] { 'a' }, StringUtils.toCodePoints("a"));
         assertArrayEquals(new int[] { 'a', 'b' }, StringUtils.toCodePoints("ab"));
         assertArrayEquals(new int[] { 'a', 'b', 'c' }, StringUtils.toCodePoints("abc"));
+        assertArrayEquals(new int[] { 'a', '\u03B2', 'c' }, StringUtils.toCodePoints(new StringBuilder("a\u03B2c")));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void testToCodePointsCharBuffer(final CharBuffer buffer) {
+        // Split a surrogate pair at each end of the remaining range.
+        buffer.mark();
+        buffer.position(1);
+        buffer.limit(5);
+        final int[] expected = { 0xDC00, 0x10000, 0xD800 };
+        assertArrayEquals(expected, StringUtils.toCodePoints(buffer));
+        assertEquals(1, buffer.position());
+        assertEquals(5, buffer.limit());
+        assertArrayEquals(expected, StringUtils.toCodePoints(buffer.slice()));
+        buffer.reset();
+        assertEquals(0, buffer.position());
+        buffer.position(buffer.limit());
+        assertSame(ArrayUtils.EMPTY_INT_ARRAY, StringUtils.toCodePoints(buffer));
     }
 
     @Test
@@ -2863,6 +3628,27 @@ class StringUtilsTest extends AbstractLangTest {
                 127998, 8205, 128102, 127998, 8205, 128102, 127998, 128105, 127999, 8205, 128104, 127999, 8205, 128102, 127999, 8205, 128102, 127999 },
                 StringUtils.toCodePoints(
                         "👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿👩🏻‍👨🏻‍👦🏻‍👦🏻👩🏼‍👨🏼‍👦🏼‍👦🏼👩🏽‍👨🏽‍👦🏽‍👦🏽👩🏾‍👨🏾‍👦🏾‍👦🏾👩🏿‍👨🏿‍👦🏿‍👦🏿"));
+    }
+
+    @Test
+    void testToCodePointsSupplementaryCharacters() {
+        final int[] codePoints = new int[2048];
+        Arrays.setAll(codePoints, i -> Character.MIN_SUPPLEMENTARY_CODE_POINT + i);
+        final String text = new String(codePoints, 0, codePoints.length);
+        for (final CharSequence cs : new CharSequence[] { text, new StringBuilder(text), new StringBuffer(text), CharBuffer.wrap(text) }) {
+            assertArrayEquals(codePoints, StringUtils.toCodePoints(cs), cs.getClass().getName());
+        }
+    }
+
+    @Test
+    void testToCodePointsWithoutToString() {
+        final CharSequence cs = new CharSequenceUtilsTest.WrapperString("\uD800\uD800\uDC00\uDBFF\uDFFF\uDC00") {
+            @Override
+            public String toString() {
+                throw new AssertionError("Unexpected call to toString()");
+            }
+        };
+        assertArrayEquals(new int[] { 0xD800, 0x10000, 0x10FFFF, 0xDC00 }, StringUtils.toCodePoints(cs));
     }
 
     /**
@@ -2920,18 +3706,22 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("TITLE", StringUtils.toRootUpperCase("title"));
         // Make sure we are not using the default Locale:
         final Locale defaultLocale = Locale.getDefault();
+        final Locale displayLocale = Locale.getDefault(Locale.Category.DISPLAY);
+        final Locale formatLocale = Locale.getDefault(Locale.Category.FORMAT);
         try {
             Locale.setDefault(TURKISH);
             assertEquals("TITLE", StringUtils.toRootUpperCase("title"));
         } finally {
             Locale.setDefault(defaultLocale);
+            Locale.setDefault(Locale.Category.DISPLAY, displayLocale);
+            Locale.setDefault(Locale.Category.FORMAT, formatLocale);
         }
     }
 
     /**
      * Tests {@link StringUtils#toString(byte[], String)}
      *
-     * @throws java.io.UnsupportedEncodingException because the method under test max throw it
+     * @throws UnsupportedEncodingException Thrown if the method under test throws an exception.
      * @see StringUtils#toString(byte[], String)
      */
     @Test
@@ -2951,16 +3741,16 @@ class StringUtilsTest extends AbstractLangTest {
     @Test
     void testTruncate_StringInt() {
         assertNull(StringUtils.truncate(null, 12));
-        assertIllegalArgumentException(() -> StringUtils.truncate(null, -1), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate(null, -10), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate(null, Integer.MIN_VALUE), "maxWith cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate(null, -1), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate(null, -10), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate(null, Integer.MIN_VALUE), "maxWidth cannot be negative");
         assertEquals("", StringUtils.truncate("", 10));
         assertEquals("abc", StringUtils.truncate("abcdefghij", 3));
         assertEquals("abcdef", StringUtils.truncate("abcdefghij", 6));
         assertEquals("", StringUtils.truncate("abcdefghij", 0));
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -1), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -100), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", Integer.MIN_VALUE), "maxWith cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -1), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -100), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", Integer.MIN_VALUE), "maxWidth cannot be negative");
         assertEquals("abcdefghij", StringUtils.truncate("abcdefghijklmno", 10));
         assertEquals("abcdefghijklmno", StringUtils.truncate("abcdefghijklmno", Integer.MAX_VALUE));
         assertEquals("abcde", StringUtils.truncate("abcdefghijklmno", 5));
@@ -2979,11 +3769,11 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("abc", StringUtils.truncate("abcdefghij", 0, 3));
         assertEquals("fghij", StringUtils.truncate("abcdefghij", 5, 6));
         assertEquals("", StringUtils.truncate("abcdefghij", 0, 0));
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -1), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -10), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -100), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 1, -100), "maxWith cannot be negative");
-        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, Integer.MIN_VALUE), "maxWith cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -1), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -10), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, -100), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 1, -100), "maxWidth cannot be negative");
+        assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", 0, Integer.MIN_VALUE), "maxWidth cannot be negative");
         assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -1, 0), "offset cannot be negative");
         assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -10, 0), "offset cannot be negative");
         assertIllegalArgumentException(() -> StringUtils.truncate("abcdefghij", -100, 1), "offset cannot be negative");
@@ -3013,6 +3803,27 @@ class StringUtilsTest extends AbstractLangTest {
         assertEquals("", StringUtils.truncate("abcdefghijklmno", 15, 1));
         assertEquals("", StringUtils.truncate("abcdefghijklmno", 15, Integer.MAX_VALUE));
         assertEquals("", StringUtils.truncate("abcdefghijklmno", Integer.MAX_VALUE, Integer.MAX_VALUE));
+    }
+
+    @Test
+    void testTruncate_StringIntInt_surrogatePair() {
+        // U+1F600 GRINNING FACE is a single supplementary code point stored as a surrogate pair
+        final String grin = "😀";
+        // a cut that would land between the two halves keeps the result well formed instead of emitting a lone surrogate
+        assertEquals("a", StringUtils.truncate("a" + grin + "b", 2));
+        assertEquals("a", StringUtils.truncate("a" + grin + "b", 0, 2));
+        assertEquals(grin, StringUtils.truncate("a" + grin + "b", 1, 2));
+        assertEquals("ab", StringUtils.truncate("ab" + grin, 0, 3));
+        // an offset that lands inside a pair skips the orphaned low surrogate
+        assertEquals("a", StringUtils.truncate(grin + "ab", 1, 2));
+        // an input that is only the pair stays whole or drops to empty, never a lone surrogate
+        assertEquals(grin, StringUtils.truncate(grin, 0, 2));
+        assertEquals(grin, StringUtils.truncate(grin, 0, 3));
+        assertEquals("", StringUtils.truncate(grin, 0, 0));
+        assertEquals("", StringUtils.truncate(grin, 0, 1));
+        assertEquals("", StringUtils.truncate(grin, 1, 1));
+        assertEquals("", StringUtils.truncate(grin, 1, 2));
+        assertEquals("", StringUtils.truncate(grin, 2, 2));
     }
 
     @Test
@@ -3092,6 +3903,15 @@ class StringUtilsTest extends AbstractLangTest {
                 "upperCase(String, Locale) failed");
         assertEquals("", StringUtils.upperCase("", Locale.ENGLISH),
                 "upperCase(empty-string, Locale) failed");
+    }
+
+    @Test
+    @DefaultLocale("tr")
+    void testUpperCaseNullLocale() {
+        assertNull(StringUtils.upperCase(null, null));
+        assertEquals("", StringUtils.upperCase("", null));
+        assertEquals("\u0130", StringUtils.upperCase("i", null));
+        assertEquals("I", StringUtils.upperCase("i", Locale.ENGLISH));
     }
 
     @Test

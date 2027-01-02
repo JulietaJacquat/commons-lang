@@ -16,39 +16,42 @@
  */
 package org.apache.commons.lang3.builder;
 
-import java.lang.reflect.AccessibleObject;
+import java.lang.reflect.Array;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ClassUtils;
-import org.apache.commons.lang3.tuple.Pair;
 
 /**
  * Assists in implementing {@link Object#equals(Object)} methods.
  *
- * <p>This class provides methods to build a good equals method for any
+ * <p>
+ * This class provides methods to build a good equals method for any
  * class. It follows rules laid out in
  * <a href="https://www.oracle.com/java/technologies/effectivejava.html">Effective Java</a>
  * , by Joshua Bloch. In particular the rule for comparing {@code doubles},
  * {@code floats}, and arrays can be tricky. Also, making sure that
  * {@code equals()} and {@code hashCode()} are consistent can be
- * difficult.</p>
+ * difficult.
+ * </p>
  *
- * <p>Two Objects that compare as equals must generate the same hash code,
- * but two Objects with the same hash code do not have to be equal.</p>
+ * <p>
+ * Two Objects that compare as equals must generate the same hash code,
+ * but two Objects with the same hash code do not have to be equal.
+ * </p>
  *
- * <p>All relevant fields should be included in the calculation of equals.
+ * <p>
+ * All relevant fields should be included in the calculation of equals.
  * Derived fields may be ignored. In particular, any field used in
  * generating a hash code must be used in the equals method, and vice
- * versa.</p>
+ * versa.
+ * </p>
  *
- * <p>Typical use for the code is as follows:</p>
+ * <p>
+ * Typical use for the code is as follows:
+ * </p>
  * <pre>
  * public boolean equals(Object obj) {
  *   if (obj == null) { return false; }
@@ -58,7 +61,6 @@ import org.apache.commons.lang3.tuple.Pair;
  *   }
  *   MyClass rhs = (MyClass) obj;
  *   return new EqualsBuilder()
- *                 .appendSuper(super.equals(obj))
  *                 .append(field1, rhs.field1)
  *                 .append(field2, rhs.field2)
  *                 .append(field3, rhs.field3)
@@ -66,112 +68,105 @@ import org.apache.commons.lang3.tuple.Pair;
  *  }
  * </pre>
  *
- * <p>Alternatively, there is a method that uses reflection to determine
- * the fields to test. Because these fields are usually private, the method,
- * {@code reflectionEquals}, uses {@code AccessibleObject.setAccessible} to
- * change the visibility of the fields. This will fail under a security
- * manager, unless the appropriate permissions are set up correctly. It is
- * also slower than testing explicitly.  Non-primitive fields are compared using
- * {@code equals()}.</p>
+ * <p>
+ * To include the superclass's equality check, add {@code appendSuper(super.equals(obj))} to the builder chain.
+ * Omit this call if {@code super.equals(obj)} invokes {@link Object#equals(Object)}: its identity comparison makes distinct instances compare unequal,
+ * even when all their fields are equal. See {@link #appendSuper(boolean)} for details.
+ * </p>
+ * <p>
+ * Alternatively, {@code reflectionEquals} determines the fields to test using reflection. By default, it calls {@code setAccessible(true)} to access
+ * private fields. When forced access is disabled, it compares only public fields readable under normal Java access checks. Exceptions thrown by
+ * {@code equals()} during a comparison propagate to the caller.
+ * </p>
  *
- * <p>A typical invocation for this method would look like:</p>
+ * <p>
+ * See also {@link AbstractReflection.AbstractBuilder#setForceAccessible(boolean)} to learn how the {@code "AbstractReflection.forceAccessible"} system property controls
+ * whether {@code reflectionEquals} calls {@code setAccessible(true)} on fields.
+ * </p>
+ *
+ * <p>
+ * A typical invocation for this method would look like:
+ * </p>
  * <pre>
  * public boolean equals(Object obj) {
  *   return EqualsBuilder.reflectionEquals(this, obj);
  * }
  * </pre>
  *
- * <p>The {@link EqualsExclude} annotation can be used to exclude fields from being
- * used by the {@code reflectionEquals} methods.</p>
+ * <p>
+ * The {@link EqualsExclude} annotation can be used to exclude fields from being
+ * used by the {@code reflectionEquals} methods.
+ * </p>
  *
  * @since 1.0
+ * @see AbstractReflection.AbstractBuilder#setForceAccessible(boolean)
  */
-public class EqualsBuilder implements Builder<Boolean> {
+public class EqualsBuilder extends AbstractReflection implements Builder<Boolean> {
 
     /**
-     * A registry of objects used by reflection methods to detect cyclical object references and avoid infinite loops.
-     *
-     * @since 3.0
+     * Builds instances of {@link EqualsBuilder}.
      */
-    private static final ThreadLocal<Set<Pair<IDKey, IDKey>>> REGISTRY = ThreadLocal.withInitial(HashSet::new);
+    public static class Builder extends AbstractBuilder<Builder> {
 
-    /*
-     * NOTE: we cannot store the actual objects in a HashSet, as that would use the very hashCode()
-     * we are in the process of calculating.
-     *
-     * So we generate a one-to-one mapping from the original object to a new object.
-     *
-     * Now HashSet uses equals() to determine if two elements with the same hash code really
-     * are equal, so we also need to ensure that the replacement objects are only equal
-     * if the original objects are identical.
-     *
-     * The original implementation (2.4 and before) used the System.identityHashCode()
-     * method - however this is not guaranteed to generate unique ids (e.g. LANG-459)
-     *
-     * We now use the IDKey helper class (adapted from org.apache.axis.utils.IDKey)
-     * to disambiguate the duplicate ids.
-     */
+        /**
+         * Constructs a new Builder instance.
+         */
+        private Builder() {
+            // empty
+        }
 
-    /**
-     * Converters value pair into a register pair.
-     *
-     * @param lhs {@code this} object
-     * @param rhs the other object
-     * @return the pair
-     */
-    static Pair<IDKey, IDKey> getRegisterPair(final Object lhs, final Object rhs) {
-        return Pair.of(new IDKey(lhs), new IDKey(rhs));
+        @Override
+        public EqualsBuilder get() {
+            return new EqualsBuilder(this);
+        }
+
     }
 
     /**
-     * Gets the registry of object pairs being traversed by the reflection
-     * methods in the current thread.
-     *
-     * @return Set the registry of objects being traversed
-     * @since 3.0
+     * Detects cycles among the object pairs on the current {@link #append(Object[], Object[])} and reflection path in this thread, so that a pair already
+     * on the path, in either order, is cut at its first repetition.
      */
-    static Set<Pair<IDKey, IDKey>> getRegistry() {
-        return REGISTRY.get();
+    private static final CycleGuard.ForPairs CYCLE_GUARD = CycleGuard.ofPairs();
+
+    /**
+     * Constructs a new Builder.
+     *
+     * @return A new Builder.
+     */
+    public static Builder builder() {
+        return new Builder();
     }
 
     /**
-     * Tests whether the registry contains the given object pair.
-     * <p>
-     * Used by the reflection methods to avoid infinite loops.
-     * Objects might be swapped therefore a check is needed if the object pair
-     * is registered in given or swapped order.
-     * </p>
+     * Gets the cycle guard of this class, for tests.
      *
-     * @param lhs {@code this} object to lookup in registry
-     * @param rhs the other object to lookup on registry
-     * @return boolean {@code true} if the registry contains the given object.
-     * @since 3.0
+     * @return the cycle guard of this class.
      */
-    static boolean isRegistered(final Object lhs, final Object rhs) {
-        final Set<Pair<IDKey, IDKey>> registry = getRegistry();
-        final Pair<IDKey, IDKey> pair = getRegisterPair(lhs, rhs);
-        final Pair<IDKey, IDKey> swappedPair = Pair.of(pair.getRight(), pair.getLeft());
-        return registry != null && (registry.contains(pair) || registry.contains(swappedPair));
+    static CycleGuard.ForPairs getCycleGuard() {
+        return CYCLE_GUARD;
     }
 
     /**
-     * This method uses reflection to determine if the two {@link Object}s
+     * Uses reflection to determine if the two {@link Object}s
      * are equal.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
      *
-     * <p>If the TestTransients parameter is set to {@code true}, transient
+     * <p>
+     * If the TestTransients parameter is set to {@code true}, transient
      * members will be tested, otherwise they are ignored, as they are likely
-     * derived fields, and not part of the value of the {@link Object}.</p>
+     * derived fields, and not part of the value of the {@link Object}.
+     * </p>
      *
-     * <p>Static fields will not be tested. Superclass fields will be included.</p>
+     * <p>
+     * Static fields will not be tested. Superclass fields will be included.
+     * </p>
      *
      * @param lhs  {@code this} object
-     * @param rhs  the other object
+     * @param rhs  The other object
      * @param testTransients  whether to include transient fields
      * @return {@code true} if the two Objects have tested equals.
      * @see EqualsExclude
@@ -181,32 +176,46 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * This method uses reflection to determine if the two {@link Object}s
+     * Uses reflection to determine if the two {@link Object}s
      * are equal.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
      *
-     * <p>If the testTransients parameter is set to {@code true}, transient
+     * <p>
+     * If the testTransients parameter is set to {@code true}, transient
      * members will be tested, otherwise they are ignored, as they are likely
-     * derived fields, and not part of the value of the {@link Object}.</p>
+     * derived fields, and not part of the value of the {@link Object}.
+     * </p>
      *
-     * <p>Static fields will not be included. Superclass fields will be appended
+     * <p>
+     * Static fields will not be included. Superclass fields will be appended
      * up to and including the specified superclass. A null superclass is treated
-     * as java.lang.Object.</p>
+     * as java.lang.Object.
+     * </p>
      *
-     * <p>If the testRecursive parameter is set to {@code true}, non primitive
+     * <p>
+     * If the testRecursive parameter is set to {@code true}, non primitive
      * (and non primitive wrapper) field types will be compared by
      * {@link EqualsBuilder} recursively instead of invoking their
      * {@code equals()} method. Leading to a deep reflection equals test.
      *
+     * <p>
+     * Note on graph shape: the internal registry that prevents infinite recursion on
+     * cyclic object graphs is a visit stack, not a visited set - object pairs reachable
+     * more than once through shared (acyclic) references are re-compared on every path.
+     * On deeply nested graphs with many shared references (reference "diamonds"), the
+     * comparison cost can grow exponentially with nesting depth. Do not use recursive
+     * reflection equality on object graphs built from untrusted input (for example,
+     * graphs materialized by an identity-preserving deserializer).
+     * </p>
+     *
      * @param lhs  {@code this} object
-     * @param rhs  the other object
+     * @param rhs  The other object
      * @param testTransients  whether to include transient fields
-     * @param reflectUpToClass  the superclass to reflect up to (inclusive),
+     * @param reflectUpToClass  The superclass to reflect up to (inclusive),
      *  may be {@code null}
      * @param testRecursive  whether to call reflection equals on non-primitive
      *  fields recursively.
@@ -235,27 +244,30 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * This method uses reflection to determine if the two {@link Object}s
+     * Uses reflection to determine if the two {@link Object}s
      * are equal.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
      *
-     * <p>If the testTransients parameter is set to {@code true}, transient
+     * <p>
+     * If the testTransients parameter is set to {@code true}, transient
      * members will be tested, otherwise they are ignored, as they are likely
-     * derived fields, and not part of the value of the {@link Object}.</p>
+     * derived fields, and not part of the value of the {@link Object}.
+     * </p>
      *
-     * <p>Static fields will not be included. Superclass fields will be appended
+     * <p>
+     * Static fields will not be included. Superclass fields will be appended
      * up to and including the specified superclass. A null superclass is treated
-     * as java.lang.Object.</p>
+     * as java.lang.Object.
+     * </p>
      *
      * @param lhs  {@code this} object
-     * @param rhs  the other object
+     * @param rhs  The other object
      * @param testTransients  whether to include transient fields
-     * @param reflectUpToClass  the superclass to reflect up to (inclusive),
+     * @param reflectUpToClass  The superclass to reflect up to (inclusive),
      *  may be {@code null}
      * @param excludeFields  array of field names to exclude from testing
      * @return {@code true} if the two Objects have tested equals.
@@ -268,83 +280,59 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * This method uses reflection to determine if the two {@link Object}s
+     * Uses reflection to determine if the two {@link Object}s
      * are equal.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
      *
-     * <p>Transient members will be not be tested, as they are likely derived
-     * fields, and not part of the value of the Object.</p>
+     * <p>
+     * Transient members will be not be tested, as they are likely derived
+     * fields, and not part of the value of the Object.
+     * </p>
      *
-     * <p>Static fields will not be tested. Superclass fields will be included.</p>
+     * <p>
+     * Static fields will not be tested. Superclass fields will be included.
+     * </p>
      *
      * @param lhs  {@code this} object
-     * @param rhs  the other object
+     * @param rhs  The other object
      * @param excludeFields  Collection of String field names to exclude from testing
      * @return {@code true} if the two Objects have tested equals.
      * @see EqualsExclude
      */
     public static boolean reflectionEquals(final Object lhs, final Object rhs, final Collection<String> excludeFields) {
-        return reflectionEquals(lhs, rhs, ReflectionToStringBuilder.toNoNullStringArray(excludeFields));
+        return reflectionEquals(lhs, rhs, toNoNullStringArray(excludeFields));
     }
 
     /**
-     * This method uses reflection to determine if the two {@link Object}s
+     * Uses reflection to determine if the two {@link Object}s
      * are equal.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
      *
-     * <p>Transient members will be not be tested, as they are likely derived
-     * fields, and not part of the value of the Object.</p>
+     * <p>
+     * Transient members will be not be tested, as they are likely derived
+     * fields, and not part of the value of the Object.
+     * </p>
      *
-     * <p>Static fields will not be tested. Superclass fields will be included.</p>
+     * <p>
+     * Static fields will not be tested. Superclass fields will be included.
+     * </p>
      *
      * @param lhs  {@code this} object
-     * @param rhs  the other object
+     * @param rhs  The other object
      * @param excludeFields  array of field names to exclude from testing
      * @return {@code true} if the two Objects have tested equals.
      * @see EqualsExclude
      */
     public static boolean reflectionEquals(final Object lhs, final Object rhs, final String... excludeFields) {
         return reflectionEquals(lhs, rhs, false, null, excludeFields);
-    }
-
-    /**
-     * Registers the given object pair.
-     * Used by the reflection methods to avoid infinite loops.
-     *
-     * @param lhs {@code this} object to register
-     * @param rhs the other object to register
-     */
-    private static void register(final Object lhs, final Object rhs) {
-        getRegistry().add(getRegisterPair(lhs, rhs));
-    }
-
-    /**
-     * Unregisters the given object pair.
-     *
-     * <p>
-     * Used by the reflection methods to avoid infinite loops.
-     * </p>
-     *
-     * @param lhs {@code this} object to unregister
-     * @param rhs the other object to unregister
-     * @since 3.0
-     */
-    private static void unregister(final Object lhs, final Object rhs) {
-        final Set<Pair<IDKey, IDKey>> registry = getRegistry();
-        registry.remove(getRegisterPair(lhs, rhs));
-        if (registry.isEmpty()) {
-            REGISTRY.remove();
-        }
     }
 
     /**
@@ -366,56 +354,59 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Constructor for EqualsBuilder.
      *
-     * <p>Starts off assuming that equals is {@code true}.</p>
+     * <p>
+     * Starts off assuming that equals is {@code true}.
+     * </p>
+     *
      * @see Object#equals(Object)
      */
     public EqualsBuilder() {
-        // set up default classes to bypass reflection for
+        this(builder());
+    }
+
+    private EqualsBuilder(final Builder builder) {
+        super(builder);
+        // String caches its hash code lazily in a non-transient field.
         bypassReflectionClasses = new ArrayList<>(1);
-        bypassReflectionClasses.add(String.class); //hashCode field being lazy but not transient
+        bypassReflectionClasses.add(String.class);
+    }
+
+    /**
+     * Tests whether a field should participate in the reflection comparison.
+     *
+     * @param field the field to test.
+     * @return whether to compare the field.
+     */
+    private boolean accept(final Field field) {
+        return acceptField(field, testTransients, excludeFields) && !field.isAnnotationPresent(EqualsExclude.class);
     }
 
     /**
      * Test if two {@code booleans}s are equal.
      *
-     * @param lhs  the left-hand side {@code boolean}
-     * @param rhs  the right-hand side {@code boolean}
+     * @param lhs  The left-hand side {@code boolean}
+     * @param rhs  The right-hand side {@code boolean}
      * @return {@code this} instance.
       */
     public EqualsBuilder append(final boolean lhs, final boolean rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        isEquals = lhs == rhs;
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code boolean}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(boolean, boolean)} is used.</p>
+     * <p>
+     * The method {@link #append(boolean, boolean)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code boolean[]}
-     * @param rhs  the right-hand side {@code boolean[]}
+     * @param lhs  The left-hand side {@code boolean[]}
+     * @param rhs  The right-hand side {@code boolean[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final boolean[] lhs, final boolean[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -424,43 +415,29 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Test if two {@code byte}s are equal.
      *
-     * @param lhs  the left-hand side {@code byte}
-     * @param rhs  the right-hand side {@code byte}
+     * @param lhs  The left-hand side {@code byte}
+     * @param rhs  The right-hand side {@code byte}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final byte lhs, final byte rhs) {
-        if (isEquals) {
-            isEquals = lhs == rhs;
-        }
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code byte}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(byte, byte)} is used.</p>
+     * <p>
+     * The method {@link #append(byte, byte)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code byte[]}
-     * @param rhs  the right-hand side {@code byte[]}
+     * @param lhs  The left-hand side {@code byte[]}
+     * @param rhs  The right-hand side {@code byte[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final byte[] lhs, final byte[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -469,43 +446,29 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Test if two {@code char}s are equal.
      *
-     * @param lhs  the left-hand side {@code char}
-     * @param rhs  the right-hand side {@code char}
+     * @param lhs  The left-hand side {@code char}
+     * @param rhs  The right-hand side {@code char}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final char lhs, final char rhs) {
-        if (isEquals) {
-            isEquals = lhs == rhs;
-        }
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code char}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(char, char)} is used.</p>
+     * <p>
+     * The method {@link #append(char, char)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code char[]}
-     * @param rhs  the right-hand side {@code char[]}
+     * @param lhs  The left-hand side {@code char[]}
+     * @param rhs  The right-hand side {@code char[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final char[] lhs, final char[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -515,13 +478,17 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Test if two {@code double}s are equal by testing that the
      * pattern of bits returned by {@code doubleToLong} are equal.
      *
-     * <p>This handles NaNs, Infinities, and {@code -0.0}.</p>
+     * <p>
+     * This handles NaNs, Infinities, and {@code -0.0}.
+     * </p>
      *
-     * <p>It is compatible with the hash code generated by
-     * {@link HashCodeBuilder}.</p>
+     * <p>
+     * It is compatible with the hash code generated by
+     * {@link HashCodeBuilder}.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code double}
-     * @param rhs  the right-hand side {@code double}
+     * @param lhs  The left-hand side {@code double}
+     * @param rhs  The right-hand side {@code double}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final double lhs, final double rhs) {
@@ -535,28 +502,17 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Deep comparison of array of {@code double}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(double, double)} is used.</p>
+     * <p>
+     * The method {@link #append(double, double)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code double[]}
-     * @param rhs  the right-hand side {@code double[]}
+     * @param lhs  The left-hand side {@code double[]}
+     * @param rhs  The right-hand side {@code double[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final double[] lhs, final double[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -566,13 +522,17 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Test if two {@code float}s are equal by testing that the
      * pattern of bits returned by doubleToLong are equal.
      *
-     * <p>This handles NaNs, Infinities, and {@code -0.0}.</p>
+     * <p>
+     * This handles NaNs, Infinities, and {@code -0.0}.
+     * </p>
      *
-     * <p>It is compatible with the hash code generated by
-     * {@link HashCodeBuilder}.</p>
+     * <p>
+     * It is compatible with the hash code generated by
+     * {@link HashCodeBuilder}.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code float}
-     * @param rhs  the right-hand side {@code float}
+     * @param lhs  The left-hand side {@code float}
+     * @param rhs  The right-hand side {@code float}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final float lhs, final float rhs) {
@@ -586,28 +546,17 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Deep comparison of array of {@code float}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(float, float)} is used.</p>
+     * <p>
+     * The method {@link #append(float, float)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code float[]}
-     * @param rhs  the right-hand side {@code float[]}
+     * @param lhs  The left-hand side {@code float[]}
+     * @param rhs  The right-hand side {@code float[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final float[] lhs, final float[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -616,43 +565,29 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Test if two {@code int}s are equal.
      *
-     * @param lhs  the left-hand side {@code int}
-     * @param rhs  the right-hand side {@code int}
+     * @param lhs  The left-hand side {@code int}
+     * @param rhs  The right-hand side {@code int}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final int lhs, final int rhs) {
-        if (isEquals) {
-            isEquals = lhs == rhs;
-        }
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code int}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(int, int)} is used.</p>
+     * <p>
+     * The method {@link #append(int, int)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code int[]}
-     * @param rhs  the right-hand side {@code int[]}
+     * @param lhs  The left-hand side {@code int[]}
+     * @param rhs  The right-hand side {@code int[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final int[] lhs, final int[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -668,38 +603,24 @@ public class EqualsBuilder implements Builder<Boolean> {
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final long lhs, final long rhs) {
-        if (isEquals) {
-            isEquals = lhs == rhs;
-        }
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code long}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(long, long)} is used.</p>
+     * <p>
+     * The method {@link #append(long, long)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code long[]}
-     * @param rhs  the right-hand side {@code long[]}
+     * @param lhs  The left-hand side {@code long[]}
+     * @param rhs  The right-hand side {@code long[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final long[] lhs, final long[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -712,19 +633,12 @@ public class EqualsBuilder implements Builder<Boolean> {
      * is set to {@code false}. Otherwise, using their
      * {@code equals} method.
      *
-     * @param lhs  the left-hand side object
-     * @param rhs  the right-hand side object
+     * @param lhs  The left-hand side object
+     * @param rhs  The right-hand side object
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final Object lhs, final Object rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
+        if (!checkReferences(lhs, rhs)) {
             return this;
         }
         final Class<?> lhsClass = lhs.getClass();
@@ -744,33 +658,36 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Performs a deep comparison of two {@link Object} arrays.
      *
-     * <p>This also will be called for the top level of
-     * multi-dimensional, ragged, and multi-typed arrays.</p>
+     * <p>
+     * This also will be called for the top level of
+     * multi-dimensional, ragged, and multi-typed arrays.
+     * </p>
      *
-     * <p>Note that this method does not compare the type of the arrays; it only
-     * compares the contents.</p>
+     * <p>
+     * Note that this method does not compare the type of the arrays; it only
+     * compares the contents.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code Object[]}
-     * @param rhs  the right-hand side {@code Object[]}
+     * @param lhs  The left-hand side {@code Object[]}
+     * @param rhs  The right-hand side {@code Object[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final Object[] lhs, final Object[] rhs) {
-        if (!isEquals) {
+        final int length = checkArrays(lhs, rhs);
+        if (length == 0) {
             return this;
         }
-        if (lhs == rhs) {
+        final Object[] path = CYCLE_GUARD.path();
+        final int level = CYCLE_GUARD.enter(path, lhs, rhs);
+        if (level == CycleGuard.CYCLE) {
             return this;
         }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
-            append(lhs[i], rhs[i]);
+        try {
+            for (int i = 0; i < length && isEquals; ++i) {
+                append(lhs[i], rhs[i]);
+            }
+        } finally {
+            CYCLE_GUARD.exit(path, level, lhs, rhs);
         }
         return this;
     }
@@ -778,43 +695,29 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Test if two {@code short}s are equal.
      *
-     * @param lhs  the left-hand side {@code short}
-     * @param rhs  the right-hand side {@code short}
+     * @param lhs  The left-hand side {@code short}
+     * @param rhs  The right-hand side {@code short}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final short lhs, final short rhs) {
-        if (isEquals) {
-            isEquals = lhs == rhs;
-        }
-        return this;
+        return isEquals ? recordEquality(lhs == rhs) : this;
     }
 
     /**
      * Deep comparison of array of {@code short}. Length and all
      * values are compared.
      *
-     * <p>The method {@link #append(short, short)} is used.</p>
+     * <p>
+     * The method {@link #append(short, short)} is used.
+     * </p>
      *
-     * @param lhs  the left-hand side {@code short[]}
-     * @param rhs  the right-hand side {@code short[]}
+     * @param lhs  The left-hand side {@code short[]}
+     * @param rhs  The right-hand side {@code short[]}
      * @return {@code this} instance.
      */
     public EqualsBuilder append(final short[] lhs, final short[] rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
-            return this;
-        }
-        if (lhs == null || rhs == null) {
-            setEquals(false);
-            return this;
-        }
-        if (lhs.length != rhs.length) {
-            setEquals(false);
-            return this;
-        }
-        for (int i = 0; i < lhs.length && isEquals; ++i) {
+        final int length = checkArrays(lhs, rhs);
+        for (int i = 0; i < length && isEquals; ++i) {
             append(lhs[i], rhs[i]);
         }
         return this;
@@ -823,8 +726,8 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Test if an {@link Object} is equal to an array.
      *
-     * @param lhs  the left-hand side object, an array
-     * @param rhs  the right-hand side object
+     * @param lhs  The left-hand side object, an array
+     * @param rhs  The right-hand side object
      */
     private void appendArray(final Object lhs, final Object rhs) {
         // First we compare different dimensions, for example: a boolean[][] to a boolean[]
@@ -855,18 +758,25 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * Adds the result of {@code super.equals()} to this builder.
+     * Includes the result of the superclass's equality check.
+     * <p>
+     * Passing {@code false} makes {@link #isEquals()} return {@code false}. Passing {@code true} leaves the current result unchanged.
+     * </p>
+     * <p>
+     * Pass {@code super.equals(obj)} to include the superclass's equality check. The {@code equals(Object)} implementation may be declared by the superclass or
+     * inherited from an ancestor.
+     * </p>
+     * <p>
+     * When implementing field-based equality, omit this call if {@code super.equals(obj)} invokes {@link Object#equals(Object)}. That implementation compares
+     * object identity and returns {@code false} for distinct instances, even when all their fields are equal.
+     * </p>
      *
-     * @param superEquals  the result of calling {@code super.equals()}
+     * @param superEquals the result of calling {@code super.equals(obj)}
      * @return {@code this} instance.
      * @since 2.0
      */
     public EqualsBuilder appendSuper(final boolean superEquals) {
-        if (!isEquals) {
-            return this;
-        }
-        isEquals = superEquals;
-        return this;
+        return isEquals ? recordEquality(superEquals) : this;
     }
 
     /**
@@ -884,8 +794,45 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * Returns {@code true} if the fields that have been checked
-     * are all equal.
+     * Checks the array references and lengths, recording the result if they determine the comparison.
+     *
+     * @param lhs the left-hand array.
+     * @param rhs the right-hand array.
+     * @return the common array length, or zero if no elements need to be compared.
+     */
+    private int checkArrays(final Object lhs, final Object rhs) {
+        if (!checkReferences(lhs, rhs)) {
+            return 0;
+        }
+        final int lhsLength = Array.getLength(lhs);
+        final int rhsLength = Array.getLength(rhs);
+        if (lhsLength != rhsLength) {
+            setEquals(false);
+            return 0;
+        }
+        return lhsLength;
+    }
+
+    /**
+     * Checks the current result and the references, recording a mismatch if exactly one reference is {@code null}.
+     *
+     * @param lhs the left-hand object.
+     * @param rhs the right-hand object.
+     * @return whether the objects are distinct, non-null, and still need to be compared.
+     */
+    private boolean checkReferences(final Object lhs, final Object rhs) {
+        if (!isEquals || lhs == rhs) {
+            return false;
+        }
+        if (lhs == null || rhs == null) {
+            setEquals(false);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Tests whether all fields checked so far are equal.
      *
      * @return boolean
      */
@@ -894,127 +841,126 @@ public class EqualsBuilder implements Builder<Boolean> {
     }
 
     /**
-     * Tests if two {@code objects} by using reflection.
+     * Records a scalar equality result without invoking an overridden {@link #setEquals(boolean)} or {@link #appendSuper(boolean)}.
      *
-     * <p>It uses {@code AccessibleObject.setAccessible} to gain access to private
-     * fields. This means that it will throw a security exception if run under
-     * a security manager, if the permissions are not set up correctly. It is also
-     * not as efficient as testing explicitly. Non-primitive fields are compared using
-     * {@code equals()}.</p>
+     * @param equal the result of the equality check.
+     * @return {@code this} instance.
+     */
+    private EqualsBuilder recordEquality(final boolean equal) {
+        isEquals = equal;
+        return this;
+    }
+
+    /**
+     * Tests whether two objects are equal using reflection.
      *
-     * <p>If the testTransients field is set to {@code true}, transient
+     * <p>
+     * When comparing a superclass instance with a subclass instance, any readable field selected for comparison that exists only on the subclass makes
+     * the objects unequal. Exceptions thrown by {@code equals()} during a comparison propagate to the caller.
+     * </p>
+     *
+     * <p>
+     * By default, accessing private fields requires permission to suppress access checks. With forced access disabled, only public fields readable
+     * under normal Java access checks are compared. Non-primitive fields are compared using {@code equals()}.
+     * </p>
+     *
+     * <p>
+     * If the testTransients field is set to {@code true}, transient
      * members will be tested, otherwise they are ignored, as they are likely
-     * derived fields, and not part of the value of the {@link Object}.</p>
+     * derived fields, and not part of the value of the {@link Object}.
+     * </p>
      *
-     * <p>Static fields will not be included. Superclass fields will be appended
+     * <p>
+     * Static fields will not be included. Superclass fields will be appended
      * up to and including the specified superclass in field {@code reflectUpToClass}.
-     * A null superclass is treated as java.lang.Object.</p>
+     * A null superclass is treated as java.lang.Object.
+     * </p>
      *
-     * <p>Field names listed in field {@code excludeFields} will be ignored.</p>
+     * <p>
+     * Field names listed in field {@code excludeFields} will be ignored.
+     * </p>
      *
-     * <p>If either class of the compared objects is contained in
+     * <p>
+     * If either class of the compared objects is contained in
      * {@code bypassReflectionClasses}, both objects are compared by calling
-     * the equals method of the left-hand side object with the right-hand side object as an argument.</p>
+     * the equals method of the left-hand side object with the right-hand side object as an argument.
+     * </p>
      *
-     * @param lhs  the left-hand side object
-     * @param rhs  the right-hand side object
+     * @param lhs  The left-hand side object
+     * @param rhs  The right-hand side object
      * @return {@code this} instance.
      */
     public EqualsBuilder reflectionAppend(final Object lhs, final Object rhs) {
-        if (!isEquals) {
-            return this;
-        }
-        if (lhs == rhs) {
+        if (!isEquals || lhs == rhs) {
             return this;
         }
         if (lhs == null || rhs == null) {
             isEquals = false;
             return this;
         }
-
-        // Find the leaf class since there may be transients in the leaf
-        // class or in classes between the leaf and root.
-        // If we are not testing transients or a subclass has no ivars,
-        // then a subclass can test equals to a superclass.
         final Class<?> lhsClass = lhs.getClass();
         final Class<?> rhsClass = rhs.getClass();
-        Class<?> testClass;
+        // An array is an Object, but dispatching a non-array left operand back to append() would recurse.
+        if (lhsClass.isArray() != rhsClass.isArray()) {
+            setEquals(false);
+            return this;
+        }
+        // Start with the more specific class so subclass fields are subject to the same filters as shared fields.
+        final Class<?> testClass;
         if (lhsClass.isInstance(rhs)) {
-            testClass = lhsClass;
-            if (!rhsClass.isInstance(lhs)) {
-                // rhsClass is a subclass of lhsClass
-                testClass = rhsClass;
-            }
-        } else if (rhsClass.isInstance(lhs)) {
             testClass = rhsClass;
-            if (!lhsClass.isInstance(rhs)) {
-                // lhsClass is a subclass of rhsClass
-                testClass = lhsClass;
-            }
+        } else if (rhsClass.isInstance(lhs)) {
+            testClass = lhsClass;
         } else {
             // The two classes are not related.
             isEquals = false;
             return this;
         }
-
-        try {
-            if (testClass.isArray()) {
-                append(lhs, rhs);
-            } else //If either class is being excluded, call normal object equals method on lhsClass.
-            if (bypassReflectionClasses != null
-                    && (bypassReflectionClasses.contains(lhsClass) || bypassReflectionClasses.contains(rhsClass))) {
-                isEquals = lhs.equals(rhs);
-            } else {
-                reflectionAppend(lhs, rhs, testClass);
-                while (testClass.getSuperclass() != null && testClass != reflectUpToClass) {
-                    testClass = testClass.getSuperclass();
-                    reflectionAppend(lhs, rhs, testClass);
-                }
-            }
-        } catch (final IllegalArgumentException e) {
-            // In this case, we tried to test a subclass vs. a superclass and
-            // the subclass has ivars or the ivars are transient and
-            // we are testing transients.
-            // If a subclass has ivars that we are trying to test them, we get an
-            // exception and we know that the objects are not equal.
-            isEquals = false;
+        if (testClass.isArray()) {
+            append(lhs, rhs);
+        } else if (bypassReflectionClasses != null && (bypassReflectionClasses.contains(lhsClass) || bypassReflectionClasses.contains(rhsClass))) {
+            isEquals = lhs.equals(rhs);
+        } else {
+            reflectionAppend(lhs, rhs, testClass);
         }
         return this;
     }
 
     /**
-     * Appends the fields and values defined by the given object of the
-     * given Class.
+     * Compares the selected fields in the class hierarchy while guarding the object pair against cycles.
      *
-     * @param lhs  the left-hand side object
-     * @param rhs  the right-hand side object
-     * @param clazz  the class to append details of
+     * @param lhs The left-hand side object.
+     * @param rhs The right-hand side object.
+     * @param testClass The most specific class to inspect.
      */
-    private void reflectionAppend(
-        final Object lhs,
-        final Object rhs,
-        final Class<?> clazz) {
-
-        if (isRegistered(lhs, rhs)) {
+    private void reflectionAppend(final Object lhs, final Object rhs, final Class<?> testClass) {
+        final Object[] path = CYCLE_GUARD.path();
+        final int level = CYCLE_GUARD.enter(path, lhs, rhs);
+        if (level == CycleGuard.CYCLE) {
             return;
         }
-
         try {
-            register(lhs, rhs);
-            final Field[] fields = clazz.getDeclaredFields();
-            AccessibleObject.setAccessible(fields, true);
-            for (int i = 0; i < fields.length && isEquals; i++) {
-                final Field field = fields[i];
-                if (!ArrayUtils.contains(excludeFields, field.getName())
-                    && !field.getName().contains("$")
-                    && (testTransients || !Modifier.isTransient(field.getModifiers()))
-                    && !Modifier.isStatic(field.getModifiers())
-                    && !field.isAnnotationPresent(EqualsExclude.class)) {
-                    append(Reflection.getUnchecked(field, lhs), Reflection.getUnchecked(field, rhs));
+            final Reflection values = new Reflection();
+            for (Class<?> clazz = testClass; clazz != null; clazz = nextSuperclass(clazz, reflectUpToClass)) {
+                final boolean lhsInstance = clazz.isInstance(lhs);
+                final boolean shared = lhsInstance && clazz.isInstance(rhs);
+                for (final Field field : clazz.getDeclaredFields()) {
+                    if (!accept(field)) {
+                        continue;
+                    }
+                    if (!shared) {
+                        // Only the subclass instance has this field. It distinguishes the objects only if we can read it.
+                        isEquals = !values.read(this, field, lhsInstance ? lhs : rhs, null);
+                    } else if (values.read(this, field, lhs, rhs)) {
+                        append(values.left, values.right);
+                    }
+                    if (!isEquals) {
+                        return;
+                    }
                 }
             }
         } finally {
-            unregister(lhs, rhs);
+            CYCLE_GUARD.exit(path, level, lhs, rhs);
         }
     }
 
@@ -1031,10 +977,12 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Sets {@link Class}es whose instances should be compared by calling their {@code equals}
      * although being in recursive mode. So the fields of these classes will not be compared recursively by reflection.
      *
-     * <p>Here you should name classes having non-transient fields which are cache fields being set lazily.<br>
+     * <p>
+     * Here you should name classes having non-transient fields which are cache fields being set lazily.<br>
      * Prominent example being {@link String} class with its hash code cache field. Due to the importance
      * of the {@link String} class, it is included in the default bypasses classes. Usually, if you use
-     * your own set of classes here, remember to include {@link String} class, too.</p>
+     * your own set of classes here, remember to include {@link String} class, too.
+     * </p>
      *
      * @param bypassReflectionClasses  classes to bypass reflection test
      * @return {@code this} instance.
@@ -1059,7 +1007,7 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Sets field names to be excluded by reflection tests.
      *
-     * @param excludeFields the fields to exclude
+     * @param excludeFields The fields to exclude
      * @return {@code this} instance.
      * @since 3.6
      */
@@ -1071,7 +1019,7 @@ public class EqualsBuilder implements Builder<Boolean> {
     /**
      * Sets the superclass to reflect up to at reflective tests.
      *
-     * @param reflectUpToClass the super class to reflect up to
+     * @param reflectUpToClass The super class to reflect up to
      * @return {@code this} instance.
      * @since 3.6
      */
@@ -1084,6 +1032,12 @@ public class EqualsBuilder implements Builder<Boolean> {
      * Sets whether to test fields recursively, instead of using their equals method, when reflectively comparing objects.
      * String objects, which cache a hash value, are automatically excluded from recursive testing.
      * You may specify other exceptions by calling {@link #setBypassReflectionClasses(List)}.
+     *
+     * <p>
+     * Cycle protection is a visit stack, not a visited set: shared (acyclic) references are
+     * re-compared on every path, so deeply nested graphs with many shared references can be
+     * exponentially expensive to compare. Avoid on object graphs built from untrusted input.
+     * </p>
      *
      * @param testRecursive whether to do a recursive test
      * @return {@code this} instance.

@@ -44,6 +44,7 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.AbstractLangTest;
@@ -53,22 +54,29 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.DefaultLocale;
 import org.junitpioneer.jupiter.DefaultTimeZone;
 import org.junitpioneer.jupiter.ReadsDefaultLocale;
+import org.junitpioneer.jupiter.ReadsDefaultTimeZone;
 import org.junitpioneer.jupiter.WritesDefaultLocale;
+import org.junitpioneer.jupiter.WritesDefaultTimeZone;
 
 /**
- * Tests {@link org.apache.commons.lang3.time.DateUtils}.
+ * Tests {@link DateUtils}.
  */
 @ReadsDefaultLocale
 @WritesDefaultLocale
+@ReadsDefaultTimeZone
+@WritesDefaultTimeZone
 class DateUtilsTest extends AbstractLangTest {
 
-    private static final TimeZone TIME_ZONE_NY = TimeZone.getTimeZone("America/New_York");
+    private static final Date MAX_DATE = new Date(Long.MAX_VALUE);
+    private static final TimeZone TIME_ZONE_NY = TimeZones.getTimeZone("America/New_York");
     private static final TimeZone TIME_ZONE_DEFAULT = TimeZone.getDefault();
-    private static final TimeZone TIME_ZONE_MET = TimeZone.getTimeZone("MET");
+    private static final TimeZone TIME_ZONE_MET = TimeZones.getTimeZone("MET");
     private static Date BASE_DATE;
 
     /**
@@ -137,6 +145,17 @@ class DateUtilsTest extends AbstractLangTest {
         BASE_DATE = cal.getTime();
     }
 
+    /**
+     * Creates a Gregorian calendar set to midnight on January 1, 1970 in GMT.
+     *
+     * @return A new calendar at the epoch.
+     */
+    private static GregorianCalendar newEpochCalendar() {
+        final GregorianCalendar calendar = new GregorianCalendar(TimeZones.GMT, Locale.US);
+        calendar.setTimeInMillis(0);
+        return calendar;
+    }
+
     private static Stream<Arguments> testToLocalDateTimeTimeZone() {
         // @formatter:off
         return Stream.of(
@@ -151,7 +170,7 @@ class DateUtilsTest extends AbstractLangTest {
                 Arguments.of(
                         // +292278994-08-17T07:12:55.807
                         LocalDateTime.of(292278994, 8, 17, 7, 12, 55, 807_000_000),
-                        new Date(Long.MAX_VALUE),
+                        MAX_DATE,
                         TimeZones.GMT
                 ),
                 // [3]
@@ -188,7 +207,7 @@ class DateUtilsTest extends AbstractLangTest {
                 Arguments.of(
                         LocalDateTime.ofInstant(
                                 java.sql.Timestamp.valueOf("2023-03-12 02:30:00").toInstant(),
-                                TimeZone.getDefault().toZoneId()
+                                TimeZones.GMT.toZoneId()
                         ),
                         java.sql.Timestamp.valueOf("2023-03-12 02:30:00"),
                         null
@@ -209,7 +228,7 @@ class DateUtilsTest extends AbstractLangTest {
                 Arguments.of(
                         LocalDateTime.of(2023, 1, 1, 14, 0),
                         Date.from(LocalDateTime.of(2023, 1, 1, 0, 0).atOffset(ZoneOffset.UTC).toInstant()),
-                        TimeZone.getTimeZone("Pacific/Kiritimati")
+                        TimeZones.getTimeZone("Pacific/Kiritimati")
                 )
         );
         // @formatter:on
@@ -230,6 +249,7 @@ class DateUtilsTest extends AbstractLangTest {
     private Date date6;
     private Date date7;
     private Date date8;
+    private Date date9;
     private Calendar calAmPm1;
     private Calendar calAmPm2;
     private Calendar calAmPm3;
@@ -261,6 +281,7 @@ class DateUtilsTest extends AbstractLangTest {
     }
     @BeforeEach
     public void setUp() throws Exception {
+        final TimeZone defaultZone = TimeZone.getDefault();
         dateParser = new SimpleDateFormat("MMM dd, yyyy", Locale.ENGLISH);
         dateTimeParser = new SimpleDateFormat("MMM dd, yyyy H:mm:ss.SSS", Locale.ENGLISH);
         dateAmPm1 = dateTimeParser.parse("February 3, 2002 01:10:00.000");
@@ -280,9 +301,10 @@ class DateUtilsTest extends AbstractLangTest {
             date7 = dateTimeParser.parse("March 30, 2003 02:40:00.000");
             date8 = dateTimeParser.parse("October 26, 2003 05:30:45.000");
         } finally {
-            dateTimeParser.setTimeZone(TIME_ZONE_DEFAULT);
-            TimeZone.setDefault(TIME_ZONE_DEFAULT);
+            dateTimeParser.setTimeZone(defaultZone);
+            TimeZone.setDefault(defaultZone);
         }
+        date9 = dateTimeParser.parse("March 30, 2003 01:10:00.000");
         calAmPm1 = Calendar.getInstance();
         calAmPm1.setTime(dateAmPm1);
         calAmPm2 = Calendar.getInstance();
@@ -310,7 +332,7 @@ class DateUtilsTest extends AbstractLangTest {
             cal8 = Calendar.getInstance();
             cal8.setTime(date8);
         } finally {
-            TimeZone.setDefault(TIME_ZONE_DEFAULT);
+            TimeZone.setDefault(defaultZone);
         }
     }
 
@@ -332,6 +354,50 @@ class DateUtilsTest extends AbstractLangTest {
         assertDate(result, 2000, 6, 4, 4, 3, 2, 1);
 
         assertNullPointerException(() -> DateUtils.addDays(null, 0));
+    }
+
+    @DefaultTimeZone("Europe/Brussels")
+    @Test
+    void testAddDaysDaylightSavingTime() {
+        final TimeZone brusselsTz = TimeZones.getTimeZone("Europe/Brussels");
+
+        // 2012-03-25 00:00:00 CET: Brussels spring DST transition (23-hour day)
+        final Calendar calSpring = Calendar.getInstance(brusselsTz);
+        calSpring.clear();
+        calSpring.set(2012, Calendar.MARCH, 25, 0, 0, 0);
+        final Date inputSpring = calSpring.getTime();
+
+        // In Europe/Brussels: calendar day advances to 2012-03-26 00:00:00 CEST (23 hours elapsed)
+        final Date outputSpring = DateUtils.addDays(inputSpring, 1);
+        assertEquals(TimeUnit.HOURS.toMillis(23), outputSpring.getTime() - inputSpring.getTime());
+
+        final Calendar calSpringResult = Calendar.getInstance(brusselsTz);
+        calSpringResult.setTime(outputSpring);
+        assertEquals(2012, calSpringResult.get(Calendar.YEAR));
+        assertEquals(Calendar.MARCH, calSpringResult.get(Calendar.MONTH));
+        assertEquals(26, calSpringResult.get(Calendar.DAY_OF_MONTH));
+        assertEquals(0, calSpringResult.get(Calendar.HOUR_OF_DAY));
+        assertEquals(inputSpring, DateUtils.addDays(outputSpring, -1));
+        assertEquals(TimeUnit.HOURS.toMillis(24), DateUtils.addHours(inputSpring, 24).getTime() - inputSpring.getTime());
+
+        // 2012-10-28 00:00:00 CEST: Brussels autumn DST transition (25-hour day)
+        final Calendar calAutumn = Calendar.getInstance(brusselsTz);
+        calAutumn.clear();
+        calAutumn.set(2012, Calendar.OCTOBER, 28, 0, 0, 0);
+        final Date inputAutumn = calAutumn.getTime();
+
+        // In Europe/Brussels: calendar day advances to 2012-10-29 00:00:00 CET (25 hours elapsed)
+        final Date outputAutumn = DateUtils.addDays(inputAutumn, 1);
+        assertEquals(TimeUnit.HOURS.toMillis(25), outputAutumn.getTime() - inputAutumn.getTime());
+
+        final Calendar calAutumnResult = Calendar.getInstance(brusselsTz);
+        calAutumnResult.setTime(outputAutumn);
+        assertEquals(2012, calAutumnResult.get(Calendar.YEAR));
+        assertEquals(Calendar.OCTOBER, calAutumnResult.get(Calendar.MONTH));
+        assertEquals(29, calAutumnResult.get(Calendar.DAY_OF_MONTH));
+        assertEquals(0, calAutumnResult.get(Calendar.HOUR_OF_DAY));
+        assertEquals(inputAutumn, DateUtils.addDays(outputAutumn, -1));
+        assertEquals(TimeUnit.HOURS.toMillis(24), DateUtils.addHours(inputAutumn, 24).getTime() - inputAutumn.getTime());
     }
 
     @Test
@@ -477,7 +543,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the ceiling method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testCeiling() throws Exception {
@@ -530,6 +596,24 @@ class DateUtilsTest extends AbstractLangTest {
         assertEquals(dateTimeParser.parse("November 18, 2001 1:24:00.000"),
                 DateUtils.ceiling(date2, Calendar.MINUTE),
                 "ceiling minute-2 failed");
+        // Edge cases (LANG-771)
+        assertEquals(dateTimeParser.parse("March 30, 2003 01:10:00.000"),
+                DateUtils.ceiling(date9, Calendar.MINUTE),
+                "ceiling minute boundary failed");
+        final Date epoch = new Date(0);
+        assertEquals(epoch,
+                DateUtils.ceiling(epoch, Calendar.MINUTE),
+                "ceiling minute epoch failed");
+        final Date negative = new Date(-1);
+        assertEquals(new Date(0),
+                DateUtils.ceiling(negative, Calendar.MINUTE),
+                "ceiling minute negative failed");
+        assertThrows(ArithmeticException.class,
+                () -> DateUtils.ceiling(new Date(Long.MIN_VALUE), Calendar.MINUTE),
+                "ceiling minute Long.MIN_VALUE failed");
+        assertThrows(ArithmeticException.class,
+                () -> DateUtils.ceiling(new Date(Long.MAX_VALUE), Calendar.MINUTE),
+                "ceiling minute Long.MAX_VALUE failed");
         assertEquals(dateTimeParser.parse("February 12, 2002 12:34:57.000"),
                 DateUtils.ceiling(date1, Calendar.SECOND),
                 "ceiling second-1 failed");
@@ -636,12 +720,12 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the ceiling method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testCeiling_Bugzilla_31395() throws Exception {
         // Bug 31395, large dates
-        final Date endOfTime = new Date(Long.MAX_VALUE); // fyi: Sun Aug 17 07:12:55 CET 292278994 -- 807 millis
+        final Date endOfTime = MAX_DATE; // fyi: Sun Aug 17 07:12:55 CET 292278994 -- 807 millis
         final GregorianCalendar endCal = new GregorianCalendar();
         endCal.setTime(endOfTime);
         assertThrows(ArithmeticException.class, () -> DateUtils.ceiling(endCal, Calendar.DATE));
@@ -655,7 +739,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the ceiling method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testCeiling_MET() throws Exception {
@@ -695,6 +779,77 @@ class DateUtilsTest extends AbstractLangTest {
                 "ceiling MET date across DST change-over");
     }
 
+    /**
+     * Tests that clearing sub-hour fields does not spuriously select the later occurrence of an overlapping local time.
+     *
+     * @param milliseconds the millisecond value below, at, or above the rounding threshold.
+     */
+    @DefaultTimeZone("Europe/London")
+    @ParameterizedTest
+    @ValueSource(ints = { 245, 499, 500, 999 })
+    void testCeilingAndRoundDstOverlap(final int milliseconds) {
+        // 2024-10-27 01:00-02:00 BST repeats as 01:00-02:00 GMT; ZonedDateTime.of() picks the earlier offset, BST.
+        final ZonedDateTime bst = ZonedDateTime.of(2024, 10, 27, 1, 8, 58, milliseconds * 1_000_000, ZoneId.of("Europe/London"));
+        assertEquals(ZoneOffset.ofHours(1), bst.getOffset());
+        final ZonedDateTime gmt = bst.withLaterOffsetAtOverlap();
+        assertEquals(ZoneOffset.UTC, gmt.getOffset());
+        for (final ZonedDateTime zdt : new ZonedDateTime[] { bst, gmt }) {
+            final Date date = Date.from(zdt.toInstant());
+            final ZonedDateTime second = zdt.truncatedTo(ChronoUnit.SECONDS);
+            final ZonedDateTime minute = zdt.truncatedTo(ChronoUnit.MINUTES);
+            final ZonedDateTime hour = zdt.truncatedTo(ChronoUnit.HOURS);
+            assertEquals(Date.from(zdt.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1).toInstant()), DateUtils.ceiling(date, Calendar.SECOND), "Ceiling Calendar.SECOND " + zdt);
+            assertEquals(Date.from(second.plusSeconds(milliseconds >= 500 ? 1 : 0).toInstant()), DateUtils.round(date, Calendar.SECOND),
+                    "Round Calendar.SECOND " + zdt);
+            assertEquals(Date.from(minute.plusMinutes(1).toInstant()), DateUtils.ceiling(date, Calendar.MINUTE), "Ceiling Calendar.MINUTE " + zdt);
+            assertEquals(Date.from(minute.plusMinutes(1).toInstant()), DateUtils.round(date, Calendar.MINUTE), "Round Calendar.MINUTE " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.ceiling(date, Calendar.HOUR_OF_DAY), "Ceiling Calendar.HOUR_OF_DAY " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.ceiling(date, Calendar.HOUR), "Ceiling Calendar.HOUR " + zdt);
+            assertEquals(Date.from(hour.toInstant()), DateUtils.round(date, Calendar.HOUR_OF_DAY), "Round Calendar.HOUR_OF_DAY " + zdt);
+            // 38 minutes past rounds up to the next hour
+            final Date late = Date.from(zdt.withMinute(38).toInstant());
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.round(late, Calendar.HOUR_OF_DAY), "Round up Calendar.HOUR_OF_DAY " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.round(late, Calendar.HOUR), "Round up Calendar.HOUR " + zdt);
+        }
+    }
+
+    /**
+     * Tests that clearing sub-hour fields does not spuriously select the later occurrence of an overlapping local time.
+     *
+     * @param milliseconds the millisecond value below, at, or above the rounding threshold.
+     */
+    @DefaultTimeZone("UTC")
+    @ParameterizedTest
+    @ValueSource(ints = { 245, 499, 500, 999 })
+    void testCeilingAndRoundDstOverlapCalendar(final int milliseconds) {
+        // 2024-10-27 01:00-02:00 BST repeats as 01:00-02:00 GMT; ZonedDateTime.of() picks the earlier offset, BST.
+        final ZonedDateTime bst = ZonedDateTime.of(2024, 10, 27, 1, 8, 58, milliseconds * 1_000_000, ZoneId.of("Europe/London"));
+        assertEquals(ZoneOffset.ofHours(1), bst.getOffset());
+        final ZonedDateTime gmt = bst.withLaterOffsetAtOverlap();
+        assertEquals(ZoneOffset.UTC, gmt.getOffset());
+        for (final ZonedDateTime zdt : new ZonedDateTime[] { bst, gmt }) {
+            final Calendar date = GregorianCalendar.from(zdt);
+            final Calendar original = (Calendar) date.clone();
+            final ZonedDateTime second = zdt.truncatedTo(ChronoUnit.SECONDS);
+            final ZonedDateTime minute = zdt.truncatedTo(ChronoUnit.MINUTES);
+            final ZonedDateTime hour = zdt.truncatedTo(ChronoUnit.HOURS);
+            assertEquals(Date.from(zdt.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1).toInstant()), DateUtils.ceiling(date, Calendar.SECOND).getTime(), "Ceiling Calendar.SECOND " + zdt);
+            assertEquals(Date.from(second.plusSeconds(milliseconds >= 500 ? 1 : 0).toInstant()), DateUtils.round(date, Calendar.SECOND).getTime(),
+                    "Round Calendar.SECOND " + zdt);
+            assertEquals(Date.from(minute.plusMinutes(1).toInstant()), DateUtils.ceiling(date, Calendar.MINUTE).getTime(), "Ceiling Calendar.MINUTE " + zdt);
+            assertEquals(Date.from(minute.plusMinutes(1).toInstant()), DateUtils.round(date, Calendar.MINUTE).getTime(), "Round Calendar.MINUTE " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.ceiling(date, Calendar.HOUR_OF_DAY).getTime(), "Ceiling Calendar.HOUR_OF_DAY " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.ceiling(date, Calendar.HOUR).getTime(), "Ceiling Calendar.HOUR " + zdt);
+            assertEquals(Date.from(hour.toInstant()), DateUtils.round(date, Calendar.HOUR_OF_DAY).getTime(), "Round Calendar.HOUR_OF_DAY " + zdt);
+            // 38 minutes past rounds up to the next hour
+            final Calendar late = GregorianCalendar.from(zdt.withMinute(38));
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.round(late, Calendar.HOUR_OF_DAY).getTime(), "Round up Calendar.HOUR_OF_DAY " + zdt);
+            assertEquals(Date.from(hour.plusHours(1).toInstant()), DateUtils.round(late, Calendar.HOUR).getTime(), "Round up Calendar.HOUR " + zdt);
+            assertEquals(zdt.getZone().getId(), DateUtils.ceiling(date, Calendar.HOUR_OF_DAY).getTimeZone().getID());
+            assertEquals(original, date, "Input calendar must remain unchanged");
+        }
+    }
+
     @Test
     void testConstructor() {
         assertNotNull(new DateUtils());
@@ -703,6 +858,61 @@ class DateUtilsTest extends AbstractLangTest {
         assertTrue(Modifier.isPublic(cons[0].getModifiers()));
         assertTrue(Modifier.isPublic(DateUtils.class.getModifiers()));
         assertFalse(Modifier.isFinal(DateUtils.class.getModifiers()));
+    }
+
+    /**
+     * Failed date parse can poison the calendar's time zone for the next pattern.
+     *
+     * <p>
+     * {@link DateUtils#parseDateWithLeniency} reuses a single {@link Calendar} across pattern attempts. The reset between iterations is
+     * {@link Calendar#clear()}, which does NOT reset the calendar's time zone. A time-zone-aware pattern (for example, one starting with {@code "X"},
+     * {@code "Z"}, or {@code "z"}) that
+     * successfully consumes its TZ token (mutating the calendar via {@link Calendar#setTimeZone}) before failing on later tokens leaves the calendar carrying
+     * the parsed (foreign) zone. The next pattern in the list then interprets its date fields against that zone, producing a wrong instant.
+     * </p>
+     *
+     * <p>
+     * <b>Construction:</b> input {@code "+0500 01/01/2024"} is parsed against two patterns:
+     * </p>
+     * <ol>
+     * <li>{@code "Z 'X' MM/dd/yyyy"}: the {@code Z} strategy consumes {@code "+0500"} and calls {@code calendar.setTimeZone(GMT+05:00)}; the next literal
+     * {@code 'X'} fails to match {@code " 01"}, so the overall parse returns false. The leaked TZ remains on the shared calendar.</li>
+     * <li>{@code "'+0500 'MM/dd/yyyy"}: a TZ-less pattern that absorbs the literal prefix and parses the date. With the bug, the calendar still carries
+     * GMT+05:00, so the date is interpreted as midnight in GMT+05:00 (5 hours earlier as an instant) than the same date interpreted in the system default
+     * zone.</li>
+     * </ol>
+     *
+     * <p>
+     * The assertion compares {@link Date#getTime()} against a baseline parse using only the second pattern. A naive PoC that only checked calendar fields
+     * (year/month/day) would not detect the bug because those equal in both runs.
+     * </p>
+     *
+     * <p>
+     * Pre-patch: the bug shifts the resulting instant by 5 hours.<br>
+     * Post-patch: {@code parseDateWithLeniency} restores {@code calendar.setTimeZone(TimeZone.getDefault())} before each iteration, so the leaked zone never
+     * reaches the second attempt and both instants match.
+     * </p>
+     */
+    @Test
+    public void testFailedTimeZonePatternDoesNotPoisonNextPatternInstant() throws Exception {
+        final String input = "+0500 01/01/2024";
+        // Baseline: a single TZ-less pattern; no leak source. The calendar uses
+        // TimeZone.getDefault(), so the result is midnight 2024-01-01 in the default zone.
+        final Date baseline = DateUtils.parseDate(input, "'+0500 'MM/dd/yyyy");
+        assertNotNull(baseline, "baseline parse must succeed");
+        // Poisoning sequence:
+        //   pattern 1 = "Z 'X' MM/dd/yyyy"  -> Z consumes "+0500" then setTimeZone(GMT+05:00),
+        //                                       'X' literal mismatches " 01", returns false.
+        //   pattern 2 = "'+0500 'MM/dd/yyyy"-> matches the whole input via literal prefix +
+        //                                       MM/dd/yyyy. With the bug, calendar still has
+        //                                       GMT+05:00 leaked from pattern 1, so the date
+        //                                       is interpreted in GMT+05:00 instead of default.
+        final Date poisoned = DateUtils.parseDate(input, "Z 'X' MM/dd/yyyy", "'+0500 'MM/dd/yyyy");
+        assertNotNull(poisoned, "poisoning sequence parse must succeed via the second pattern");
+        // Compare INSTANTS, not Y/M/D. Calendar fields equal in both runs by coincidence
+        // even when the bug shifts the underlying instant.
+        assertEquals(baseline.getTime(), poisoned.getTime(),
+                "Calendar TZ leaked from a failed prior pattern must not affect the instant produced by a subsequent TZ-less pattern");
     }
 
     @Test
@@ -735,15 +945,19 @@ class DateUtilsTest extends AbstractLangTest {
 
     @Test
     void testIsSameDay_Date() {
-        Date datea = new GregorianCalendar(2004, 6, 9, 13, 45).getTime();
-        Date dateb = new GregorianCalendar(2004, 6, 9, 13, 45).getTime();
-        assertTrue(DateUtils.isSameDay(datea, dateb));
-        dateb = new GregorianCalendar(2004, 6, 10, 13, 45).getTime();
-        assertFalse(DateUtils.isSameDay(datea, dateb));
-        datea = new GregorianCalendar(2004, 6, 10, 13, 45).getTime();
-        assertTrue(DateUtils.isSameDay(datea, dateb));
-        dateb = new GregorianCalendar(2005, 6, 10, 13, 45).getTime();
-        assertFalse(DateUtils.isSameDay(datea, dateb));
+        Date dateA = new GregorianCalendar(2004, 6, 9, 13, 45).getTime();
+        Date dateB = new GregorianCalendar(2004, 6, 9, 13, 45).getTime();
+        assertTrue(DateUtils.isSameDay(dateA, dateB));
+        dateB = new GregorianCalendar(2004, 6, 10, 13, 45).getTime();
+        assertFalse(DateUtils.isSameDay(dateA, dateB));
+        dateA = new GregorianCalendar(2004, 6, 10, 13, 45).getTime();
+        assertTrue(DateUtils.isSameDay(dateA, dateB));
+        dateB = new GregorianCalendar(2005, 6, 10, 13, 45).getTime();
+        assertFalse(DateUtils.isSameDay(dateA, dateB));
+        assertTrue(DateUtils.isSameDay(dateA, dateA));
+        assertTrue(DateUtils.isSameDay(dateA, (Date) dateA.clone()));
+        assertTrue(DateUtils.isSameDay(MAX_DATE, MAX_DATE));
+        assertTrue(DateUtils.isSameDay(MAX_DATE, (Date) MAX_DATE.clone()));
     }
 
     @Test
@@ -763,8 +977,8 @@ class DateUtilsTest extends AbstractLangTest {
 
     @Test
     void testIsSameInstant_Cal() {
-        final GregorianCalendar cala = new GregorianCalendar(TimeZone.getTimeZone("GMT+1"));
-        final GregorianCalendar calb = new GregorianCalendar(TimeZone.getTimeZone("GMT-1"));
+        final GregorianCalendar cala = new GregorianCalendar(TimeZones.getTimeZone("GMT+1"));
+        final GregorianCalendar calb = new GregorianCalendar(TimeZones.getTimeZone("GMT-1"));
         cala.set(2004, Calendar.JULY, 9, 13, 45, 0);
         cala.set(Calendar.MILLISECOND, 0);
         calb.set(2004, Calendar.JULY, 9, 13, 45, 0);
@@ -820,8 +1034,8 @@ class DateUtilsTest extends AbstractLangTest {
 
     @Test
     void testIsSameLocalTime_Cal() {
-        final GregorianCalendar cala = new GregorianCalendar(TimeZone.getTimeZone("GMT+1"));
-        final GregorianCalendar calb = new GregorianCalendar(TimeZone.getTimeZone("GMT-1"));
+        final GregorianCalendar cala = new GregorianCalendar(TimeZones.getTimeZone("GMT+1"));
+        final GregorianCalendar calb = new GregorianCalendar(TimeZones.getTimeZone("GMT-1"));
         cala.set(2004, Calendar.JULY, 9, 13, 45, 0);
         cala.set(Calendar.MILLISECOND, 0);
         calb.set(2004, Calendar.JULY, 9, 13, 45, 0);
@@ -853,6 +1067,92 @@ class DateUtilsTest extends AbstractLangTest {
     @Test
     void testIsSameLocalTime_CalNullNull() {
         assertNullPointerException(() -> DateUtils.isSameLocalTime(null, null));
+    }
+
+    /**
+     * Tests that matching local fields in different calendar classes do not suffice.
+     */
+    @Test
+    void testIsSameLocalTime_DifferentCalendarClass() {
+        final Calendar first = newEpochCalendar();
+        final Calendar second = new GregorianCalendar(TimeZones.GMT, Locale.US) {
+            private static final long serialVersionUID = 1L;
+        };
+        second.setTimeInMillis(first.getTimeInMillis());
+        assertFalse(DateUtils.isSameLocalTime(first, second));
+        assertFalse(DateUtils.isSameLocalTime(second, first));
+    }
+
+    /**
+     * Tests that both comparisons distinguish January 1 and October 1, 1970, which were both Thursdays.
+     */
+    @Test
+    void testIsSameLocalTime_DifferentDayOfYear() {
+        final Calendar january = newEpochCalendar();
+        final Calendar october = newEpochCalendar();
+        october.set(Calendar.MONTH, Calendar.OCTOBER);
+        assertFalse(DateUtils.isSameDay(january, october));
+        assertFalse(DateUtils.isSameLocalTime(january, october));
+    }
+
+    /**
+     * Tests that both local date comparisons distinguish the same year and day in different eras.
+     */
+    @Test
+    void testIsSameLocalTime_DifferentEra() {
+        final Calendar ad = newEpochCalendar();
+        final Calendar bc = newEpochCalendar();
+        bc.set(Calendar.ERA, GregorianCalendar.BC);
+        assertFalse(DateUtils.isSameDay(ad, bc));
+        assertFalse(DateUtils.isSameLocalTime(ad, bc));
+    }
+
+    /**
+     * Tests that a difference in a single field changes the local date or time.
+     *
+     * @param field The calendar field to increment.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = { Calendar.MILLISECOND, Calendar.SECOND, Calendar.MINUTE, Calendar.HOUR_OF_DAY, Calendar.DAY_OF_YEAR, Calendar.YEAR })
+    void testIsSameLocalTime_DifferentField(final int field) {
+        final Calendar first = newEpochCalendar();
+        final Calendar second = newEpochCalendar();
+        second.add(field, 1);
+        assertFalse(DateUtils.isSameLocalTime(first, second));
+    }
+
+    /**
+     * Tests that an invalid date in either non-lenient calendar causes the comparison to fail.
+     *
+     * @param invalidFirst Whether the first calendar contains the invalid date.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testIsSameLocalTime_InvalidNonLenientCalendar(final boolean invalidFirst) {
+        final Calendar first = newEpochCalendar();
+        final Calendar second = newEpochCalendar();
+        final Calendar invalid = invalidFirst ? first : second;
+        invalid.setLenient(false);
+        invalid.set(1970, Calendar.FEBRUARY, 30);
+        assertIllegalArgumentException(() -> DateUtils.isSameLocalTime(first, second));
+    }
+
+    /**
+     * Tests that a lenient calendar normalizes February 30, 1970 to March 2 before comparison.
+     *
+     * @param lenientFirst Whether the first calendar is lenient.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testIsSameLocalTime_LenientCalendar(final boolean lenientFirst) {
+        final Calendar first = newEpochCalendar();
+        final Calendar second = newEpochCalendar();
+        final Calendar lenient = lenientFirst ? first : second;
+        final Calendar nonLenient = lenientFirst ? second : first;
+        lenient.set(1970, Calendar.FEBRUARY, 30);
+        nonLenient.setLenient(false);
+        nonLenient.set(1970, Calendar.MARCH, 2);
+        assertTrue(DateUtils.isSameLocalTime(first, second));
     }
 
     /**
@@ -921,7 +1221,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests the calendar iterator for month-based ranges
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testMonthIterator() throws Exception {
@@ -991,6 +1291,65 @@ class DateUtilsTest extends AbstractLangTest {
         assertNullPointerException(() -> DateUtils.parseDate(null, parsers));
     }
 
+    /**
+     * Tests strict and lenient parsing of week year zero with an explicit BC era.
+     *
+     * @throws ParseException If the parser rejects the week date.
+     */
+    @DefaultTimeZone(TimeZones.GMT_ID)
+    @Test
+    void testParseDateBcWeekYear() throws ParseException {
+        final String text = "BC 0000-W29-4";
+        final Calendar calendar = new GregorianCalendar(TimeZones.GMT, Locale.US);
+        calendar.clear();
+        calendar.set(Calendar.ERA, GregorianCalendar.BC);
+        calendar.set(1, Calendar.JULY, 15);
+        final Date expected = calendar.getTime();
+        final String pattern = "G YYYY-'W'ww-u";
+        assertEquals(expected, DateUtils.parseDateStrictly(text, Locale.US, pattern));
+        assertEquals(expected, DateUtils.parseDate(text, Locale.US, pattern));
+    }
+
+    @Test
+    @DefaultTimeZone("GMT+05:30")
+    void testParseDateGmt() throws ParseException {
+        final String source = "Mon, 01 May 2023 08:52:19 GMT";
+        final String pattern = "EEE, dd MMM yyyy HH:mm:ss zzz";
+        final Date expected = Date.from(Instant.parse("2023-05-01T08:52:19Z"));
+        assertEquals(expected, DateUtils.parseDate(source, Locale.US, pattern));
+        assertEquals(expected, DateUtils.parseDateStrictly(source, Locale.US, pattern));
+    }
+
+    @DefaultLocale(language = "en")
+    @ParameterizedTest
+    @CsvSource({"0, 0", "1, 1", "0000286, 286", "999, 999"})
+    void testParseDateIntegerMilliseconds(final String milliseconds, final int expectedMilliseconds) throws ParseException {
+        final String input = "2018-11-13T08:03:41." + milliseconds + "-06:00";
+        final Date expected = Date.from(Instant.parse("2018-11-13T14:03:41Z").plusMillis(expectedMilliseconds));
+        for (final String field : new String[] {"S", "SSS", "SSSSSSS"}) {
+            final String pattern = "yyyy-MM-dd'T'HH:mm:ss." + field + "XXX";
+            assertEquals(expected, DateUtils.parseDate(input, pattern));
+            assertEquals(expected, DateUtils.parseDate(input, Locale.ENGLISH, pattern));
+            assertEquals(expected, DateUtils.parseDateStrictly(input, pattern));
+            assertEquals(expected, DateUtils.parseDateStrictly(input, Locale.ENGLISH, pattern));
+        }
+    }
+
+    @DefaultLocale(language = "en")
+    @ParameterizedTest
+    @ValueSource(strings = {"S", "SSS", "SSSSSSS"})
+    void testParseDateOutOfRangeMilliseconds(final String field) throws ParseException {
+        final String pattern = "yyyy-MM-dd'T'HH:mm:ss." + field + "XXX";
+        for (final int milliseconds : new int[] {1000, 2860000}) {
+            final String input = "2018-11-13T08:03:41." + milliseconds + "-06:00";
+            final Date expected = Date.from(Instant.parse("2018-11-13T14:03:41Z").plusMillis(milliseconds));
+            assertEquals(expected, DateUtils.parseDate(input, pattern));
+            assertEquals(expected, DateUtils.parseDate(input, Locale.ENGLISH, pattern));
+            assertThrows(ParseException.class, () -> DateUtils.parseDateStrictly(input, pattern));
+            assertThrows(ParseException.class, () -> DateUtils.parseDateStrictly(input, Locale.ENGLISH, pattern));
+        }
+    }
+
     /** LANG-486 */
     @Test
     void testParseDateWithLeniency() throws ParseException {
@@ -1007,7 +1366,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the round method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testRound() throws Exception {
@@ -1070,7 +1429,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the round method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testRound_MET() throws Exception {
@@ -1113,7 +1472,7 @@ class DateUtilsTest extends AbstractLangTest {
      * Tests the Changes Made by LANG-346 to the DateUtils.modify() private method invoked
      * by DateUtils.round().
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testRoundLang346() throws Exception {
@@ -1295,6 +1654,7 @@ class DateUtilsTest extends AbstractLangTest {
     @Test
     void testToCalendar() {
         assertEquals(date1, DateUtils.toCalendar(date1).getTime(), "Failed to convert to a Calendar and back");
+        assertEquals(MAX_DATE, DateUtils.toCalendar(MAX_DATE).getTime(), "Failed to convert to a Calendar and back");
         assertNullPointerException(() -> DateUtils.toCalendar(null));
     }
 
@@ -1386,7 +1746,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the trunc method.
      *
-     * @throws Exception so we don't have to catch it.
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testTruncate() throws Exception {
@@ -1532,7 +1892,7 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the trunc method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testTruncate_Bugzilla_25560() throws Exception {
@@ -1553,12 +1913,12 @@ class DateUtilsTest extends AbstractLangTest {
     /**
      * Tests various values with the trunc method
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testTruncate_Bugzilla_31395() throws Exception {
         // Bug 31395, large dates
-        final Date endOfTime = new Date(Long.MAX_VALUE); // fyi: Sun Aug 17 07:12:55 CET 292278994 -- 807 millis
+        final Date endOfTime = MAX_DATE; // fyi: Sun Aug 17 07:12:55 CET 292278994 -- 807 millis
         final GregorianCalendar endCal = new GregorianCalendar();
         endCal.setTime(endOfTime);
         assertThrows(ArithmeticException.class, () -> DateUtils.truncate(endCal, Calendar.DATE));
@@ -1569,6 +1929,71 @@ class DateUtilsTest extends AbstractLangTest {
         assertEquals(0, cal.get(Calendar.HOUR));
     }
 
+    @Test
+    public void testTruncatedCompareToCalendar() {
+        final Calendar cal1 = Calendar.getInstance();
+        cal1.set(2026, Calendar.JULY, 26, 10, 0, 0);
+        final Calendar cal2 = Calendar.getInstance();
+        cal2.set(2026, Calendar.JULY, 26, 14, 0, 0);
+
+        assertEquals(0, DateUtils.truncatedCompareTo(cal1, cal2, Calendar.DAY_OF_MONTH));
+        assertTrue(DateUtils.truncatedCompareTo(cal1, cal2, Calendar.HOUR_OF_DAY) < 0);
+        assertTrue(DateUtils.truncatedCompareTo(cal2, cal1, Calendar.HOUR_OF_DAY) > 0);
+
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedCompareTo(null, cal2, Calendar.DAY_OF_MONTH));
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedCompareTo(cal1, null, Calendar.DAY_OF_MONTH));
+    }
+
+    @Test
+    public void testTruncatedCompareToDate() {
+        final Calendar cal1 = Calendar.getInstance();
+        cal1.set(2026, Calendar.JULY, 26, 10, 0, 0);
+        final Calendar cal2 = Calendar.getInstance();
+        cal2.set(2026, Calendar.JULY, 26, 14, 0, 0);
+
+        final Date date1 = cal1.getTime();
+        final Date date2 = cal2.getTime();
+
+        assertEquals(0, DateUtils.truncatedCompareTo(date1, date2, Calendar.DAY_OF_MONTH));
+
+        assertTrue(DateUtils.truncatedCompareTo(date1, date2, Calendar.HOUR_OF_DAY) < 0);
+        assertTrue(DateUtils.truncatedCompareTo(date2, date1, Calendar.HOUR_OF_DAY) > 0);
+
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedCompareTo(null, date2, Calendar.DAY_OF_MONTH));
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedCompareTo(date1, null, Calendar.DAY_OF_MONTH));
+    }
+
+    @Test
+    public void testTruncatedEqualCalendar() {
+        final Calendar cal1 = Calendar.getInstance();
+        cal1.set(2026, Calendar.JULY, 26, 10, 0, 0);
+        final Calendar cal2 = Calendar.getInstance();
+        cal2.set(2026, Calendar.JULY, 26, 14, 0, 0);
+
+        assertTrue(DateUtils.truncatedEquals(cal1, cal2, Calendar.DAY_OF_MONTH));
+        assertFalse(DateUtils.truncatedEquals(cal1, cal2, Calendar.HOUR_OF_DAY));
+
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedEquals(null, cal2, Calendar.DAY_OF_MONTH));
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedEquals(cal1, null, Calendar.DAY_OF_MONTH));
+    }
+
+    @Test
+    public void testTruncatedEqualDate() {
+        final Calendar cal1 = Calendar.getInstance();
+        cal1.set(2026, Calendar.JULY, 26, 10, 0, 0);
+        final Calendar cal2 = Calendar.getInstance();
+        cal2.set(2026, Calendar.JULY, 26, 14, 0, 0);
+
+        final Date date1 = cal1.getTime();
+        final Date date2 = cal2.getTime();
+
+        assertTrue(DateUtils.truncatedEquals(date1, date2, Calendar.DAY_OF_MONTH));
+        assertFalse(DateUtils.truncatedEquals(date1, date2, Calendar.HOUR_OF_DAY));
+
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedEquals(null, date2, Calendar.DAY_OF_MONTH));
+        assertThrows(NullPointerException.class, () -> DateUtils.truncatedEquals(date1, null, Calendar.DAY_OF_MONTH));
+    }
+
     /**
      * Tests for LANG-59
      *
@@ -1577,7 +2002,7 @@ class DateUtilsTest extends AbstractLangTest {
     @Test
     void testTruncateLang59() {
         // Set TimeZone to Mountain Time
-        final TimeZone denverZone = TimeZone.getTimeZone("America/Denver");
+        final TimeZone denverZone = TimeZones.getTimeZone("America/Denver");
         TimeZone.setDefault(denverZone);
         final DateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS XXX");
         format.setTimeZone(denverZone);
@@ -1653,6 +2078,5 @@ class DateUtilsTest extends AbstractLangTest {
             now.add(Calendar.DATE, 1);
         }
     }
-
 }
 

@@ -40,7 +40,8 @@ import org.apache.commons.lang3.Functions.FailablePredicate;
  * {@code java.util.stream} package, or more generally, with Java 8 lambdas. More
  * specifically, it attempts to address the fact that lambdas are supposed
  * not to throw Exceptions, at least not checked Exceptions, AKA instances
- * of {@link Exception}. This enforces the use of constructs like
+ * of {@link Exception}. This enforces the use of constructs like:
+ *
  * <pre>{@code
  *     Consumer<java.lang.reflect.Method> consumer = m -> {
  *         try {
@@ -51,12 +52,16 @@ import org.apache.commons.lang3.Functions.FailablePredicate;
  *    };
  *    stream.forEach(consumer);
  * }</pre>
- * Using a {@link FailableStream}, this can be rewritten as follows:
+ * <p>
+ * Using a {@link org.apache.commons.lang3.stream.Streams.FailableStream}, this can be rewritten as follows:
+ * </p>
  * <pre>{@code
- *     Streams.failable(stream).forEach(m -> m.invoke(o, args));
+ *     org.apache.commons.lang3.stream.Streams.failableStream(stream).forEach(m -> m.invoke(o, args));
  * }</pre>
+ * <p>
  * Obviously, the second version is much more concise and the spirit of
  * Lambda expressions is met better than in the first version.
+ * </p>
  *
  * @see Stream
  * @see Functions
@@ -118,7 +123,8 @@ public class Streams {
     /**
      * A reduced, and simplified version of a {@link Stream} with
      * failable method signatures.
-     * @param <O> The streams element type.
+     *
+     * @param <O> The stream's element type.
      * @deprecated Use {@link org.apache.commons.lang3.stream.Streams.FailableStream}.
      */
     @Deprecated
@@ -129,6 +135,7 @@ public class Streams {
 
         /**
          * Constructs a new instance with the given {@code stream}.
+         *
          * @param stream The stream.
          */
         public FailableStream(final Stream<O> stream) {
@@ -154,7 +161,7 @@ public class Streams {
          * </p>
          *
          * @param predicate A non-interfering, stateless predicate to apply to
-         * elements of this stream
+         * elements of this stream.
          * @return {@code true} If either all elements of the stream match the
          * provided predicate or the stream is empty, otherwise {@code false}.
          */
@@ -178,9 +185,9 @@ public class Streams {
          * predicate over the elements of the stream (for some x P(x)).
          *
          * @param predicate A non-interfering, stateless predicate to apply to
-         * elements of this stream
+         * elements of this stream.
          * @return {@code true} if any elements of the stream match the provided
-         * predicate, otherwise {@code false}
+         * predicate, otherwise {@code false}.
          */
         public boolean anyMatch(final FailablePredicate<O, ?> predicate) {
             assertNotTerminated();
@@ -190,7 +197,7 @@ public class Streams {
         /**
          * Throws IllegalStateException if this stream is already terminated.
          *
-         * @throws IllegalStateException if this stream is already terminated.
+         * @throws IllegalStateException Thrown if this stream is already terminated.
          */
         protected void assertNotTerminated() {
             if (terminated) {
@@ -250,10 +257,10 @@ public class Streams {
          *                                                      Collectors.groupingBy(Person::getCity)));
          * }</pre>
          *
-         * @param <R> the type of the result
-         * @param <A> the intermediate accumulation type of the {@link Collector}
-         * @param collector the {@link Collector} describing the reduction
-         * @return the result of the reduction
+         * @param <R> The type of the result.
+         * @param <A> The intermediate accumulation type of the {@link Collector}.
+         * @param collector The {@link Collector} describing the reduction.
+         * @return The result of the reduction.
          * @see #collect(Supplier, BiConsumer, BiConsumer)
          * @see Collectors
          */
@@ -303,17 +310,17 @@ public class Streams {
          *                                 .toString();
          * }</pre>
          *
-         * @param <R> type of the result
+         * @param <R> type of the result.
          * @param <A> Type of the accumulator.
-         * @param supplier a function that creates a new result container. For a
+         * @param supplier A function that creates a new result container. For a
          *                 parallel execution, this function may be called
          *                 multiple times and must return a fresh value each time.
          * @param accumulator An associative, non-interfering, stateless function for
-         *   incorporating an additional element into a result
+         *   incorporating an additional element into a result.
          * @param combiner An associative, non-interfering, stateless
          *   function for combining two values, which must be compatible with the
-         *   accumulator function
-         * @return The result of the reduction
+         *   accumulator function.
+         * @return The result of the reduction.
          */
         public <A, R> R collect(final Supplier<R> supplier, final BiConsumer<R, ? super O> accumulator, final BiConsumer<R, R> combiner) {
             makeTerminated();
@@ -328,9 +335,9 @@ public class Streams {
          * This is an intermediate operation.
          * </p>
          *
-         * @param predicate a non-interfering, stateless predicate to apply to each
+         * @param predicate A non-interfering, stateless predicate to apply to each
          * element to determine if it should be included.
-         * @return the new stream
+         * @return The new stream.
          */
         public FailableStream<O> filter(final FailablePredicate<O, ?> predicate) {
             assertNotTerminated();
@@ -355,7 +362,7 @@ public class Streams {
          * responsible for providing the required synchronization.
          * </p>
          *
-         * @param action a non-interfering action to perform on the elements
+         * @param action A non-interfering action to perform on the elements.
          */
         public void forEach(final FailableConsumer<O, ?> action) {
             makeTerminated();
@@ -365,7 +372,7 @@ public class Streams {
         /**
          * Marks this stream as terminated.
          *
-         * @throws IllegalStateException if this stream is already terminated.
+         * @throws IllegalStateException Thrown if this stream is already terminated.
          */
         protected void makeTerminated() {
             assertNotTerminated();
@@ -380,9 +387,9 @@ public class Streams {
          * This is an intermediate operation.
          * </p>
          *
-         * @param <R> The element type of the new stream
-         * @param mapper A non-interfering, stateless function to apply to each element
-         * @return the new stream
+         * @param <R> The element type of the new stream.
+         * @param mapper A non-interfering, stateless function to apply to each element.
+         * @return The new stream.
          */
         public <R> FailableStream<R> map(final FailableFunction<O, R, ?> mapper) {
             assertNotTerminated();
@@ -433,10 +440,10 @@ public class Streams {
          * synchronization and with greatly reduced risk of data races.
          * </p>
          *
-         * @param identity the identity value for the accumulating function
-         * @param accumulator an associative, non-interfering, stateless
-         *                    function for combining two values
-         * @return the result of the reduction
+         * @param identity The identity value for the accumulating function.
+         * @param accumulator An associative, non-interfering, stateless
+         *                    function for combining two values.
+         * @return The result of the reduction.
          */
         public O reduce(final O identity, final BinaryOperator<O> accumulator) {
             makeTerminated();
@@ -445,6 +452,7 @@ public class Streams {
 
         /**
          * Converts the FailableStream into an equivalent stream.
+         *
          * @return A stream, which will return the same elements, which this FailableStream would return.
          */
         public Stream<O> stream() {
@@ -473,19 +481,24 @@ public class Streams {
      *     final List<String> strList = list.stream()
      *         .map(mapper).collect(Collectors.toList());
      *  }</pre>
-     *  as follows:
+     * <p>
+     * as follows:
+     * </p>
      *  <pre>{@code
      *     final List<O> list;
      *     final Method m;
      *     final List<String> strList = Functions.stream(list.stream())
      *         .map((o) -> (String) m.invoke(o)).collect(Collectors.toList());
      *  }</pre>
-     *  While the second version may not be <em>quite</em> as
-     *  efficient (because it depends on the creation of additional,
-     *  intermediate objects, of type FailableStream), it is much more
-     *  concise, and readable, and meets the spirit of Lambdas better
-     *  than the first version.
-     * @param <O> The streams element type.
+     * <p>
+     * While the second version may not be <em>quite</em> as
+     * efficient (because it depends on the creation of additional,
+     * intermediate objects, of type FailableStream), it is much more
+     * concise, and readable, and meets the spirit of Lambdas better
+     * than the first version.
+     * </p>
+     *
+     * @param <O> The stream's element type.
      * @param stream The stream, which is being converted.
      * @return The {@link FailableStream}, which has been created by
      *   converting the stream.
@@ -515,19 +528,24 @@ public class Streams {
      *     final List<String> strList = list.stream()
      *         .map(mapper).collect(Collectors.toList());
      *  }</pre>
-     *  as follows:
+     * <p>
+     * as follows:
+     * </p>
      *  <pre>{@code
      *     final List<O> list;
      *     final Method m;
      *     final List<String> strList = Functions.stream(list.stream())
      *         .map((o) -> (String) m.invoke(o)).collect(Collectors.toList());
      *  }</pre>
-     *  While the second version may not be <em>quite</em> as
-     *  efficient (because it depends on the creation of additional,
-     *  intermediate objects, of type FailableStream), it is much more
-     *  concise, and readable, and meets the spirit of Lambdas better
-     *  than the first version.
-     * @param <O> The streams element type.
+     * <p>
+     * While the second version may not be <em>quite</em> as
+     * efficient (because it depends on the creation of additional,
+     * intermediate objects, of type FailableStream), it is much more
+     * concise, and readable, and meets the spirit of Lambdas better
+     * than the first version.
+     * </p>
+     *
+     * @param <O> The stream's element type.
      * @param stream The stream, which is being converted.
      * @return The {@link FailableStream}, which has been created by
      *   converting the stream.
@@ -541,9 +559,9 @@ public class Streams {
      * new array.
      *
      * @param elementType Type of an element in the array.
-     * @param <O> the type of the input elements
-     * @return a {@link Collector} which collects all the input elements into an
-     * array, in encounter order
+     * @param <O> The type of the input elements.
+     * @return A {@link Collector} which collects all the input elements into an
+     * array, in encounter order.
      */
     public static <O> Collector<O, ?, O[]> toArray(final Class<O> elementType) {
         return new ArrayCollector<>(elementType);

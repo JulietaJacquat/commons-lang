@@ -31,11 +31,13 @@ import org.junit.jupiter.api.Test;
  * Test class for {@code CallableBackgroundInitializer}
  */
 class CallableBackgroundInitializerTest extends AbstractLangTest {
+
     /**
      * A test Callable implementation for checking the initializer's
      * implementation of the initialize() method.
      */
     private static final class TestCallable implements Callable<Integer> {
+
         /** A counter for the number of call() invocations. */
         int callCount;
 
@@ -85,7 +87,7 @@ class CallableBackgroundInitializerTest extends AbstractLangTest {
     /**
      * Tests the implementation of initialize().
      *
-     * @throws Exception so we don't have to catch it
+     * @throws Exception Thrown if an operation in the test fails.
      */
     @Test
     void testInitialize() throws Exception {

@@ -19,11 +19,13 @@ package org.apache.commons.lang3.text.translate;
 import java.io.IOException;
 import java.io.Writer;
 
+import org.apache.commons.lang3.StringUtils;
+
 /**
  * Translates code points to their Unicode escaped value.
  *
  * @since 3.0
- * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes-report.html#a3.6">3.6</a>, use Apache Commons Text
+ * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes.html#a3.6">3.6</a>, use Apache Commons Text
  * <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/translate/UnicodeEscaper.html">
  * UnicodeEscaper</a>.
  */
@@ -33,27 +35,29 @@ public class UnicodeEscaper extends CodePointTranslator {
     /**
      * Constructs a {@link UnicodeEscaper} above the specified value (exclusive).
      *
-     * @param codePoint above which to escape
-     * @return the newly created {@link UnicodeEscaper} instance
+     * @param codePoint above which to escape.
+     * @return The newly created {@link UnicodeEscaper} instance.
      */
     public static UnicodeEscaper above(final int codePoint) {
         return outsideOf(0, codePoint);
     }
+
     /**
      * Constructs a {@link UnicodeEscaper} below the specified value (exclusive).
      *
-     * @param codePoint below which to escape
-     * @return the newly created {@link UnicodeEscaper} instance
+     * @param codePoint below which to escape.
+     * @return The newly created {@link UnicodeEscaper} instance.
      */
     public static UnicodeEscaper below(final int codePoint) {
         return outsideOf(codePoint, Integer.MAX_VALUE);
     }
+
     /**
      * Constructs a {@link UnicodeEscaper} between the specified values (inclusive).
      *
-     * @param codePointLow above which to escape
-     * @param codePointHigh below which to escape
-     * @return the newly created {@link UnicodeEscaper} instance
+     * @param codePointLow above which to escape.
+     * @param codePointHigh below which to escape.
+     * @return The newly created {@link UnicodeEscaper} instance.
      */
     public static UnicodeEscaper between(final int codePointLow, final int codePointHigh) {
         return new UnicodeEscaper(codePointLow, codePointHigh, true);
@@ -62,9 +66,9 @@ public class UnicodeEscaper extends CodePointTranslator {
     /**
      * Constructs a {@link UnicodeEscaper} outside of the specified values (exclusive).
      *
-     * @param codePointLow below which to escape
-     * @param codePointHigh above which to escape
-     * @return the newly created {@link UnicodeEscaper} instance
+     * @param codePointLow below which to escape.
+     * @param codePointHigh above which to escape.
+     * @return The newly created {@link UnicodeEscaper} instance.
      */
     public static UnicodeEscaper outsideOf(final int codePointLow, final int codePointHigh) {
         return new UnicodeEscaper(codePointLow, codePointHigh, false);
@@ -89,9 +93,9 @@ public class UnicodeEscaper extends CodePointTranslator {
      * and {@code above} boundaries are inclusive when {@code between} is
      * {@code true} and exclusive when it is {@code false}.
      *
-     * @param below int value representing the lowest code point boundary
-     * @param above int value representing the highest code point boundary
-     * @param between whether to escape between the boundaries or outside them
+     * @param below int value representing the lowest code point boundary.
+     * @param above int value representing the highest code point boundary.
+     * @param between whether to escape between the boundaries or outside them.
      */
     protected UnicodeEscaper(final int below, final int above, final boolean between) {
         this.below = below;
@@ -100,15 +104,20 @@ public class UnicodeEscaper extends CodePointTranslator {
     }
 
     /**
-     * Converts the given code point to a hexadecimal string of the form {@code "\\uXXXX"}
+     * Converts the given code point to a hexadecimal string of the form {@code "\\uXXXX"}, or the
+     * surrogate pair form {@code "\\uXXXX\\uXXXX"} for a supplementary code point.
      *
      * @param codePoint
-     *            a Unicode code point
-     * @return the hexadecimal string for the given code point
+     *            a Unicode code point.
+     * @return The hexadecimal string for the given code point.
      * @since 3.2
      */
     protected String toUtf16Escape(final int codePoint) {
-        return "\\u" + hex(codePoint);
+        if (Character.isBmpCodePoint(codePoint)) {
+            return "\\u" + StringUtils.leftPad(hex(codePoint), 4, '0');
+        }
+        final char[] surrogatePair = Character.toChars(codePoint);
+        return "\\u" + hex(surrogatePair[0]) + "\\u" + hex(surrogatePair[1]);
     }
 
     /**

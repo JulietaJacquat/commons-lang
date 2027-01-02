@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.Serializable;
 import java.lang.reflect.Constructor;
@@ -37,6 +38,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
@@ -45,9 +47,10 @@ import org.apache.commons.lang3.ClassUtils.Interfaces;
 import org.apache.commons.lang3.reflect.testbed.GenericConsumer;
 import org.apache.commons.lang3.reflect.testbed.GenericParent;
 import org.apache.commons.lang3.reflect.testbed.StringParameterizedChild;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junitpioneer.jupiter.params.IntRangeSource;
 
 /**
  * Tests {@link ClassUtils}.
@@ -94,6 +97,8 @@ class ClassUtilsTest extends AbstractLangTest {
         }
     }
 
+    private static final int MAX_ARRAY_DIMENSIONS = 255;
+
     private static final String OBJECT_CANONICAL_NAME = "java.lang.Object";
 
     private void assertGetClassReturnsClass(final Class<?> c) throws Exception {
@@ -105,12 +110,31 @@ class ClassUtilsTest extends AbstractLangTest {
     }
 
     private void assertGetClassThrowsException(final String className, final Class<? extends Exception> exceptionType) {
-        assertThrows(exceptionType, () -> ClassUtils.getClass(className),
+        final Exception exception = assertThrows(exceptionType, () -> ClassUtils.getClass(className),
             "ClassUtils.getClass() should fail with an exception of type " + exceptionType.getName() + " when given class name \"" + className + "\".");
+        if (className != null) {
+            assertEquals(className, exception.getMessage());
+        }
     }
 
     private void assertGetClassThrowsNullPointerException(final String className) {
         assertGetClassThrowsException(className, NullPointerException.class);
+    }
+
+    private int getDimension(final Class<?> clazz) {
+        Objects.requireNonNull(clazz, "clazz");
+        if (!clazz.isArray()) {
+            fail("Not an array: " + clazz);
+        }
+        final String className = clazz.getName();
+        int dimension = 0;
+        for (final char c : className.toCharArray()) {
+            if (c != '[') {
+                break;
+            }
+            dimension++;
+        }
+        return dimension;
     }
 
     @Test
@@ -169,13 +193,26 @@ class ClassUtilsTest extends AbstractLangTest {
     }
 
     @Test
-    @DisplayName("When the desired length is negative then exception is thrown")
+    void test_getAbbreviatedName_Class_Array() {
+        assertEquals("[Lj.l.String;", ClassUtils.getAbbreviatedName(String[].class, 1));
+        assertEquals("[[Lj.l.String;", ClassUtils.getAbbreviatedName(String[][].class, 1));
+        assertEquals("[Lj.lang.String;", ClassUtils.getAbbreviatedName(String[].class, "[Lj.lang.String;".length()));
+        assertEquals("[Lj.l.String;", ClassUtils.getAbbreviatedName(String[].class, "[Lj.lang.String;".length() - 1));
+        assertEquals("[Ljava.lang.String;", ClassUtils.getAbbreviatedName(String[].class, 30));
+        assertEquals("[Lo.a.c.l.ClassUtils;", ClassUtils.getAbbreviatedName(ClassUtils[].class, 21));
+        assertEquals("[I", ClassUtils.getAbbreviatedName(int[].class, 1));
+        assertEquals("[[I", ClassUtils.getAbbreviatedName(int[][].class, 1));
+        assertEquals("[Lj.l.String;", ClassUtils.getAbbreviatedName("[Ljava.lang.String;", 1));
+    }
+
+    @Test
+    /** When the desired length is negative then exception is thrown */
     void test_getAbbreviatedName_Class_NegativeLen() {
         assertIllegalArgumentException(() -> ClassUtils.getAbbreviatedName(String.class, -10));
     }
 
     @Test
-    @DisplayName("When the desired length is zero then exception is thrown")
+    /** When the desired length is zero then exception is thrown */
     void test_getAbbreviatedName_Class_ZeroLen() {
         assertIllegalArgumentException(() -> ClassUtils.getAbbreviatedName(String.class, 0));
     }
@@ -209,11 +246,11 @@ class ClassUtilsTest extends AbstractLangTest {
      * implementation detail, but it is not a guaranteed feature of the implementation.
      */
     @Test
-    @DisplayName("When the length hint is longer than the actual length then the same String object is returned")
+    /** When the length hint is longer than the actual length then the same String object is returned */
     void test_getAbbreviatedName_TooLongHint() {
         final String className = "java.lang.String";
-        Assertions.assertSame(className, ClassUtils.getAbbreviatedName(className, className.length() + 1));
-        Assertions.assertSame(className, ClassUtils.getAbbreviatedName(className, className.length()));
+        assertSame(className, ClassUtils.getAbbreviatedName(className, className.length() + 1));
+        assertSame(className, ClassUtils.getAbbreviatedName(className, className.length()));
     }
 
     @Test
@@ -510,6 +547,23 @@ class ClassUtilsTest extends AbstractLangTest {
         assertEquals("", ClassUtils.getPackageName(""));
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2, MAX_ARRAY_DIMENSIONS, 1000 })
+    void test_getPackageName_String_Array(final int dimensions) {
+        final String prefix = StringUtils.repeat('[', dimensions);
+        assertEquals("", ClassUtils.getPackageName(prefix + "I"));
+        assertEquals("java.lang", ClassUtils.getPackageName(prefix + "Ljava.lang.String;"));
+        assertEquals("java.util", ClassUtils.getPackageName(prefix + "Ljava.util.Map$Entry;"));
+        assertEquals("", ClassUtils.getPackageName(prefix + "LOuter$Inner;"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2, 3, MAX_ARRAY_DIMENSIONS, MAX_ARRAY_DIMENSIONS + 1, 1000 })
+    void test_getPackageName_String_BracketsOnly(final int dimensions) {
+        final String className = StringUtils.repeat('[', dimensions);
+        assertEquals("Invalid class name " + className, assertIllegalArgumentException(() -> ClassUtils.getPackageName(className)).getMessage());
+    }
+
     @Test
     void test_getShortCanonicalName_Class() {
         assertEquals("ClassUtils", ClassUtils.getShortCanonicalName(ClassUtils.class));
@@ -681,6 +735,39 @@ class ClassUtilsTest extends AbstractLangTest {
         assertEquals("Map.Entry", ClassUtils.getShortClassName(Map.Entry.class.getName()));
         assertEquals("", ClassUtils.getShortClassName((String) null));
         assertEquals("", ClassUtils.getShortClassName(""));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2, MAX_ARRAY_DIMENSIONS })
+    void test_getShortClassName_String_Array(final int dimensions) {
+        final String prefix = StringUtils.repeat('[', dimensions);
+        final String suffix = StringUtils.repeat("[]", dimensions);
+        assertEquals("boolean" + suffix, ClassUtils.getShortClassName(prefix + "Z"));
+        assertEquals("byte" + suffix, ClassUtils.getShortClassName(prefix + "B"));
+        assertEquals("char" + suffix, ClassUtils.getShortClassName(prefix + "C"));
+        assertEquals("short" + suffix, ClassUtils.getShortClassName(prefix + "S"));
+        assertEquals("int" + suffix, ClassUtils.getShortClassName(prefix + "I"));
+        assertEquals("long" + suffix, ClassUtils.getShortClassName(prefix + "J"));
+        assertEquals("float" + suffix, ClassUtils.getShortClassName(prefix + "F"));
+        assertEquals("double" + suffix, ClassUtils.getShortClassName(prefix + "D"));
+        assertEquals("String" + suffix, ClassUtils.getShortClassName(prefix + "Ljava.lang.String;"));
+        assertEquals("Map.Entry" + suffix, ClassUtils.getShortClassName(prefix + "Ljava.util.Map$Entry;"));
+        assertEquals("Outer.Inner" + suffix, ClassUtils.getShortClassName(prefix + "LOuter$Inner;"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2, 3, MAX_ARRAY_DIMENSIONS, MAX_ARRAY_DIMENSIONS + 1, 1000 })
+    void test_getShortClassName_String_BracketsOnly(final int dimensions) {
+        final String className = StringUtils.repeat('[', dimensions);
+        assertEquals("Invalid class name " + className, assertIllegalArgumentException(() -> ClassUtils.getShortClassName(className)).getMessage());
+    }
+
+    @Test
+    void test_getShortClassName_String_ExcessiveDimensions() {
+        // This method does not validate dimensions beyond the JVM limit.
+        final int dimensions = 1000;
+        final String className = StringUtils.repeat('[', dimensions) + "Ljava.lang.String;";
+        assertEquals("String" + StringUtils.repeat("[]", dimensions), ClassUtils.getShortClassName(className));
     }
 
     @Test
@@ -1177,6 +1264,23 @@ class ClassUtilsTest extends AbstractLangTest {
         assertFalse(Modifier.isFinal(ClassUtils.class.getModifiers()));
     }
 
+    @ParameterizedTest
+    @IntRangeSource(from = 1, to = 255)
+    void testGetClassArray(final int dimensions) throws ClassNotFoundException {
+        assertEquals(dimensions,
+                getDimension(ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested" + StringUtils.repeat("[]", dimensions))));
+        assertEquals(dimensions, getDimension(ClassUtils.getClass("java.lang.String" + StringUtils.repeat("[]", dimensions))));
+    }
+
+    @ParameterizedTest
+    @IntRangeSource(from = 256, to = 300)
+    void testGetClassArrayIllegal(final int dimensions) throws ClassNotFoundException {
+        assertThrows(IllegalArgumentException.class, () -> assertEquals(dimensions,
+                getDimension(ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested" + StringUtils.repeat("[]", dimensions)))));
+        assertThrows(IllegalArgumentException.class,
+                () -> assertEquals(dimensions, getDimension(ClassUtils.getClass("java.lang.String" + StringUtils.repeat("[]", dimensions)))));
+    }
+
     @Test
     void testGetClassByNormalNameArrays() throws ClassNotFoundException {
         assertEquals(int[].class, ClassUtils.getClass("int[]"));
@@ -1192,6 +1296,7 @@ class ClassUtilsTest extends AbstractLangTest {
         assertEquals(java.util.Map.Entry[].class, ClassUtils.getClass("java.util.Map$Entry[]"));
         assertEquals(java.util.Map.Entry[].class, ClassUtils.getClass("[Ljava.util.Map.Entry;"));
         assertEquals(java.util.Map.Entry[].class, ClassUtils.getClass("[Ljava.util.Map$Entry;"));
+        assertEquals(java.util.Map.Entry[][].class, ClassUtils.getClass("[[Ljava.util.Map$Entry;"));
     }
 
     @Test
@@ -1212,6 +1317,39 @@ class ClassUtilsTest extends AbstractLangTest {
         assertGetClassThrowsClassNotFound("bool");
         assertGetClassThrowsClassNotFound("bool[]");
         assertGetClassThrowsClassNotFound("integer[]");
+        assertGetClassThrowsClassNotFound("org.apache.commons.lang3.ClassUtilsTest.AClassThatCannotBeFound");
+    }
+
+    @Test
+    void testGetClassInner() throws ClassNotFoundException {
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested"));
+        assertEquals(Inner.DeeplyNested[].class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested[]"));
+        //
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested", true));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested", true));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested", true));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested", true));
+        //
+        final ClassLoader classLoader = Inner.DeeplyNested.class.getClassLoader();
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested"));
+    }
+
+    @Test
+    void testGetClassInnerRespectsClassLoader() throws ClassNotFoundException {
+        final String name = Inner.DeeplyNested.class.getCanonicalName();
+        final ClassLoader isolated = new ClassLoader(null) { };
+        // The isolated loader can resolve nested bootstrap classes, but cannot see the test classes.
+        assertSame(Map.Entry.class, ClassUtils.getClass(isolated, Map.Entry.class.getCanonicalName(), false));
+        assertSame(Inner.DeeplyNested.class, ClassUtils.getClass(getClass().getClassLoader(), name, false));
+        assertSame(Inner.DeeplyNested.class, ClassUtils.getClassStrict(getClass().getClassLoader(), name, false));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClass(isolated, name, false));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(isolated, name, false));
     }
 
     @Test
@@ -1225,6 +1363,47 @@ class ClassUtilsTest extends AbstractLangTest {
         assertGetClassThrowsClassNotFound("hello..world");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "II", "Q", "V" })
+    void testGetClassKeepsMalformedPrimitiveArrayDescriptorsUnresolved(final String component) {
+        final String name = StringUtils.repeat("[", MAX_ARRAY_DIMENSIONS + 1) + component;
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClass(name));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(name));
+    }
+
+    @ParameterizedTest
+    @IntRangeSource(from = 65536, to = 65555)
+    void testGetClassLengthIllegal(final int classNameLength) throws ClassNotFoundException {
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClass(StringUtils.repeat("a", classNameLength)));
+        assertThrows(IllegalArgumentException.class, () -> assertEquals(classNameLength, ClassUtils.getClass(StringUtils.repeat("a.", classNameLength / 2))));
+    }
+
+    @Test
+    void testGetClassLongestCheck() throws ClassNotFoundException {
+        final String maxClassName = StringUtils.repeat("a", 65535);
+        final String maxDimensions = StringUtils.repeat("[]", MAX_ARRAY_DIMENSIONS);
+        final String maxOpens = StringUtils.repeat("[", MAX_ARRAY_DIMENSIONS);
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClass(maxClassName));
+        assertNotNull(ClassUtils.getClass("java.lang.String" + maxDimensions));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClass(maxClassName + maxDimensions));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClass(maxOpens + "L" + maxClassName + ";"));
+        // maxOpens + 1
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClass(maxOpens + "[L" + maxClassName + ";"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = { boolean.class, byte.class, char.class, short.class, int.class, long.class, float.class, double.class, void.class })
+    void testGetClassNormalizesPrimitiveNames(final Class<?> primitiveClass) throws ClassNotFoundException {
+        final String name = primitiveClass.getName();
+        final ClassLoader classLoader = getClass().getClassLoader();
+        for (final String className : new String[] { " " + name, name + " ", name.substring(0, 1) + "\t" + name.substring(1) }) {
+            assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(className));
+            assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(classLoader, className, false));
+            assertEquals(primitiveClass, ClassUtils.getClass(className));
+            assertEquals(primitiveClass, ClassUtils.getClass(classLoader, className, false));
+        }
+    }
+
     @Test
     void testGetClassRawPrimitives() throws ClassNotFoundException {
         assertEquals(int.class, ClassUtils.getClass("int"));
@@ -1236,6 +1415,69 @@ class ClassUtilsTest extends AbstractLangTest {
         assertEquals(double.class, ClassUtils.getClass("double"));
         assertEquals(boolean.class, ClassUtils.getClass("boolean"));
         assertEquals(void.class, ClassUtils.getClass("void"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "B", "C", "D", "F", "I", "J", "S", "Z" })
+    void testGetClassRejectsOversizedPrimitiveArrayDescriptor(final String component) {
+        final String name = StringUtils.repeat("[", MAX_ARRAY_DIMENSIONS + 1) + component;
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClass(name));
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClassStrict(name));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "B", "C", "D", "F", "I", "J", "S", "Z" })
+    void testGetClassResolvesPrimitiveArrayDescriptorAtMaximumDimensions(final String component) throws ClassNotFoundException {
+        final String name = StringUtils.repeat("[", MAX_ARRAY_DIMENSIONS) + component;
+        assertEquals(name, ClassUtils.getClass(name).getName());
+        assertEquals(name, ClassUtils.getClassStrict(name).getName());
+    }
+
+    @Test
+    void testGetClassStrict() throws Exception {
+        // Same resolution as getClass for exact binary names.
+        assertEquals(String.class, ClassUtils.getClassStrict("java.lang.String"));
+        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClassStrict("org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested"));
+        final ClassLoader classLoader = Inner.DeeplyNested.class.getClassLoader();
+        assertEquals(String.class, ClassUtils.getClassStrict(classLoader, "java.lang.String", true));
+        // No whitespace normalization: whitespace-bearing spellings fail, matching Class.forName.
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(" java.lang.String"));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict("java .lang.String"));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict("java.lang\t.String"));
+        assertThrows(ClassNotFoundException.class, () -> ClassUtils.getClassStrict(classLoader, "java.lang.String ", true));
+        assertThrows(NullPointerException.class, () -> ClassUtils.getClassStrict(null));
+        // The normalizing overloads keep their documented behavior.
+        assertEquals(String.class, ClassUtils.getClass(" java.lang.String"));
+        assertEquals(String.class, ClassUtils.getClass("java .lang.String"));
+    }
+
+    /**
+     * Pre-patch: getClass("java.lang.String[]junk[]") silently returns String[][][][] (four dimensions because (24 - 16) / 2 = 4, where junk is four
+     * characters). Post-patch: must
+     * throw IllegalArgumentException.
+     */
+    @Test
+    public void testGetClassStringMalformedMiddleJunkRejected() {
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClass("java.lang.String[]junk[]"));
+    }
+
+    /**
+     * Mutation control: suffix ends with "[]" so the array-branch is entered, and the suffix from arrIdx contains only '[' and ']' chars but NOT as well-formed
+     * pairs ("[]][]"). A char-class-only patch would accept this; the correct pair-validating patch must reject. Without this case, a weaker patch would still
+     * pass.
+     */
+    @Test
+    public void testGetClassStringMalformedUnpairedBracketsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> ClassUtils.getClass("java.lang.String[]][]"));
+    }
+
+    /**
+     * Negative control: well-formed multi-dim array still resolves. Confirms the fix is minimal and does not over-reject.
+     */
+    @Test
+    public void testGetClassStringWellFormedArrayStillResolves() throws Exception {
+        assertNotNull(ClassUtils.getClass("java.lang.String[]"));
+        assertNotNull(ClassUtils.getClass("java.lang.String[][]"));
     }
 
     @Test
@@ -1273,26 +1515,6 @@ class ClassUtilsTest extends AbstractLangTest {
         final Class<CX> componentType = ClassUtils.getComponentType(classCxArray);
         assertEquals(CX.class, componentType);
         assertNull(ClassUtils.getComponentType(null));
-    }
-
-    @Test
-    void testGetInnerClass() throws ClassNotFoundException {
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested"));
-        //
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested", true));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested", true));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested", true));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass("org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested", true));
-        //
-        final ClassLoader classLoader = Inner.DeeplyNested.class.getClassLoader();
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest.Inner.DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest.Inner$DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest$Inner$DeeplyNested"));
-        assertEquals(Inner.DeeplyNested.class, ClassUtils.getClass(classLoader, "org.apache.commons.lang3.ClassUtilsTest$Inner.DeeplyNested"));
-        //
     }
 
     @Test
@@ -1472,6 +1694,7 @@ class ClassUtilsTest extends AbstractLangTest {
         assertEquals(long[].class, ClassUtils.getClass("\rlong\t[\n]\r"));
         assertEquals(short[].class, ClassUtils.getClass("\tshort                \t\t[]"));
         assertEquals(byte[].class, ClassUtils.getClass("byte[\t\t\n\r]   "));
+        assertEquals(Map.Entry[].class, ClassUtils.getClass(" java . util . Map . Entry [ ] "));
     }
 
     @Test

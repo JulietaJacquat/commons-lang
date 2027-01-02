@@ -37,7 +37,8 @@ import org.apache.commons.lang3.LocaleUtils;
  * A suite of utilities surrounding the use of the
  * {@link java.util.Calendar} and {@link java.util.Date} object.
  *
- * <p>DateUtils contains a lot of common methods considering manipulations
+ * <p>
+ * DateUtils contains a lot of common methods considering manipulations
  * of Dates or Calendars. Some methods require some extra explanation.
  * The truncate, ceiling and round methods could be considered the Math.floor(),
  * Math.ceil() or Math.round versions for dates
@@ -50,9 +51,27 @@ import org.apache.commons.lang3.LocaleUtils;
  * <p>
  * Several methods are provided for adding to {@link Date} objects, of the form
  * {@code addXXX(Date date, int amount)}. It is important to note these methods
- * use a {@link Calendar} internally (with default time zone and locale) and may
- * be affected by changes to daylight saving time (DST).
+ * use the default time zone and locale. Adding days, weeks, months, or years performs
+ * calendar-based arithmetic which may be affected by changes to daylight saving time (DST).
+ * For instance, adding one day across a DST change will result in a calendar day that may
+ * represent 23 or 25 hours rather than exactly 86,400,000 milliseconds. Callers needing
+ * fixed elapsed-time arithmetic should consider using {@link java.time.Instant} or
+ * direct millisecond calculations. Adding hours, minutes, seconds, or milliseconds adds the
+ * corresponding elapsed time, so the local clock time may change across a DST transition.
  * </p>
+ *
+ * <p>
+ * Date parsing uses {@link FastDateParser} patterns, which are compatible with {@link java.text.SimpleDateFormat} except for time zone differences.
+ * The {@code S} pattern letter represents the millisecond field,
+ * which is parsed as a whole number. For example, the pattern {@code ss.SSS} parses {@code 05.1} as five seconds and one millisecond.
+ * Repeating {@code S} does not provide sub-millisecond precision. For fractional-second parsing, use
+ * {@link java.time.format.DateTimeFormatter}.
+ * </p>
+ *
+ * <ul>
+ * <li>{@link #parseDate(String, String...)} parses leniently and can normalize out-of-range field values.</li>
+ * <li>{@link #parseDateStrictly(String, String...)} validates field values, including the millisecond range of 0 through 999.</li>
+ * </ul>
  *
  * @since 2.0
  */
@@ -68,8 +87,8 @@ public class DateUtils {
         /**
          * Constructs a DateIterator that ranges from one date to another.
          *
-         * @param startFinal start date (inclusive)
-         * @param endFinal end date (inclusive)
+         * @param startFinal start date (inclusive).
+         * @param endFinal end date (inclusive).
          */
         DateIterator(final Calendar startFinal, final Calendar endFinal) {
             this.endFinal = endFinal;
@@ -78,9 +97,9 @@ public class DateUtils {
         }
 
         /**
-         * Has the iterator not reached the end date yet?
+         * Tests whether the iterator has more dates before the end date.
          *
-         * @return {@code true} if the iterator has yet to reach the end date
+         * @return {@code true} if the iterator has yet to reach the end date.
          */
         @Override
         public boolean hasNext() {
@@ -88,9 +107,9 @@ public class DateUtils {
         }
 
         /**
-         * Returns the next calendar in the iteration
+         * Returns the next calendar in the iteration.
          *
-         * @return Object calendar for the next date
+         * @return Object calendar for the next date.
          */
         @Override
         public Calendar next() {
@@ -102,9 +121,9 @@ public class DateUtils {
         }
 
         /**
-         * Always throws UnsupportedOperationException.
+         * Always throws {@link UnsupportedOperationException}.
          *
-         * @throws UnsupportedOperationException Always thrown.
+         * @throws UnsupportedOperationException Thrown because this operation is unsupported.
          * @see java.util.Iterator#remove()
          */
         @Override
@@ -114,9 +133,10 @@ public class DateUtils {
     }
 
     /**
-     * Calendar modification types.
+     * Enumerates calendar modification types.
      */
     private enum ModifyType {
+
         /**
          * Truncation.
          */
@@ -177,6 +197,7 @@ public class DateUtils {
             {Calendar.MONTH, SEMI_MONTH},
             {Calendar.YEAR},
             {Calendar.ERA}};
+
     /**
      * A week range, starting on Sunday.
      */
@@ -211,11 +232,15 @@ public class DateUtils {
      * Adds to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param calendarField  the calendar field to add to
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method uses the default time zone and locale. Calendar-based addition may be affected by daylight saving time (DST) transitions.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param calendarField  The calendar field to add to.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     private static Date add(final Date date, final int calendarField, final int amount) {
         validateDateNotNull(date);
@@ -229,10 +254,16 @@ public class DateUtils {
      * Adds a number of days to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds calendar days using the default time zone and locale.
+     * Daylight saving time (DST) transitions may change the elapsed time. For example, adding one day may add 23 or 25 hours
+     * rather than a fixed 24-hour (86,400,000 millisecond) duration.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addDays(final Date date, final int amount) {
         return add(date, Calendar.DAY_OF_MONTH, amount);
@@ -242,10 +273,15 @@ public class DateUtils {
      * Adds a number of hours to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds elapsed hours using the default time zone and locale.
+     * Daylight saving time (DST) transitions do not change the elapsed time added, but may affect the resulting local clock time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addHours(final Date date, final int amount) {
         return add(date, Calendar.HOUR_OF_DAY, amount);
@@ -255,10 +291,15 @@ public class DateUtils {
      * Adds a number of milliseconds to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds elapsed milliseconds using the default time zone and locale.
+     * Daylight saving time (DST) transitions do not change the elapsed time added, but may affect the resulting local clock time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addMilliseconds(final Date date, final int amount) {
         return add(date, Calendar.MILLISECOND, amount);
@@ -268,10 +309,15 @@ public class DateUtils {
      * Adds a number of minutes to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds elapsed minutes using the default time zone and locale.
+     * Daylight saving time (DST) transitions do not change the elapsed time added, but may affect the resulting local clock time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addMinutes(final Date date, final int amount) {
         return add(date, Calendar.MINUTE, amount);
@@ -281,10 +327,15 @@ public class DateUtils {
      * Adds a number of months to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds calendar months using the default time zone and locale.
+     * Daylight saving time (DST) transitions may change the elapsed time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addMonths(final Date date, final int amount) {
         return add(date, Calendar.MONTH, amount);
@@ -294,10 +345,15 @@ public class DateUtils {
      * Adds a number of seconds to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds elapsed seconds using the default time zone and locale.
+     * Daylight saving time (DST) transitions do not change the elapsed time added, but may affect the resulting local clock time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addSeconds(final Date date, final int amount) {
         return add(date, Calendar.SECOND, amount);
@@ -307,10 +363,15 @@ public class DateUtils {
      * Adds a number of weeks to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds calendar weeks using the default time zone and locale.
+     * Daylight saving time (DST) transitions may change the elapsed time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addWeeks(final Date date, final int amount) {
         return add(date, Calendar.WEEK_OF_YEAR, amount);
@@ -320,10 +381,15 @@ public class DateUtils {
      * Adds a number of years to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount  the amount to add, may be negative
-     * @return the new {@link Date} with the amount added
-     * @throws NullPointerException if the date is null
+     * <p>
+     * This method adds calendar years using the default time zone and locale.
+     * Daylight saving time (DST) transitions may change the elapsed time.
+     * </p>
+     *
+     * @param date  The date, not null.
+     * @param amount  The amount to add, may be negative.
+     * @return The new {@link Date} with the amount added.
+     * @throws NullPointerException Thrown if the date is null.
      */
     public static Date addYears(final Date date, final int amount) {
         return add(date, Calendar.YEAR, amount);
@@ -333,16 +399,18 @@ public class DateUtils {
      * Gets a date ceiling, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 14:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Apr 2002 0:00:00.000.</p>
+     * return 1 Apr 2002 0:00:00.000.
+     * </p>
      *
-     * @param calendar  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different ceil date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param calendar  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different ceil date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      * @since 2.5
      */
     public static Calendar ceiling(final Calendar calendar, final int field) {
@@ -354,16 +422,18 @@ public class DateUtils {
      * Gets a date ceiling, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 14:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Apr 2002 0:00:00.000.</p>
+     * return 1 Apr 2002 0:00:00.000.
+     * </p>
      *
-     * @param date  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different ceil date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different ceil date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      * @since 2.5
      */
     public static Date ceiling(final Date date, final int field) {
@@ -374,17 +444,19 @@ public class DateUtils {
      * Gets a date ceiling, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 14:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Apr 2002 0:00:00.000.</p>
+     * return 1 Apr 2002 0:00:00.000.
+     * </p>
      *
-     * @param date  the date to work with, either {@link Date} or {@link Calendar}, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different ceil date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ClassCastException if the object type is not a {@link Date} or {@link Calendar}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, either {@link Date} or {@link Calendar}, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different ceil date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ClassCastException Thrown if the object type is not a {@link Date} or {@link Calendar}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      * @since 2.5
      */
     public static Date ceiling(final Object date, final int field) {
@@ -401,12 +473,11 @@ public class DateUtils {
     /**
      * Gets a Calendar fragment for any unit.
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the Calendar field part of calendar to calculate
-     * @param unit the time unit
-     * @return number of units within the fragment of the calendar
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The Calendar field part of calendar to calculate.
+     * @param unit     The time unit.
+     * @return number of units within the fragment of the calendar.
+     * @throws NullPointerException Thrown if the date is {@code null} or fragment is not supported.
      * @since 2.4
      */
     private static long getFragment(final Calendar calendar, final int fragment, final TimeUnit unit) {
@@ -454,12 +525,12 @@ public class DateUtils {
     /**
      * Gets a Date fragment for any unit.
      *
-     * @param date the date to work with, not null
-     * @param fragment the Calendar field part of date to calculate
-     * @param unit the time unit
-     * @return number of units within the fragment of the date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The Calendar field part of date to calculate.
+     * @param unit The time unit.
+     * @return number of units within the fragment of the date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if fragment is not supported.
      * @since 2.4
      */
     private static long getFragment(final Date date, final int fragment, final TimeUnit unit) {
@@ -473,17 +544,21 @@ public class DateUtils {
      * Gets the number of days within the
      * fragment. All datefields greater than the fragment will be ignored.
      *
-     * <p>Asking the days of any date will only return the number of days
+     * <p>
+     * Asking the days of any date will only return the number of days
      * of the current month (resulting in a number between 1 and 31). This
      * method will retrieve the number of days for any fragment.
      * For example, if you want to calculate the number of days past this year,
      * your fragment is Calendar.YEAR. The result will be all days of the
-     * past month(s).</p>
+     * past month(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a DAY field will return 0.</p>
+     * A fragment less than or equal to a DAY field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 28, 2008 with Calendar.MONTH as fragment will return 28
@@ -498,11 +573,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in days)</li>
      * </ul>
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the {@link Calendar} field part of calendar to calculate
-     * @return number of days within the fragment of date
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The {@link Calendar} field part of calendar to calculate.
+     * @return number of days within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null} or
+     * fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInDays(final Calendar calendar, final int fragment) {
@@ -513,17 +588,21 @@ public class DateUtils {
      * Gets the number of days within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the days of any date will only return the number of days
+     * <p>
+     * Asking the days of any date will only return the number of days
      * of the current month (resulting in a number between 1 and 31). This
      * method will retrieve the number of days for any fragment.
      * For example, if you want to calculate the number of days past this year,
      * your fragment is Calendar.YEAR. The result will be all days of the
-     * past month(s).</p>
+     * past month(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a DAY field will return 0.</p>
+     * A fragment less than or equal to a DAY field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 28, 2008 with Calendar.MONTH as fragment will return 28
@@ -536,11 +615,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in days)</li>
      * </ul>
      *
-     * @param date the date to work with, not null
-     * @param fragment the {@link Calendar} field part of date to calculate
-     * @return number of days  within the fragment of date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The {@link Calendar} field part of date to calculate.
+     * @return number of days  within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInDays(final Date date, final int fragment) {
@@ -551,17 +630,21 @@ public class DateUtils {
      * Gets the number of hours within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the hours of any date will only return the number of hours
+     * <p>
+     * Asking the hours of any date will only return the number of hours
      * of the current day (resulting in a number between 0 and 23). This
      * method will retrieve the number of hours for any fragment.
      * For example, if you want to calculate the number of hours past this month,
      * your fragment is Calendar.MONTH. The result will be all hours of the
-     * past day(s).</p>
+     * past day(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a HOUR field will return 0.</p>
+     * A fragment less than or equal to a HOUR field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.DAY_OF_YEAR as fragment will return 7
@@ -574,11 +657,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in hours)</li>
      * </ul>
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the {@link Calendar} field part of calendar to calculate
-     * @return number of hours within the fragment of date
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The {@link Calendar} field part of calendar to calculate.
+     * @return number of hours within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null} or
+     * fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInHours(final Calendar calendar, final int fragment) {
@@ -589,17 +672,21 @@ public class DateUtils {
      * Gets the number of hours within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the hours of any date will only return the number of hours
+     * <p>
+     * Asking the hours of any date will only return the number of hours
      * of the current day (resulting in a number between 0 and 23). This
      * method will retrieve the number of hours for any fragment.
      * For example, if you want to calculate the number of hours past this month,
      * your fragment is Calendar.MONTH. The result will be all hours of the
-     * past day(s).</p>
+     * past day(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a HOUR field will return 0.</p>
+     * A fragment less than or equal to a HOUR field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.DAY_OF_YEAR as fragment will return 7
@@ -612,11 +699,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in hours)</li>
      * </ul>
      *
-     * @param date the date to work with, not null
-     * @param fragment the {@link Calendar} field part of date to calculate
-     * @return number of hours within the fragment of date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The {@link Calendar} field part of date to calculate.
+     * @return number of hours within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInHours(final Date date, final int fragment) {
@@ -627,17 +714,21 @@ public class DateUtils {
      * Gets the number of milliseconds within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the milliseconds of any date will only return the number of milliseconds
+     * <p>
+     * Asking the milliseconds of any date will only return the number of milliseconds
      * of the current second (resulting in a number between 0 and 999). This
      * method will retrieve the number of milliseconds for any fragment.
      * For example, if you want to calculate the number of seconds past today,
      * your fragment is Calendar.DATE or Calendar.DAY_OF_YEAR. The result will
-     * be all seconds of the past hour(s), minutes(s) and second(s).</p>
+     * be all seconds of the past hour(s), minutes(s) and second(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a MILLISECOND field will return 0.</p>
+     * A fragment less than or equal to a MILLISECOND field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.SECOND as fragment will return 538
@@ -650,11 +741,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in milliseconds)</li>
      * </ul>
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the {@link Calendar} field part of calendar to calculate
-     * @return number of milliseconds within the fragment of date
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The {@link Calendar} field part of calendar to calculate.
+     * @return number of milliseconds within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null} or
+     * fragment is not supported.
      * @since 2.4
      */
   public static long getFragmentInMilliseconds(final Calendar calendar, final int fragment) {
@@ -665,17 +756,21 @@ public class DateUtils {
      * Gets the number of milliseconds within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the milliseconds of any date will only return the number of milliseconds
+     * <p>
+     * Asking the milliseconds of any date will only return the number of milliseconds
      * of the current second (resulting in a number between 0 and 999). This
      * method will retrieve the number of milliseconds for any fragment.
      * For example, if you want to calculate the number of milliseconds past today,
      * your fragment is Calendar.DATE or Calendar.DAY_OF_YEAR. The result will
-     * be all milliseconds of the past hour(s), minutes(s) and second(s).</p>
+     * be all milliseconds of the past hour(s), minutes(s) and second(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a SECOND field will return 0.</p>
+     * A fragment less than or equal to a SECOND field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.SECOND as fragment will return 538</li>
@@ -685,11 +780,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in milliseconds)</li>
      * </ul>
      *
-     * @param date the date to work with, not null
-     * @param fragment the {@link Calendar} field part of date to calculate
-     * @return number of milliseconds within the fragment of date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The {@link Calendar} field part of date to calculate.
+     * @return number of milliseconds within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInMilliseconds(final Date date, final int fragment) {
@@ -700,34 +795,38 @@ public class DateUtils {
      * Gets the number of minutes within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the minutes of any date will only return the number of minutes
+     * <p>
+     * Asking the minutes of any date will only return the number of minutes
      * of the current hour (resulting in a number between 0 and 59). This
      * method will retrieve the number of minutes for any fragment.
      * For example, if you want to calculate the number of minutes past this month,
      * your fragment is Calendar.MONTH. The result will be all minutes of the
-     * past day(s) and hour(s).</p>
+     * past day(s) and hour(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a MINUTE field will return 0.</p>
+     * A fragment less than or equal to a MINUTE field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.HOUR_OF_DAY as fragment will return 15
      *   (equivalent to calendar.get(Calendar.MINUTES))</li>
      *  <li>January 6, 2008 7:15:10.538 with Calendar.HOUR_OF_DAY as fragment will return 15
      *   (equivalent to calendar.get(Calendar.MINUTES))</li>
-     *  <li>January 1, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 15</li>
-     *  <li>January 6, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 435 (7*60 + 15)</li>
+     *  <li>January 1, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 435 (7*60 + 15)</li>
+     *  <li>January 6, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 7635 (5*24*60 + 7*60 + 15)</li>
      *  <li>January 16, 2008 7:15:10.538 with Calendar.MILLISECOND as fragment will return 0
      *   (a millisecond cannot be split in minutes)</li>
      * </ul>
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the {@link Calendar} field part of calendar to calculate
-     * @return number of minutes within the fragment of date
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The {@link Calendar} field part of calendar to calculate.
+     * @return number of minutes within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null} or
+     * fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInMinutes(final Calendar calendar, final int fragment) {
@@ -738,34 +837,38 @@ public class DateUtils {
      * Gets the number of minutes within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the minutes of any date will only return the number of minutes
+     * <p>
+     * Asking the minutes of any date will only return the number of minutes
      * of the current hour (resulting in a number between 0 and 59). This
      * method will retrieve the number of minutes for any fragment.
      * For example, if you want to calculate the number of minutes past this month,
      * your fragment is Calendar.MONTH. The result will be all minutes of the
-     * past day(s) and hour(s).</p>
+     * past day(s) and hour(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a MINUTE field will return 0.</p>
+     * A fragment less than or equal to a MINUTE field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.HOUR_OF_DAY as fragment will return 15
      *   (equivalent to deprecated date.getMinutes())</li>
      *  <li>January 6, 2008 7:15:10.538 with Calendar.HOUR_OF_DAY as fragment will return 15
      *   (equivalent to deprecated date.getMinutes())</li>
-     *  <li>January 1, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 15</li>
-     *  <li>January 6, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 435 (7*60 + 15)</li>
+     *  <li>January 1, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 435 (7*60 + 15)</li>
+     *  <li>January 6, 2008 7:15:10.538 with Calendar.MONTH as fragment will return 7635 (5*24*60 + 7*60 + 15)</li>
      *  <li>January 16, 2008 7:15:10.538 with Calendar.MILLISECOND as fragment will return 0
      *   (a millisecond cannot be split in minutes)</li>
      * </ul>
      *
-     * @param date the date to work with, not null
-     * @param fragment the {@link Calendar} field part of date to calculate
-     * @return number of minutes within the fragment of date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The {@link Calendar} field part of date to calculate.
+     * @return number of minutes within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInMinutes(final Date date, final int fragment) {
@@ -776,17 +879,21 @@ public class DateUtils {
      * Gets the number of seconds within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the seconds of any date will only return the number of seconds
+     * <p>
+     * Asking the seconds of any date will only return the number of seconds
      * of the current minute (resulting in a number between 0 and 59). This
      * method will retrieve the number of seconds for any fragment.
      * For example, if you want to calculate the number of seconds past today,
      * your fragment is Calendar.DATE or Calendar.DAY_OF_YEAR. The result will
-     * be all seconds of the past hour(s) and minutes(s).</p>
+     * be all seconds of the past hour(s) and minutes(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a SECOND field will return 0.</p>
+     * A fragment less than or equal to a SECOND field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.MINUTE as fragment will return 10
@@ -799,11 +906,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in seconds)</li>
      * </ul>
      *
-     * @param calendar the calendar to work with, not null
-     * @param fragment the {@link Calendar} field part of calendar to calculate
-     * @return number of seconds within the fragment of date
-     * @throws NullPointerException if the date is {@code null} or
-     * fragment is not supported
+     * @param calendar The calendar to work with, not null.
+     * @param fragment The {@link Calendar} field part of calendar to calculate.
+     * @return number of seconds within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null} or
+     * fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInSeconds(final Calendar calendar, final int fragment) {
@@ -814,17 +921,21 @@ public class DateUtils {
      * Gets the number of seconds within the
      * fragment. All date fields greater than the fragment will be ignored.
      *
-     * <p>Asking the seconds of any date will only return the number of seconds
+     * <p>
+     * Asking the seconds of any date will only return the number of seconds
      * of the current minute (resulting in a number between 0 and 59). This
      * method will retrieve the number of seconds for any fragment.
      * For example, if you want to calculate the number of seconds past today,
      * your fragment is Calendar.DATE or Calendar.DAY_OF_YEAR. The result will
-     * be all seconds of the past hour(s) and minutes(s).</p>
+     * be all seconds of the past hour(s) and minutes(s).
+     * </p>
      *
-     * <p>Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
+     * <p>
+     * Valid fragments are: Calendar.YEAR, Calendar.MONTH, both
      * Calendar.DAY_OF_YEAR and Calendar.DATE, Calendar.HOUR_OF_DAY,
      * Calendar.MINUTE, Calendar.SECOND and Calendar.MILLISECOND
-     * A fragment less than or equal to a SECOND field will return 0.</p>
+     * A fragment less than or equal to a SECOND field will return 0.
+     * </p>
      *
      * <ul>
      *  <li>January 1, 2008 7:15:10.538 with Calendar.MINUTE as fragment will return 10
@@ -837,11 +948,11 @@ public class DateUtils {
      *   (a millisecond cannot be split in seconds)</li>
      * </ul>
      *
-     * @param date the date to work with, not null
-     * @param fragment the {@link Calendar} field part of date to calculate
-     * @return number of seconds within the fragment of date
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the fragment is not supported
+     * @param date The date to work with, not null.
+     * @param fragment The {@link Calendar} field part of date to calculate.
+     * @return number of seconds within the fragment of date.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the fragment is not supported.
      * @since 2.4
      */
     public static long getFragmentInSeconds(final Date date, final int fragment) {
@@ -851,14 +962,15 @@ public class DateUtils {
     /**
      * Tests whether two calendar objects are on the same day ignoring time.
      *
-     * <p>28 Mar 2002 13:45 and 28 Mar 2002 06:01 would return true.
+     * <p>
+     * 28 Mar 2002 13:45 and 28 Mar 2002 06:01 would return true.
      * 28 Mar 2002 13:45 and 12 Mar 2002 13:45 would return false.
      * </p>
      *
-     * @param cal1  the first calendar, not altered, not null
-     * @param cal2  the second calendar, not altered, not null
-     * @return true if they represent the same day
-     * @throws NullPointerException if either calendar is {@code null}
+     * @param cal1  The first calendar, not altered, not null.
+     * @param cal2  The second calendar, not altered, not null.
+     * @return true if they represent the same day.
+     * @throws NullPointerException Thrown if either calendar is {@code null}.
      * @since 2.1
      */
     public static boolean isSameDay(final Calendar cal1, final Calendar cal2) {
@@ -872,14 +984,15 @@ public class DateUtils {
     /**
      * Tests whether two date objects are on the same day ignoring time.
      *
-     * <p>28 Mar 2002 13:45 and 28 Mar 2002 06:01 would return true.
+     * <p>
+     * 28 Mar 2002 13:45 and 28 Mar 2002 06:01 would return true.
      * 28 Mar 2002 13:45 and 12 Mar 2002 13:45 would return false.
      * </p>
      *
-     * @param date1  the first date, not altered, not null
-     * @param date2  the second date, not altered, not null
-     * @return true if they represent the same day
-     * @throws NullPointerException if either date is {@code null}
+     * @param date1  The first date, not altered, not null.
+     * @param date2  The second date, not altered, not null.
+     * @return true if they represent the same day.
+     * @throws NullPointerException Thrown if either date is {@code null}.
      * @since 2.1
      */
     public static boolean isSameDay(final Date date1, final Date date2) {
@@ -889,12 +1002,14 @@ public class DateUtils {
     /**
      * Tests whether two calendar objects represent the same instant in time.
      *
-     * <p>This method compares the long millisecond time of the two objects.</p>
+     * <p>
+     * This method compares the long millisecond time of the two objects.
+     * </p>
      *
-     * @param cal1  the first calendar, not altered, not null
-     * @param cal2  the second calendar, not altered, not null
-     * @return true if they represent the same millisecond instant
-     * @throws NullPointerException if either date is {@code null}
+     * @param cal1  The first calendar, not altered, not null.
+     * @param cal2  The second calendar, not altered, not null.
+     * @return true if they represent the same millisecond instant.
+     * @throws NullPointerException Thrown if either date is {@code null}.
      * @since 2.1
      */
     public static boolean isSameInstant(final Calendar cal1, final Calendar cal2) {
@@ -906,12 +1021,14 @@ public class DateUtils {
     /**
      * Tests whether two date objects represent the same instant in time.
      *
-     * <p>This method compares the long millisecond time of the two objects.</p>
+     * <p>
+     * This method compares the long millisecond time of the two objects.
+     * </p>
      *
-     * @param date1  the first date, not altered, not null
-     * @param date2  the second date, not altered, not null
-     * @return true if they represent the same millisecond instant
-     * @throws NullPointerException if either date is {@code null}
+     * @param date1  The first date, not altered, not null.
+     * @param date2  The second date, not altered, not null.
+     * @return true if they represent the same millisecond instant.
+     * @throws NullPointerException Thrown if either date is {@code null}.
      * @since 2.1
      */
     public static boolean isSameInstant(final Date date1, final Date date2) {
@@ -921,15 +1038,22 @@ public class DateUtils {
     }
 
     /**
-     * Tests whether two calendar objects represent the same local time.
+     * Tests whether two calendars represent the same local date and time.
      *
-     * <p>This method compares the values of the fields of the two objects.
-     * In addition, both calendars must be the same of the same type.</p>
+     * <p>
+     * The calendars must have the same runtime class and matching values for the era, year, day of year, hour of day, minute, second, and millisecond.
+     * </p>
      *
-     * @param cal1  the first calendar, not altered, not null
-     * @param cal2  the second calendar, not altered, not null
-     * @return true if they represent the same millisecond instant
-     * @throws NullPointerException if either date is {@code null}
+     * <p>
+     * The time zones may differ, so matching local dates and times can represent different instants.
+     * Use {@link #isSameInstant(Calendar, Calendar)} to compare instants.
+     * </p>
+     *
+     * @param cal1  The first calendar, not null.
+     * @param cal2  The second calendar, not null.
+     * @return {@code true} if both calendars have the same runtime class and matching local date and time fields.
+     * @throws NullPointerException Thrown if either calendar is {@code null}.
+     * @throws IllegalArgumentException Thrown if either calendar is non-lenient and contains invalid field values.
      * @since 2.1
      */
     public static boolean isSameLocalTime(final Calendar cal1, final Calendar cal2) {
@@ -949,25 +1073,29 @@ public class DateUtils {
      * Constructs an {@link Iterator} over each day in a date
      * range defined by a focus date and range style.
      *
-     * <p>For instance, passing Thursday, July 4, 2002 and a
+     * <p>
+     * For instance, passing Thursday, July 4, 2002 and a
      * {@code RANGE_MONTH_SUNDAY} will return an {@link Iterator}
      * that starts with Sunday, June 30, 2002 and ends with Saturday, August 3,
-     * 2002, returning a Calendar instance for each intermediate day.</p>
+     * 2002, returning a Calendar instance for each intermediate day.
+     * </p>
      *
-     * <p>This method provides an iterator that returns Calendar objects.
-     * The days are progressed using {@link Calendar#add(int, int)}.</p>
+     * <p>
+     * This method provides an iterator that returns Calendar objects.
+     * The days are progressed using {@link Calendar#add(int, int)}.
+     * </p>
      *
-     * @param calendar  the date to work with, not null
-     * @param rangeStyle  the style constant to use. Must be one of
+     * @param calendar  The date to work with, not null.
+     * @param rangeStyle  The style constant to use. Must be one of
      * {@link DateUtils#RANGE_MONTH_SUNDAY},
      * {@link DateUtils#RANGE_MONTH_MONDAY},
      * {@link DateUtils#RANGE_WEEK_SUNDAY},
      * {@link DateUtils#RANGE_WEEK_MONDAY},
      * {@link DateUtils#RANGE_WEEK_RELATIVE},
-     * {@link DateUtils#RANGE_WEEK_CENTER}
-     * @return the date iterator, not null
-     * @throws NullPointerException if calendar is {@code null}
-     * @throws IllegalArgumentException if the rangeStyle is invalid
+     * {@link DateUtils#RANGE_WEEK_CENTER}.
+     * @return The date iterator, not null.
+     * @throws NullPointerException Thrown if calendar is {@code null}.
+     * @throws IllegalArgumentException Thrown if the rangeStyle is invalid.
      */
     public static Iterator<Calendar> iterator(final Calendar calendar, final int rangeStyle) {
         Objects.requireNonNull(calendar, "calendar");
@@ -1045,25 +1173,29 @@ public class DateUtils {
      * Constructs an {@link Iterator} over each day in a date
      * range defined by a focus date and range style.
      *
-     * <p>For instance, passing Thursday, July 4, 2002 and a
+     * <p>
+     * For instance, passing Thursday, July 4, 2002 and a
      * {@code RANGE_MONTH_SUNDAY} will return an {@link Iterator}
      * that starts with Sunday, June 30, 2002 and ends with Saturday, August 3,
-     * 2002, returning a Calendar instance for each intermediate day.</p>
+     * 2002, returning a Calendar instance for each intermediate day.
+     * </p>
      *
-     * <p>This method provides an iterator that returns Calendar objects.
-     * The days are progressed using {@link Calendar#add(int, int)}.</p>
+     * <p>
+     * This method provides an iterator that returns Calendar objects.
+     * The days are progressed using {@link Calendar#add(int, int)}.
+     * </p>
      *
-     * @param focus  the date to work with, not null
-     * @param rangeStyle  the style constant to use. Must be one of
+     * @param focus  The date to work with, not null.
+     * @param rangeStyle  The style constant to use. Must be one of
      * {@link DateUtils#RANGE_MONTH_SUNDAY},
      * {@link DateUtils#RANGE_MONTH_MONDAY},
      * {@link DateUtils#RANGE_WEEK_SUNDAY},
      * {@link DateUtils#RANGE_WEEK_MONDAY},
      * {@link DateUtils#RANGE_WEEK_RELATIVE},
-     * {@link DateUtils#RANGE_WEEK_CENTER}
-     * @return the date iterator, not null, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws IllegalArgumentException if the rangeStyle is invalid
+     * {@link DateUtils#RANGE_WEEK_CENTER}.
+     * @return The date iterator, not null, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws IllegalArgumentException Thrown if the rangeStyle is invalid.
      */
     public static Iterator<Calendar> iterator(final Date focus, final int rangeStyle) {
         return iterator(toCalendar(focus), rangeStyle);
@@ -1073,17 +1205,19 @@ public class DateUtils {
      * Constructs an {@link Iterator} over each day in a date
      * range defined by a focus date and range style.
      *
-     * <p>For instance, passing Thursday, July 4, 2002 and a
+     * <p>
+     * For instance, passing Thursday, July 4, 2002 and a
      * {@code RANGE_MONTH_SUNDAY} will return an {@link Iterator}
      * that starts with Sunday, June 30, 2002 and ends with Saturday, August 3,
-     * 2002, returning a Calendar instance for each intermediate day.</p>
+     * 2002, returning a Calendar instance for each intermediate day.
+     * </p>
      *
-     * @param calendar  the date to work with, either {@link Date} or {@link Calendar}, not null
-     * @param rangeStyle  the style constant to use. Must be one of the range
+     * @param calendar  The date to work with, either {@link Date} or {@link Calendar}, not null.
+     * @param rangeStyle  The style constant to use. Must be one of the range
      * styles listed for the {@link #iterator(Calendar, int)} method.
-     * @return the date iterator, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ClassCastException if the object type is not a {@link Date} or {@link Calendar}
+     * @return The date iterator, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ClassCastException Thrown if the object type is not a {@link Date} or {@link Calendar}.
      */
     public static Iterator<?> iterator(final Object calendar, final int rangeStyle) {
         Objects.requireNonNull(calendar, "calendar");
@@ -1099,31 +1233,28 @@ public class DateUtils {
     /**
      * Internal calculation method.
      *
-     * @param val  the calendar, not null
-     * @param field  the field constant
-     * @param modType  type to truncate, round or ceiling
-     * @return the given calendar
-     * @throws ArithmeticException if the year is over 280 million
+     * @param val  The calendar, not null.
+     * @param field  The field constant.
+     * @param modType  type to truncate, round or ceiling.
+     * @return The given calendar.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      */
     private static Calendar modify(final Calendar val, final int field, final ModifyType modType) {
         if (val.get(Calendar.YEAR) > 280000000) {
             throw new ArithmeticException("Calendar value too large for accurate calculations");
         }
-
         if (field == Calendar.MILLISECOND) {
             return val;
         }
-
+        final long originalMillis = val.getTimeInMillis();
         // Fix for LANG-59 START
         // see https://issues.apache.org/jira/browse/LANG-59
         //
         // Manually truncate milliseconds, seconds and minutes, rather than using
         // Calendar methods.
-
         final Date date = val.getTime();
         long time = date.getTime();
         boolean done = false;
-
         // truncate milliseconds
         final int millisecs = val.get(Calendar.MILLISECOND);
         if (ModifyType.TRUNCATE == modType || millisecs < 500) {
@@ -1132,50 +1263,46 @@ public class DateUtils {
         if (field == Calendar.SECOND) {
             done = true;
         }
-
         // truncate seconds
         final int seconds = val.get(Calendar.SECOND);
         if (!done && (ModifyType.TRUNCATE == modType || seconds < 30)) {
-            time = time - seconds * 1000L;
+            time = time - seconds * MILLIS_PER_SECOND;
         }
         if (field == Calendar.MINUTE) {
             done = true;
         }
-
         // truncate minutes
         final int minutes = val.get(Calendar.MINUTE);
         if (!done && (ModifyType.TRUNCATE == modType || minutes < 30)) {
-            time = time - minutes * 60000L;
+            time = time - minutes * MILLIS_PER_MINUTE;
         }
-
         // reset time
         if (date.getTime() != time) {
             date.setTime(time);
             val.setTime(date);
         }
         // Fix for LANG-59 END
-
         boolean roundUp = false;
         for (final int[] aField : fields) {
             for (final int element : aField) {
                 if (element == field) {
-                    //This is our field... we stop looping
-                    if (modType == ModifyType.CEILING || modType == ModifyType.ROUND && roundUp) {
+                    // This is our field... we stop looping
+                    if (modType == ModifyType.CEILING && originalMillis != val.getTimeInMillis() || modType == ModifyType.ROUND && roundUp) {
                         if (field == SEMI_MONTH) {
-                            //This is a special case that's hard to generalize
-                            //If the date is 1, we round up to 16, otherwise
-                            //  we subtract 15 days and add 1 month
+                            // This is a special case that's hard to generalize
+                            // If the date is 1, we round up to 16, otherwise
+                            // we subtract 15 days and add 1 month
                             if (val.get(Calendar.DATE) == 1) {
                                 val.add(Calendar.DATE, 15);
                             } else {
                                 val.add(Calendar.DATE, -15);
                                 val.add(Calendar.MONTH, 1);
                             }
-                        // Fix for LANG-440 START
+                            // Fix for LANG-440 START
                         } else if (field == Calendar.AM_PM) {
                             // This is a special case
                             // If the time is 0, we round up to 12, otherwise
-                            //  we subtract 12 hours and add 1 day
+                            // we subtract 12 hours and add 1 day
                             if (val.get(Calendar.HOUR_OF_DAY) == 0) {
                                 val.add(Calendar.HOUR_OF_DAY, 12);
                             } else {
@@ -1184,61 +1311,76 @@ public class DateUtils {
                             }
                             // Fix for LANG-440 END
                         } else {
-                            //We need at add one to this field since the
-                            //  last number causes us to round up
+                            // We need at add one to this field since the
+                            // last number causes us to round up
                             val.add(aField[0], 1);
                         }
                     }
                     return val;
                 }
             }
-            //We have various fields that are not easy roundings
+            // We have various fields that are not easy roundings
             int offset = 0;
             boolean offsetSet = false;
-            //These are special types of fields that require different rounding rules
+            // These are special types of fields that require different rounding rules
             switch (field) {
-                case SEMI_MONTH:
-                    if (aField[0] == Calendar.DATE) {
-                        //If we're going to drop the DATE field's value,
-                        //  we want to do this our own way.
-                        //We need to subtract 1 since the date has a minimum of 1
-                        offset = val.get(Calendar.DATE) - 1;
-                        //If we're above 15 days adjustment, that means we're in the
-                        //  bottom half of the month and should stay accordingly.
-                        if (offset >= 15) {
-                            offset -= 15;
-                        }
-                        //Record whether we're in the top or bottom half of that range
-                        roundUp = offset > 7;
-                        offsetSet = true;
+            case SEMI_MONTH:
+                if (aField[0] == Calendar.DATE) {
+                    // If we're going to drop the DATE field's value,
+                    // we want to do this our own way.
+                    // We need to subtract 1 since the date has a minimum of 1
+                    offset = val.get(Calendar.DATE) - 1;
+                    // If we're above 15 days adjustment, that means we're in the
+                    // bottom half of the month and should stay accordingly.
+                    if (offset >= 15) {
+                        offset -= 15;
                     }
-                    break;
-                case Calendar.AM_PM:
-                    if (aField[0] == Calendar.HOUR_OF_DAY) {
-                        //If we're going to drop the HOUR field's value,
-                        //  we want to do this our own way.
-                        offset = val.get(Calendar.HOUR_OF_DAY);
-                        if (offset >= 12) {
-                            offset -= 12;
-                        }
-                        roundUp = offset >= 6;
-                        offsetSet = true;
+                    // Record whether we're in the top or bottom half of that range
+                    roundUp = offset > 7;
+                    offsetSet = true;
+                }
+                break;
+            case Calendar.AM_PM:
+                if (aField[0] == Calendar.HOUR_OF_DAY) {
+                    // If we're going to drop the HOUR field's value,
+                    // we want to do this our own way.
+                    offset = val.get(Calendar.HOUR_OF_DAY);
+                    if (offset >= 12) {
+                        offset -= 12;
                     }
-                    break;
-                default:
-                    break;
+                    roundUp = offset >= 6;
+                    offsetSet = true;
+                }
+                break;
+            default:
+                break;
             }
             if (!offsetSet) {
                 final int min = val.getActualMinimum(aField[0]);
                 final int max = val.getActualMaximum(aField[0]);
-                //Calculate the offset from the minimum allowed value
+                // Calculate the offset from the minimum allowed value
                 offset = val.get(aField[0]) - min;
-                //Set roundUp if this is more than halfway between the minimum and maximum
+                // Set roundUp if this is more than halfway between the minimum and maximum
                 roundUp = offset > (max - min) / 2;
             }
-            //We need to remove this field
+            // We need to remove this field
             if (offset != 0) {
-                val.set(aField[0], val.get(aField[0]) - offset);
+                switch (aField[0]) {
+                // Remove the sub-hour fields arithmetically, like the LANG-59 block above: Calendar.set() resolves
+                // an ambiguous wall time in a DST overlap to standard time, shifting the result by an hour.
+                case Calendar.MILLISECOND:
+                    val.setTimeInMillis(val.getTimeInMillis() - offset);
+                    break;
+                case Calendar.SECOND:
+                    val.setTimeInMillis(val.getTimeInMillis() - offset * MILLIS_PER_SECOND);
+                    break;
+                case Calendar.MINUTE:
+                    val.setTimeInMillis(val.getTimeInMillis() - offset * MILLIS_PER_MINUTE);
+                    break;
+                default:
+                    val.set(aField[0], val.get(aField[0]) - offset);
+                    break;
+                }
             }
         }
         throw new IllegalArgumentException("The field " + field + " is not supported");
@@ -1248,18 +1390,25 @@ public class DateUtils {
      * Parses a string representing a date by trying a variety of different parsers,
      * using the default date format symbols for the given locale.
      *
-     * <p>The parse will try each parse pattern in turn.
+     * <p>
+     * The parse will try each parse pattern in turn.
      * A parse is only deemed successful if it parses the whole of the input string.
-     * If no parse patterns match, a ParseException is thrown.</p>
+     * If no parse patterns match, a ParseException is thrown.
+     * </p>
      * The parser will be lenient toward the parsed date.
      *
-     * @param str  the date to parse, not null
-     * @param locale the locale whose date format symbols should be used. If {@code null},
+     * <p>
+     * Patterns follow {@link FastDateParser}, including its time zone rules. The pattern {@code ZZ} accepts {@code Z} or a colon-separated offset
+     * such as {@code -05:00}, but not {@code -0500}. Use {@code Z} or {@code XX} for offsets without a colon, such as {@code -0500}.
+     * </p>
+     *
+     * @param str  The date to parse, not null.
+     * @param locale The locale whose date format symbols should be used. If {@code null},
      * the system locale is used (as per {@link #parseDate(String, String...)}).
-     * @param parsePatterns  the date format patterns to use, see SimpleDateFormat, not null
-     * @return the parsed date
-     * @throws NullPointerException if the date string or pattern array is null
-     * @throws ParseException if none of the date patterns were suitable (or there were none)
+     * @param parsePatterns  The date format patterns to use, as defined by {@link FastDateParser}, not null.
+     * @return The parsed date.
+     * @throws NullPointerException Thrown if the date string or pattern array is null.
+     * @throws ParseException Thrown if none of the date patterns were suitable (or there were none).
      * @since 3.2
      */
     public static Date parseDate(final String str, final Locale locale, final String... parsePatterns) throws ParseException {
@@ -1269,16 +1418,23 @@ public class DateUtils {
     /**
      * Parses a string representing a date by trying a variety of different parsers.
      *
-     * <p>The parse will try each parse pattern in turn.
+     * <p>
+     * The parse will try each parse pattern in turn.
      * A parse is only deemed successful if it parses the whole of the input string.
-     * If no parse patterns match, a ParseException is thrown.</p>
+     * If no parse patterns match, a ParseException is thrown.
+     * </p>
      * The parser will be lenient toward the parsed date.
      *
-     * @param str  the date to parse, not null
-     * @param parsePatterns  the date format patterns to use, see SimpleDateFormat, not null
-     * @return the parsed date
-     * @throws NullPointerException if the date string or pattern array is null
-     * @throws ParseException if none of the date patterns were suitable (or there were none)
+     * <p>
+     * Patterns follow {@link FastDateParser}, including its time zone rules. The pattern {@code ZZ} accepts {@code Z} or a colon-separated offset
+     * such as {@code -05:00}, but not {@code -0500}. Use {@code Z} or {@code XX} for offsets without a colon, such as {@code -0500}.
+     * </p>
+     *
+     * @param str  The date to parse, not null.
+     * @param parsePatterns  The date format patterns to use, as defined by {@link FastDateParser}, not null.
+     * @return The parsed date.
+     * @throws NullPointerException Thrown if the date string or pattern array is null.
+     * @throws ParseException Thrown if none of the date patterns were suitable (or there were none).
      */
     public static Date parseDate(final String str, final String... parsePatterns) throws ParseException {
         return parseDate(str, null, parsePatterns);
@@ -1288,18 +1444,25 @@ public class DateUtils {
      * Parses a string representing a date by trying a variety of different parsers,
      * using the default date format symbols for the given locale.
      *
-     * <p>The parse will try each parse pattern in turn.
+     * <p>
+     * The parse will try each parse pattern in turn.
      * A parse is only deemed successful if it parses the whole of the input string.
-     * If no parse patterns match, a ParseException is thrown.</p>
+     * If no parse patterns match, a ParseException is thrown.
+     * </p>
      * The parser parses strictly - it does not allow for dates such as "February 942, 1996".
      *
-     * @param str  the date to parse, not null
-     * @param locale the locale whose date format symbols should be used. If {@code null},
+     * <p>
+     * Patterns follow {@link FastDateParser}, including its time zone rules. The pattern {@code ZZ} accepts {@code Z} or a colon-separated offset
+     * such as {@code -05:00}, but not {@code -0500}. Use {@code Z} or {@code XX} for offsets without a colon, such as {@code -0500}.
+     * </p>
+     *
+     * @param str  The date to parse, not null.
+     * @param locale The locale whose date format symbols should be used. If {@code null},
      * the system locale is used (as per {@link #parseDateStrictly(String, String...)}).
-     * @param parsePatterns  the date format patterns to use, see SimpleDateFormat, not null
-     * @return the parsed date
-     * @throws NullPointerException if the date string or pattern array is null
-     * @throws ParseException if none of the date patterns were suitable
+     * @param parsePatterns  The date format patterns to use, as defined by {@link FastDateParser}, not null.
+     * @return The parsed date.
+     * @throws NullPointerException Thrown if the date string or pattern array is null.
+     * @throws ParseException Thrown if none of the date patterns were suitable.
      * @since 3.2
      */
     public static Date parseDateStrictly(final String str, final Locale locale, final String... parsePatterns) throws ParseException {
@@ -1309,16 +1472,23 @@ public class DateUtils {
     /**
      * Parses a string representing a date by trying a variety of different parsers.
      *
-     * <p>The parse will try each parse pattern in turn.
+     * <p>
+     * The parse will try each parse pattern in turn.
      * A parse is only deemed successful if it parses the whole of the input string.
-     * If no parse patterns match, a ParseException is thrown.</p>
+     * If no parse patterns match, a ParseException is thrown.
+     * </p>
      * The parser parses strictly - it does not allow for dates such as "February 942, 1996".
      *
-     * @param str  the date to parse, not null
-     * @param parsePatterns  the date format patterns to use, see SimpleDateFormat, not null
-     * @return the parsed date
-     * @throws NullPointerException if the date string or pattern array is null
-     * @throws ParseException if none of the date patterns were suitable
+     * <p>
+     * Patterns follow {@link FastDateParser}, including its time zone rules. The pattern {@code ZZ} accepts {@code Z} or a colon-separated offset
+     * such as {@code -05:00}, but not {@code -0500}. Use {@code Z} or {@code XX} for offsets without a colon, such as {@code -0500}.
+     * </p>
+     *
+     * @param str  The date to parse, not null.
+     * @param parsePatterns  The date format patterns to use, as defined by {@link FastDateParser}, not null.
+     * @return The parsed date.
+     * @throws NullPointerException Thrown if the date string or pattern array is null.
+     * @throws ParseException Thrown if none of the date patterns were suitable.
      * @since 2.5
      */
     public static Date parseDateStrictly(final String str, final String... parsePatterns) throws ParseException {
@@ -1328,18 +1498,20 @@ public class DateUtils {
     /**
      * Parses a string representing a date by trying a variety of different parsers.
      *
-     * <p>The parse will try each parse pattern in turn.
+     * <p>
+     * The parse will try each parse pattern in turn.
      * A parse is only deemed successful if it parses the whole of the input string.
-     * If no parse patterns match, a ParseException is thrown.</p>
+     * If no parse patterns match, a ParseException is thrown.
+     * </p>
      *
-     * @param dateStr  the date to parse, not null
-     * @param locale the locale to use when interpreting the pattern, can be null in which
-     * case the default system locale is used
-     * @param parsePatterns  the date format patterns to use, see SimpleDateFormat, not null
+     * @param dateStr  The date to parse, not null.
+     * @param locale The locale to use when interpreting the pattern, can be null in which
+     * case the default system locale is used.
+     * @param parsePatterns  The date format patterns to use, as defined by {@link FastDateParser}, not null.
      * @param lenient Specify whether or not date/time parsing is to be lenient.
-     * @return the parsed date
-     * @throws NullPointerException if the date string or pattern array is null
-     * @throws ParseException if none of the date patterns were suitable
+     * @return The parsed date.
+     * @throws NullPointerException Thrown if the date string or pattern array is null.
+     * @throws ParseException Thrown if none of the date patterns were suitable.
      * @see java.util.Calendar#isLenient()
      */
     private static Date parseDateWithLeniency(final String dateStr, final Locale locale, final String[] parsePatterns,
@@ -1356,6 +1528,10 @@ public class DateUtils {
         for (final String parsePattern : parsePatterns) {
             final FastDateParser fdp = new FastDateParser(parsePattern, tz, lcl);
             calendar.clear();
+            // Calendar.clear() does not reset the time zone. A previous TZ-aware pattern (for example, "z", "zz", "Z", "X..") that partially parsed could have
+            // mutated the calendar's time zone via Calendar.setTimeZone(...) before failing on the remaining tokens. Restore the caller-supplied zone for each
+            // attempt so the outcome of pattern N+1 does not depend on the partial state left by pattern N.
+            calendar.setTimeZone(tz);
             try {
                 if (fdp.parse(dateStr, pos, calendar) && pos.getIndex() == dateStr.length()) {
                     return calendar.getTime();
@@ -1372,12 +1548,21 @@ public class DateUtils {
      * Rounds a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if this was passed with HOUR, it would return
      * 28 Mar 2002 14:00:00.000. If this was passed with MONTH, it
-     * would return 1 April 2002 0:00:00.000.</p>
+     * would return 1 April 2002 0:00:00.000.
+     * </p>
      *
-     * <p>For a date in a time zone that handles the change to daylight
+     * <p>
+     * Rounding ignores fields below the immediately smaller field: minutes round up at 30 seconds, hours at 30 minutes,
+     * months at day 16 (day 15 in a 28-day month and day 17 in a 31-day month), and years at July. For {@code SEMI_MONTH},
+     * days 1–8 round to the 1st, days 9–23 to the 16th, and days 24 onward to the 1st of the next month.
+     * </p>
+     *
+     * <p>
+     * For a date in a time zone that handles the change to daylight
      * saving time, rounding to Calendar.HOUR_OF_DAY will behave as follows.
      * Suppose daylight saving time begins at 02:00 on March 30. Rounding a
      * date that crosses this time would produce the following values:
@@ -1389,11 +1574,12 @@ public class DateUtils {
      * <li>March 30, 2003 02:40 rounds to March 30, 2003 04:00</li>
      * </ul>
      *
-     * @param calendar  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different rounded date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param calendar  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different rounded date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
+     * @throws IllegalArgumentException Thrown if the field is not supported.
      */
     public static Calendar round(final Calendar calendar, final int field) {
         Objects.requireNonNull(calendar, "calendar");
@@ -1404,12 +1590,19 @@ public class DateUtils {
      * Rounds a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if this was passed with HOUR, it would return
      * 28 Mar 2002 14:00:00.000. If this was passed with MONTH, it
-     * would return 1 April 2002 0:00:00.000.</p>
+     * would return 1 April 2002 0:00:00.000.
+     * </p>
      *
-     * <p>For a date in a time zone that handles the change to daylight
+     * <p>
+     * See {@link #round(Calendar, int)} for rounding thresholds.
+     * </p>
+     *
+     * <p>
+     * For a date in a time zone that handles the change to daylight
      * saving time, rounding to Calendar.HOUR_OF_DAY will behave as follows.
      * Suppose daylight saving time begins at 02:00 on March 30. Rounding a
      * date that crosses this time would produce the following values:
@@ -1421,11 +1614,12 @@ public class DateUtils {
      * <li>March 30, 2003 02:40 rounds to March 30, 2003 04:00</li>
      * </ul>
      *
-     * @param date  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different rounded date, not null
-     * @throws NullPointerException if the date is null
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different rounded date, not null.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
+     * @throws IllegalArgumentException Thrown if the field is not supported.
      */
     public static Date round(final Date date, final int field) {
         return modify(toCalendar(date), field, ModifyType.ROUND).getTime();
@@ -1435,12 +1629,19 @@ public class DateUtils {
      * Rounds a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if this was passed with HOUR, it would return
      * 28 Mar 2002 14:00:00.000. If this was passed with MONTH, it
-     * would return 1 April 2002 0:00:00.000.</p>
+     * would return 1 April 2002 0:00:00.000.
+     * </p>
      *
-     * <p>For a date in a time zone that handles the change to daylight
+     * <p>
+     * See {@link #round(Calendar, int)} for rounding thresholds.
+     * </p>
+     *
+     * <p>
+     * For a date in a time zone that handles the change to daylight
      * saving time, rounding to Calendar.HOUR_OF_DAY will behave as follows.
      * Suppose daylight saving time begins at 02:00 on March 30. Rounding a
      * date that crosses this time would produce the following values:
@@ -1452,12 +1653,13 @@ public class DateUtils {
      * <li>March 30, 2003 02:40 rounds to March 30, 2003 04:00</li>
      * </ul>
      *
-     * @param date  the date to work with, either {@link Date} or {@link Calendar}, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different rounded date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ClassCastException if the object type is not a {@link Date} or {@link Calendar}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, either {@link Date} or {@link Calendar}, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different rounded date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ClassCastException Thrown if the object type is not a {@link Date} or {@link Calendar}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
+     * @throws IllegalArgumentException Thrown if the field is not supported.
      */
     public static Date round(final Object date, final int field) {
         Objects.requireNonNull(date, "date");
@@ -1475,11 +1677,11 @@ public class DateUtils {
      * This does not use a lenient calendar.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param calendarField  the {@link Calendar} field to set the amount to
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
+     * @param date  The date, not null.
+     * @param calendarField  The {@link Calendar} field to set the amount to.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
      * @since 2.4
      */
     private static Date set(final Date date, final int calendarField, final int amount) {
@@ -1496,12 +1698,12 @@ public class DateUtils {
      * Sets the day of month field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 1 <= amount <= 31}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 1 <= amount <= 31}.
      * @since 2.4
      */
     public static Date setDays(final Date date, final int amount) {
@@ -1513,12 +1715,12 @@ public class DateUtils {
      * from  0-23.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 0 <= amount <= 23}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 0 <= amount <= 23}.
      * @since 2.4
      */
     public static Date setHours(final Date date, final int amount) {
@@ -1529,12 +1731,12 @@ public class DateUtils {
      * Sets the milliseconds field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 0 <= amount <= 999}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 0 <= amount <= 999}.
      * @since 2.4
      */
     public static Date setMilliseconds(final Date date, final int amount) {
@@ -1545,12 +1747,12 @@ public class DateUtils {
      * Sets the minute field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 0 <= amount <= 59}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 0 <= amount <= 59}.
      * @since 2.4
      */
     public static Date setMinutes(final Date date, final int amount) {
@@ -1561,12 +1763,12 @@ public class DateUtils {
      * Sets the months field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 0 <= amount <= 11}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 0 <= amount <= 11}.
      * @since 2.4
      */
     public static Date setMonths(final Date date, final int amount) {
@@ -1577,25 +1779,26 @@ public class DateUtils {
      * Sets the seconds field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
-     * @throws IllegalArgumentException if {@code amount} is not in the range
-     *  {@code 0 <= amount <= 59}
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
+     * @throws IllegalArgumentException Thrown if {@code amount} is not in the range
+     *  {@code 0 <= amount <= 59}.
      * @since 2.4
      */
     public static Date setSeconds(final Date date, final int amount) {
         return set(date, Calendar.SECOND, amount);
     }
+
     /**
      * Sets the years field to a date returning a new object.
      * The original {@link Date} is unchanged.
      *
-     * @param date  the date, not null
-     * @param amount the amount to set
-     * @return a new {@link Date} set with the specified value
-     * @throws NullPointerException if the date is null
+     * @param date  The date, not null.
+     * @param amount The amount to set.
+     * @return A new {@link Date} set with the specified value.
+     * @throws NullPointerException Thrown if the date is null.
      * @since 2.4
      */
     public static Date setYears(final Date date, final int amount) {
@@ -1605,9 +1808,9 @@ public class DateUtils {
     /**
      * Converts a {@link Date} into a {@link Calendar}.
      *
-     * @param date the date to convert to a Calendar
-     * @return the created Calendar
-     * @throws NullPointerException if null is passed in
+     * @param date The date to convert to a Calendar.
+     * @return The created Calendar.
+     * @throws NullPointerException Thrown if null is passed in.
      * @since 3.0
      */
     public static Calendar toCalendar(final Date date) {
@@ -1619,10 +1822,10 @@ public class DateUtils {
     /**
      * Converts a {@link Date} of a given {@link TimeZone} into a {@link Calendar}.
      *
-     * @param date the date to convert to a Calendar
-     * @param tz the time zone of the {@code date}
-     * @return the created Calendar
-     * @throws NullPointerException if {@code date} or {@code tz} is null
+     * @param date The date to convert to a Calendar.
+     * @param tz The time zone of the {@code date}.
+     * @return The created Calendar.
+     * @throws NullPointerException Thrown if {@code date} or {@code tz} is null.
      */
     public static Calendar toCalendar(final Date date, final TimeZone tz) {
         final Calendar c = Calendar.getInstance(tz);
@@ -1633,8 +1836,8 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link LocalDateTime}.
      *
-     * @param date the Date to convert, not null.
-     * @return a new LocalDateTime.
+     * @param date The Date to convert, not null.
+     * @return A new LocalDateTime.
      * @since 3.19.0
      */
     public static LocalDateTime toLocalDateTime(final Date date) {
@@ -1644,9 +1847,9 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link LocalDateTime}.
      *
-     * @param date     the Date to convert to a LocalDateTime, not null.
-     * @param timeZone the time zone, null maps to to the default time zone.
-     * @return a new LocalDateTime.
+     * @param date     The Date to convert to a LocalDateTime, not null.
+     * @param timeZone The time zone, null maps to the default time zone.
+     * @return A new LocalDateTime.
      * @since 3.19.0
      */
     public static LocalDateTime toLocalDateTime(final Date date, final TimeZone timeZone) {
@@ -1656,8 +1859,8 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link OffsetDateTime}.
      *
-     * @param date the Date to convert, not null.
-     * @return a new OffsetDateTime.
+     * @param date The Date to convert, not null.
+     * @return A new OffsetDateTime.
      * @since 3.19.0
      */
     public static OffsetDateTime toOffsetDateTime(final Date date) {
@@ -1667,9 +1870,9 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link OffsetDateTime}.
      *
-     * @param date     the Date to convert to a OffsetDateTime, not null.
-     * @param timeZone the time zone, null maps to to the default time zone.
-     * @return a new OffsetDateTime.
+     * @param date     The Date to convert to an OffsetDateTime, not null.
+     * @param timeZone The time zone, null maps to the default time zone.
+     * @return A new OffsetDateTime.
      * @since 3.19.0
      */
     public static OffsetDateTime toOffsetDateTime(final Date date, final TimeZone timeZone) {
@@ -1679,8 +1882,8 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link ZonedDateTime}.
      *
-     * @param date the Date to convert, not null.
-     * @return a new ZonedDateTime.
+     * @param date The Date to convert, not null.
+     * @return A new ZonedDateTime.
      * @since 3.19.0
      */
     public static ZonedDateTime toZonedDateTime(final Date date) {
@@ -1690,9 +1893,9 @@ public class DateUtils {
     /**
      * Converts a {@link Date} to a {@link ZonedDateTime}.
      *
-     * @param date     the Date to convert to a ZonedDateTime, not null.
-     * @param timeZone the time zone, null maps to to the default time zone.
-     * @return a new ZonedDateTime.
+     * @param date     The Date to convert to a ZonedDateTime, not null.
+     * @param timeZone The time zone, null maps to the default time zone.
+     * @return A new ZonedDateTime.
      * @since 3.19.0
      */
     public static ZonedDateTime toZonedDateTime(final Date date, final TimeZone timeZone) {
@@ -1707,16 +1910,18 @@ public class DateUtils {
      * Truncates a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 13:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Mar 2002 0:00:00.000.</p>
+     * return 1 Mar 2002 0:00:00.000.
+     * </p>
      *
-     * @param date  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different truncated date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different truncated date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      */
     public static Calendar truncate(final Calendar date, final int field) {
         Objects.requireNonNull(date, "date");
@@ -1727,16 +1932,18 @@ public class DateUtils {
      * Truncates a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 13:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Mar 2002 0:00:00.000.</p>
+     * return 1 Mar 2002 0:00:00.000.
+     * </p>
      *
-     * @param date  the date to work with, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different truncated date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different truncated date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      */
     public static Date truncate(final Date date, final int field) {
         return modify(toCalendar(date), field, ModifyType.TRUNCATE).getTime();
@@ -1746,17 +1953,19 @@ public class DateUtils {
      * Truncates a date, leaving the field specified as the most
      * significant field.
      *
-     * <p>For example, if you had the date-time of 28 Mar 2002
+     * <p>
+     * For example, if you had the date-time of 28 Mar 2002
      * 13:45:01.231, if you passed with HOUR, it would return 28 Mar
      * 2002 13:00:00.000.  If this was passed with MONTH, it would
-     * return 1 Mar 2002 0:00:00.000.</p>
+     * return 1 Mar 2002 0:00:00.000.
+     * </p>
      *
-     * @param date  the date to work with, either {@link Date} or {@link Calendar}, not null
-     * @param field  the field from {@link Calendar} or {@code SEMI_MONTH}
-     * @return the different truncated date, not null
-     * @throws NullPointerException if the date is {@code null}
-     * @throws ClassCastException if the object type is not a {@link Date} or {@link Calendar}
-     * @throws ArithmeticException if the year is over 280 million
+     * @param date  The date to work with, either {@link Date} or {@link Calendar}, not null.
+     * @param field  The field from {@link Calendar} or {@code SEMI_MONTH}.
+     * @return The different truncated date, not null.
+     * @throws NullPointerException Thrown if the date is {@code null}.
+     * @throws ClassCastException Thrown if the object type is not a {@link Date} or {@link Calendar}.
+     * @throws ArithmeticException Thrown if the year is over 280 million.
      */
     public static Date truncate(final Object date, final int field) {
         Objects.requireNonNull(date, "date");
@@ -1773,12 +1982,12 @@ public class DateUtils {
      * Determines how two calendars compare up to no more than the specified
      * most significant field.
      *
-     * @param cal1 the first calendar, not {@code null}
-     * @param cal2 the second calendar, not {@code null}
-     * @param field the field from {@link Calendar}
-     * @return a negative integer, zero, or a positive integer as the first
+     * @param cal1 The first calendar, not {@code null}.
+     * @param cal2 The second calendar, not {@code null}.
+     * @param field The field from {@link Calendar}.
+     * @return A negative integer, zero, or a positive integer as the first
      * calendar is less than, equal to, or greater than the second.
-     * @throws NullPointerException if any argument is {@code null}
+     * @throws NullPointerException Thrown if any argument is {@code null}.
      * @see #truncate(Calendar, int)
      * @see #truncatedCompareTo(Date, Date, int)
      * @since 3.0
@@ -1793,12 +2002,12 @@ public class DateUtils {
      * Determines how two dates compare up to no more than the specified
      * most significant field.
      *
-     * @param date1 the first date, not {@code null}
-     * @param date2 the second date, not {@code null}
-     * @param field the field from {@link Calendar}
-     * @return a negative integer, zero, or a positive integer as the first
+     * @param date1 The first date, not {@code null}.
+     * @param date2 The second date, not {@code null}.
+     * @param field The field from {@link Calendar}.
+     * @return A negative integer, zero, or a positive integer as the first
      * date is less than, equal to, or greater than the second.
-     * @throws NullPointerException if any argument is {@code null}
+     * @throws NullPointerException Thrown if any argument is {@code null}.
      * @see #truncate(Calendar, int)
      * @see #truncatedCompareTo(Date, Date, int)
      * @since 3.0
@@ -1813,11 +2022,11 @@ public class DateUtils {
      * Determines if two calendars are equal up to no more than the specified
      * most significant field.
      *
-     * @param cal1 the first calendar, not {@code null}
-     * @param cal2 the second calendar, not {@code null}
-     * @param field the field from {@link Calendar}
-     * @return {@code true} if equal; otherwise {@code false}
-     * @throws NullPointerException if any argument is {@code null}
+     * @param cal1 The first calendar, not {@code null}.
+     * @param cal2 The second calendar, not {@code null}.
+     * @param field The field from {@link Calendar}.
+     * @return {@code true} if equal; otherwise {@code false}.
+     * @throws NullPointerException Thrown if any argument is {@code null}.
      * @see #truncate(Calendar, int)
      * @see #truncatedEquals(Date, Date, int)
      * @since 3.0
@@ -1830,11 +2039,11 @@ public class DateUtils {
      * Determines if two dates are equal up to no more than the specified
      * most significant field.
      *
-     * @param date1 the first date, not {@code null}
-     * @param date2 the second date, not {@code null}
-     * @param field the field from {@link Calendar}
-     * @return {@code true} if equal; otherwise {@code false}
-     * @throws NullPointerException if any argument is {@code null}
+     * @param date1 The first date, not {@code null}.
+     * @param date2 The second date, not {@code null}.
+     * @param field The field from {@link Calendar}.
+     * @return {@code true} if equal; otherwise {@code false}.
+     * @throws NullPointerException Thrown if any argument is {@code null}.
      * @see #truncate(Date, int)
      * @see #truncatedEquals(Calendar, Calendar, int)
      * @since 3.0
@@ -1845,7 +2054,7 @@ public class DateUtils {
 
     /**
      * @param date Date to validate.
-     * @throws NullPointerException if {@code date == null}
+     * @throws NullPointerException Thrown if {@code date == null}.
      */
     private static void validateDateNotNull(final Date date) {
         Objects.requireNonNull(date, "date");
@@ -1856,8 +2065,10 @@ public class DateUtils {
      * standard programming. Instead, the static methods on the class should
      * be used, such as {@code DateUtils.parseDate(str);}.
      *
-     * <p>This constructor is public to permit tools that require a JavaBean
-     * instance to operate.</p>
+     * <p>
+     * This constructor is public to permit tools that require a JavaBean
+     * instance to operate.
+     * </p>
      *
      * @deprecated TODO Make private in 4.0.
      */

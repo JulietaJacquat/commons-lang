@@ -16,19 +16,168 @@
  */
 package org.apache.commons.lang3.builder;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.apache.commons.lang3.AbstractLangTest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link ReflectionToStringBuilder}.
  */
-class ReflectionToStringBuilderTest extends AbstractLangTest {
+class ReflectionToStringBuilderTest extends AbstractBuilderTest {
+
+    private static final class Graph {
+
+        final List<Object> items = new ArrayList<>();
+
+        Graph() {
+            for (int i = 0; i < 999; i++) {
+                items.add(new Object());
+            }
+        }
+    }
+
+    /**
+     * Holds a string for reflection-based JSON tests.
+     */
+    private static final class JsonValue {
+
+        /**
+         * The string to include in the JSON output.
+         */
+        private final String value;
+
+        /**
+         * Constructs a fixture containing the given string.
+         *
+         * @param value the string to include in the JSON output.
+         */
+        JsonValue(final String value) {
+            this.value = value;
+        }
+    }
+
+    /**
+     * Only the combined field should trigger the modifier settings.
+     */
+    static final class ModifierFields {
+        public static final transient int combined = 1;
+        public static final transient int with$separator = 2;
+        public final int value = 3;
+    }
 
     @Test
     void testConstructorWithNullObject() {
         assertEquals("<null>", new ReflectionToStringBuilder(null, ToStringStyle.DEFAULT_STYLE, new StringBuffer()).toString());
+    }
+
+    @Test
+    void testFieldNamesAreSortedCopies() {
+        final String[] include = { "value", null, "a", "value" };
+        final String[] exclude = { "z", "b", null };
+        final ReflectionToStringBuilder builder = new ReflectionToStringBuilder(new JsonValue(null), ToStringStyle.JSON_STYLE)
+                .setIncludeFieldNames(include).setExcludeFieldNames(exclude);
+        assertArrayEquals(new String[] { "value", null, "a", "value" }, include);
+        assertArrayEquals(new String[] { "z", "b", null }, exclude);
+        include[0] = "changed";
+        exclude[0] = "value";
+        assertArrayEquals(new String[] { "a", "value", "value" }, builder.getIncludeFieldNames());
+        assertArrayEquals(new String[] { "b", "z" }, builder.getExcludeFieldNames());
+        assertEquals("{\"value\":null}", builder.toString());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("jsonUnicodeEscapes")
+    void testJsonStyleUnicodeString(final String value, final String escaped) {
+        assertEquals("{\"value\":\"" + escaped + "\"}", ReflectionToStringBuilder.toString(new JsonValue(value), ToStringStyle.JSON_STYLE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "false, false", "false, true", "true, false", "true, true" })
+    void testModifierChecksShortCircuit(final boolean includeTransients, final boolean includeStatics) {
+        final List<String> calls = new ArrayList<>();
+        final ReflectionToStringBuilder builder = new ReflectionToStringBuilder(new ModifierFields(), ToStringStyle.NO_CLASS_NAME_STYLE) {
+            @Override
+            public boolean isAppendStatics() {
+                calls.add("statics");
+                return includeStatics;
+            }
+
+            @Override
+            public boolean isAppendTransients() {
+                calls.add("transients");
+                return includeTransients;
+            }
+        };
+        assertEquals(includeTransients && includeStatics ? "[combined=1,value=3]" : "[value=3]", builder.build());
+        assertEquals(includeTransients ? Arrays.asList("transients", "statics") : Collections.singletonList("transients"), calls);
+    }
+
+    @Test
+    void testNullFieldNamesClearFilters() {
+        final ReflectionToStringBuilder builder = new ReflectionToStringBuilder(new JsonValue(null), ToStringStyle.JSON_STYLE);
+        assertNull(builder.getIncludeFieldNames());
+        assertNull(builder.getExcludeFieldNames());
+        builder.setIncludeFieldNames("other").setExcludeFieldNames("value");
+        builder.setIncludeFieldNames((String[]) null).setExcludeFieldNames((String[]) null);
+        assertNull(builder.getIncludeFieldNames());
+        assertNull(builder.getExcludeFieldNames());
+        assertEquals("{\"value\":null}", builder.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void testUpToClassCheckedAfterAppendingFields(final boolean stopAtNumber) {
+        final ReflectionToStringBuilder builder = new ReflectionToStringBuilder(Integer.valueOf(1), ToStringStyle.NO_CLASS_NAME_STYLE) {
+            @Override
+            protected void appendFieldsIn(final Class<?> clazz) {
+                append(clazz.getSimpleName());
+                if (stopAtNumber && clazz == Number.class) {
+                    setUpToClass(clazz);
+                }
+            }
+
+            @Override
+            public Class<?> getUpToClass() {
+                append("limit");
+                return super.getUpToClass();
+            }
+        };
+        assertEquals(stopAtNumber ? "[Integer,limit,Number,limit]" : "[Integer,limit,Number,limit,Object]", builder.build());
+    }
+
+    @Test
+    void testVisitedIsClearedAfterToStringWhenAnotherBuilderWasNeverStringified() {
+        final Object orphanRoot = new Graph();
+        // Constructing registers the root, but toString() is never called, so the root is never unregistered.
+        new ReflectionToStringBuilder(orphanRoot, new RecursiveToStringStyle());
+        try {
+            for (int i = 0; i < 10; i++) {
+                new ReflectionToStringBuilder(new Graph(), new RecursiveToStringStyle()).toString();
+            }
+            assertNull(ToStringStyle.getActiveTraversal(), "The traversal must end once a top-level toString() completes");
+            assertEquals(1, ToStringStyle.getRegistry().size(), "REGISTRY must not be empty");
+        } finally {
+            ToStringStyle.unregister(orphanRoot);
+        }
+    }
+
+    @Test
+    void testVisitedIsEmptyAfterPlainToString() {
+        new ReflectionToStringBuilder(new Graph(), new RecursiveToStringStyle()).toString();
+        assertTrue(ToStringStyle.getRegistry().isEmpty());
+        assertNull(ToStringStyle.getActiveTraversal());
     }
 
 }

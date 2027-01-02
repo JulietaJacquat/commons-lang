@@ -23,7 +23,9 @@ import org.apache.commons.lang3.Validate;
 /**
  * Provides IEEE-754r variants of NumberUtils methods.
  *
- * <p>See: <a href="https://en.wikipedia.org/wiki/IEEE_754r">https://en.wikipedia.org/wiki/IEEE_754r</a></p>
+ * <p>
+ * See: <a href="https://en.wikipedia.org/wiki/IEEE_754r">https://en.wikipedia.org/wiki/IEEE_754r</a>
+ * </p>
  *
  * @since 2.4
  */
@@ -32,10 +34,10 @@ public class IEEE754rUtils {
      /**
      * Returns the maximum value in an array.
      *
-     * @param array  an array, must not be null or empty
-     * @return the minimum value in the array
-     * @throws NullPointerException if {@code array} is {@code null}
-     * @throws IllegalArgumentException if {@code array} is empty
+     * @param array  An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(double[]) to max(double...)
      */
     public static double max(final double... array) {
@@ -54,11 +56,13 @@ public class IEEE754rUtils {
     /**
      * Gets the maximum of two {@code double} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @return  the largest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @return  the largest of the values.
      */
     public static double max(final double a, final double b) {
         if (Double.isNaN(a)) {
@@ -73,12 +77,14 @@ public class IEEE754rUtils {
     /**
      * Gets the maximum of three {@code double} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @param c  value 3
-     * @return  the largest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @param c  value 3.
+     * @return  the largest of the values.
      */
     public static double max(final double a, final double b, final double c) {
         return max(max(a, b), c);
@@ -87,10 +93,10 @@ public class IEEE754rUtils {
     /**
      * Returns the maximum value in an array.
      *
-     * @param array  an array, must not be null or empty
-     * @return the minimum value in the array
-     * @throws NullPointerException if {@code array} is {@code null}
-     * @throws IllegalArgumentException if {@code array} is empty
+     * @param array  An array, must not be null or empty.
+     * @return The maximum value in the array.
+     * @throws NullPointerException Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
      * @since 3.4 Changed signature from max(float[]) to max(float...)
      */
     public static float max(final float... array) {
@@ -109,11 +115,13 @@ public class IEEE754rUtils {
     /**
      * Gets the maximum of two {@code float} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @return  the largest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @return  the largest of the values.
      */
     public static float max(final float a, final float b) {
         if (Float.isNaN(a)) {
@@ -128,12 +136,14 @@ public class IEEE754rUtils {
     /**
      * Gets the maximum of three {@code float} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @param c  value 3
-     * @return  the largest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @param c  value 3.
+     * @return  the largest of the values.
      */
     public static float max(final float a, final float b, final float c) {
         return max(max(a, b), c);
@@ -142,11 +152,11 @@ public class IEEE754rUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array  an array, must not be null or empty
-     * @return the minimum value in the array
-     * @throws NullPointerException if {@code array} is {@code null}
-     * @throws IllegalArgumentException if {@code array} is empty
-     * @since 3.4 Changed signature from min(double[]) to min(double...)
+     * @param array  An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
+     * @since 3.4 Changed signature from min(double[]) to min(double...).
      */
     public static double min(final double... array) {
         Objects.requireNonNull(array, "array");
@@ -164,11 +174,13 @@ public class IEEE754rUtils {
     /**
      * Gets the minimum of two {@code double} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @return  the smallest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @return  the smallest of the values.
      */
     public static double min(final double a, final double b) {
         if (Double.isNaN(a)) {
@@ -183,7 +195,9 @@ public class IEEE754rUtils {
     /**
      * Gets the minimum of three {@code double} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
      * @param a  value 1
      * @param b  value 2
@@ -197,11 +211,11 @@ public class IEEE754rUtils {
     /**
      * Returns the minimum value in an array.
      *
-     * @param array  an array, must not be null or empty
-     * @return the minimum value in the array
-     * @throws NullPointerException if {@code array} is {@code null}
-     * @throws IllegalArgumentException if {@code array} is empty
-     * @since 3.4 Changed signature from min(float[]) to min(float...)
+     * @param array  An array, must not be null or empty.
+     * @return The minimum value in the array.
+     * @throws NullPointerException Thrown if {@code array} is {@code null}.
+     * @throws IllegalArgumentException Thrown if {@code array} is empty.
+     * @since 3.4 Changed signature from min(float[]) to min(float...).
      */
     public static float min(final float... array) {
         Objects.requireNonNull(array, "array");
@@ -219,11 +233,13 @@ public class IEEE754rUtils {
     /**
      * Gets the minimum of two {@code float} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @return  the smallest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @return  the smallest of the values.
      */
     public static float min(final float a, final float b) {
         if (Float.isNaN(a)) {
@@ -238,12 +254,14 @@ public class IEEE754rUtils {
     /**
      * Gets the minimum of three {@code float} values.
      *
-     * <p>NaN is only returned if all numbers are NaN as per IEEE-754r.</p>
+     * <p>
+     * NaN is only returned if all numbers are NaN as per IEEE-754r.
+     * </p>
      *
-     * @param a  value 1
-     * @param b  value 2
-     * @param c  value 3
-     * @return  the smallest of the values
+     * @param a  value 1.
+     * @param b  value 2.
+     * @param c  value 3.
+     * @return  the smallest of the values.
      */
     public static float min(final float a, final float b, final float c) {
         return min(min(a, b), c);

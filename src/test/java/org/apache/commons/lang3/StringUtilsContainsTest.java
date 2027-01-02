@@ -18,6 +18,7 @@ package org.apache.commons.lang3;
 
 import static org.apache.commons.lang3.Supplementary.CharU20000;
 import static org.apache.commons.lang3.Supplementary.CharU20001;
+import static org.apache.commons.lang3.Supplementary.CharU24000;
 import static org.apache.commons.lang3.Supplementary.CharUSuppCharHigh;
 import static org.apache.commons.lang3.Supplementary.CharUSuppCharLow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -122,6 +123,23 @@ class StringUtilsContainsTest extends AbstractLangTest {
     }
 
     /**
+     * Two supplementary code points that share their low surrogate but not their high surrogate must not match, otherwise the low half of one pair is treated as
+     * the low half of the other. See https://www.oracle.com/technical-resources/articles/javase/supplementary.html
+     */
+    @Test
+    void testContainsAny_StringCharArrayWithSharedLowSurrogate() {
+        // Sanity check: same low surrogate, different code point.
+        assertEquals(CharU20000.charAt(1), CharU24000.charAt(1));
+        assertEquals(-1, CharU20000.indexOf(CharU24000));
+        // Test:
+        assertFalse(StringUtils.containsAny(CharU20000, CharU24000.toCharArray()));
+        assertFalse(StringUtils.containsAny(CharU24000, CharU20000.toCharArray()));
+        assertFalse(StringUtils.containsAny("abc" + CharU20000 + "xyz", CharU24000.toCharArray()));
+        // A genuine occurrence of the same pair still matches.
+        assertTrue(StringUtils.containsAny("abc" + CharU24000 + "xyz", CharU24000.toCharArray()));
+    }
+
+    /**
      * See https://www.oracle.com/technical-resources/articles/javase/supplementary.html
      */
     @Test
@@ -212,6 +230,15 @@ class StringUtilsContainsTest extends AbstractLangTest {
     }
 
     @Test
+    void testContainsAnyAndNoneWithUnpairedHighSurrogateInSearchSet() {
+        final String searchChars = CharUSuppCharHigh + "x";
+        assertTrue(StringUtils.containsAny(CharUSuppCharHigh, searchChars));
+        assertFalse(StringUtils.containsNone(CharUSuppCharHigh, searchChars));
+        assertTrue(StringUtils.containsAny(CharU20000, searchChars.toCharArray()));
+        assertFalse(StringUtils.containsNone(CharU20000, searchChars.toCharArray()));
+    }
+
+    @Test
     void testContainsAnyIgnoreCase_StringStringArray() {
         assertFalse(StringUtils.containsAnyIgnoreCase(null, (String[]) null));
         assertFalse(StringUtils.containsAnyIgnoreCase(null, new String[0]));
@@ -238,11 +265,8 @@ class StringUtilsContainsTest extends AbstractLangTest {
     @WritesDefaultLocale
     void testContainsIgnoreCase_LocaleIndependence() {
         final Locale[] locales = { Locale.ENGLISH, new Locale("tr"), Locale.getDefault() };
-
         final String[][] tdata = { { "i", "I" }, { "I", "i" }, { "\u03C2", "\u03C3" }, { "\u03A3", "\u03C2" }, { "\u03A3", "\u03C3" }, };
-
         final String[][] fdata = { { "\u00DF", "SS" }, };
-
         for (final Locale testLocale : locales) {
             Locale.setDefault(testLocale);
             for (int j = 0; j < tdata.length; j++) {
@@ -328,6 +352,19 @@ class StringUtilsContainsTest extends AbstractLangTest {
         assertTrue(StringUtils.containsNone(CharU20001, CharUSuppCharLow.toCharArray()));
         assertEquals(0, CharU20001.indexOf(CharUSuppCharHigh));
         assertFalse(StringUtils.containsNone(CharU20001, CharUSuppCharHigh.toCharArray()));
+    }
+
+    /**
+     * Two supplementary code points that share their low surrogate but not their high surrogate must not match. See
+     * https://www.oracle.com/technical-resources/articles/javase/supplementary.html
+     */
+    @Test
+    void testContainsNone_CharArrayWithSharedLowSurrogate() {
+        assertEquals(CharU20000.charAt(1), CharU24000.charAt(1));
+        assertTrue(StringUtils.containsNone(CharU20000, CharU24000.toCharArray()));
+        assertTrue(StringUtils.containsNone(CharU24000, CharU20000.toCharArray()));
+        // A genuine occurrence of the same pair is still found.
+        assertFalse(StringUtils.containsNone("abc" + CharU24000, CharU24000.toCharArray()));
     }
 
     /**
@@ -453,6 +490,16 @@ class StringUtilsContainsTest extends AbstractLangTest {
         assertFalse(StringUtils.containsOnly(str3, chars1));
         assertFalse(StringUtils.containsOnly(str3, chars2));
         assertTrue(StringUtils.containsOnly(str3, chars3));
+    }
+
+    @Test
+    void testContainsOnly_StringWithSupplementaryChars() {
+        final String valid = "a" + CharU20000;
+        assertTrue(StringUtils.containsOnly(CharU20000 + "a", valid));
+        assertFalse(StringUtils.containsOnly(CharU20001, valid));
+        assertFalse(StringUtils.containsOnly(CharU24000, valid));
+        assertFalse(StringUtils.containsOnly(CharUSuppCharLow, valid));
+        assertTrue(StringUtils.containsOnly(CharUSuppCharLow, CharUSuppCharLow));
     }
 
     @Test

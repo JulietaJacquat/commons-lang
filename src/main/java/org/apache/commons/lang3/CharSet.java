@@ -19,7 +19,7 @@ package org.apache.commons.lang3;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -27,9 +27,14 @@ import java.util.stream.Stream;
 /**
  * A set of characters.
  *
- * <p>Instances are immutable, but instances of subclasses may not be.</p>
+ * <p>
+ * Instances are immutable, but instances of subclasses may not be.
+ * </p>
  *
- * <p>#ThreadSafe#</p>
+ * <p>
+ * #ThreadSafe#
+ * </p>
+ *
  * @since 1.0
  */
 public class CharSet implements Serializable {
@@ -43,37 +48,45 @@ public class CharSet implements Serializable {
 
     /**
      * A CharSet defining no characters.
+     *
      * @since 2.0
      */
     public static final CharSet EMPTY = new CharSet((String) null);
 
     /**
      * A CharSet defining ASCII alphabetic characters "a-zA-Z".
+     *
      * @since 2.0
      */
     public static final CharSet ASCII_ALPHA = new CharSet("a-zA-Z");
 
     /**
      * A CharSet defining ASCII alphabetic characters "a-z".
+     *
      * @since 2.0
      */
     public static final CharSet ASCII_ALPHA_LOWER = new CharSet("a-z");
 
     /**
      * A CharSet defining ASCII alphabetic characters "A-Z".
+     *
      * @since 2.0
      */
     public static final CharSet ASCII_ALPHA_UPPER = new CharSet("A-Z");
 
     /**
      * A CharSet defining ASCII alphabetic characters "0-9".
+     *
      * @since 2.0
      */
     public static final CharSet ASCII_NUMERIC = new CharSet("0-9");
 
     /**
      * A Map of the common cases used in the factory.
-     * Subclasses can add more common patterns if desired
+     * <p>
+     * Subclasses can add more common patterns if desired.
+     * </p>
+     *
      * @since 2.0
      */
     protected static final Map<String, CharSet> COMMON = Collections.synchronizedMap(new HashMap<>());
@@ -89,7 +102,7 @@ public class CharSet implements Serializable {
     }
 
     /**
-     * Factory method to create a new CharSet using a special syntax.
+     * Gets a new CharSet using the syntax described below.
      *
      * <ul>
      *  <li>{@code null} or empty string ("")
@@ -104,35 +117,49 @@ public class CharSet implements Serializable {
      *  - set containing all the characters from the individual sets</li>
      * </ul>
      *
-     * <p>The matching order is:</p>
+     * <p>
+     * The matching order is:
+     * </p>
      * <ol>
-     *  <li>Negated multi character range, such as "^a-e"
-     *  <li>Ordinary multi character range, such as "a-e"
-     *  <li>Negated single character, such as "^a"
-     *  <li>Ordinary single character, such as "a"
+     *  <li>Negated multi character range, such as "^a-e"</li>
+     *  <li>Ordinary multi character range, such as "a-e"</li>
+     *  <li>Negated single character, such as "^a"</li>
+     *  <li>Ordinary single character, such as "a"</li>
      * </ol>
      *
-     * <p>Matching works left to right. Once a match is found the
-     * search starts again from the next character.</p>
+     * <p>
+     * Matching works left to right. Once a match is found the
+     * search starts again from the next character.
+     * </p>
      *
-     * <p>If the same range is defined twice using the same syntax, only
+     * <p>
+     * If the same range is defined twice using the same syntax, only
      * one range will be kept.
-     * Thus, "a-ca-c" creates only one range of "a-c".</p>
+     * Thus, "a-ca-c" creates only one range of "a-c".
+     * </p>
      *
-     * <p>If the start and end of a range are in the wrong order,
+     * <p>
+     * If the start and end of a range are in the wrong order,
      * they are reversed. Thus "a-e" is the same as "e-a".
      * As a result, "a-ee-a" would create only one range,
-     * as the "a-e" and "e-a" are the same.</p>
+     * as the "a-e" and "e-a" are the same.
+     * </p>
      *
-     * <p>The set of characters represented is the union of the specified ranges.</p>
+     * <p>
+     * The set of characters represented is the union of the specified ranges.
+     * </p>
      *
-     * <p>There are two ways to add a literal negation character ({@code ^}):</p>
+     * <p>
+     * There are two ways to add a literal negation character ({@code ^}):
+     * </p>
      * <ul>
-     *     <li>As the last character in a string, e.g. {@code CharSet.getInstance("a-z^")}</li>
-     *     <li>As a separate element, e.g. {@code CharSet.getInstance("^", "a-z")}</li>
+     *     <li>As the last character in a string, for example, {@code CharSet.getInstance("a-z^")}</li>
+     *     <li>As a separate element, for example, {@code CharSet.getInstance("^", "a-z")}</li>
      * </ul>
      *
-     * <p>Examples using the negation character:</p>
+     * <p>
+     * Examples using the negation character:
+     * </p>
      * <pre>
      *     CharSet.getInstance("^a-c").contains('a') = false
      *     CharSet.getInstance("^a-c").contains('d') = true
@@ -143,15 +170,17 @@ public class CharSet implements Serializable {
      *     CharSet.getInstance("^", "a-c").contains('^') = true
      * </pre>
      *
-     * <p>All CharSet objects returned by this method will be immutable.</p>
+     * <p>
+     * All CharSet objects returned by this method will be immutable.
+     * </p>
      *
-     * @param setStrs  Strings to merge into the set, may be null
-     * @return a CharSet instance
+     * @param setStrs  Strings to merge into the set, may be null.
+     * @return A CharSet instance.
      * @since 2.4
      */
     public static CharSet getInstance(final String... setStrs) {
         if (setStrs == null) {
-            return null;
+            return EMPTY;
         }
         if (setStrs.length == 1) {
             final CharSet common = COMMON.get(setStrs[0]);
@@ -163,14 +192,19 @@ public class CharSet implements Serializable {
     }
 
     /** The set of CharRange objects. */
-    private final Set<CharRange> set = Collections.synchronizedSet(new HashSet<>());
+    private final Set<CharRange> set = Collections.synchronizedSet(new LinkedHashSet<>());
+
+    /**
+     * Lock object for synchronizing access.
+     */
+    private final Serializable lock = new SerializableObject();
 
     /**
      * Constructs a new CharSet using the set syntax.
      * Each string is merged in with the set.
      *
-     * @param set  Strings to merge into the initial set
-     * @throws NullPointerException if set is {@code null}
+     * @param set  Strings to merge into the initial set.
+     * @throws NullPointerException Thrown if set is {@code null}.
      */
     protected CharSet(final String... set) {
         Stream.of(set).forEach(this::add);
@@ -185,7 +219,6 @@ public class CharSet implements Serializable {
         if (str == null) {
             return;
         }
-
         final int len = str.length();
         int pos = 0;
         while (pos < len) {
@@ -211,28 +244,40 @@ public class CharSet implements Serializable {
     }
 
     /**
-     * Does the {@link CharSet} contain the specified
-     * character {@code ch}.
+     * Tests whether this {@link CharSet} contain the specified character {@code ch}.
+     * <p>
+     * Examples using the negation character:
+     * </p>
+     * <pre>
+     *     CharSet.getInstance("^a-c").contains('a') = false
+     *     CharSet.getInstance("^a-c").contains('d') = true
+     *     CharSet.getInstance("^^a-c").contains('a') = true // (only '^' is negated)
+     *     CharSet.getInstance("^^a-c").contains('^') = false
+     *     CharSet.getInstance("^a-cd-f").contains('d') = true
+     *     CharSet.getInstance("a-c^").contains('^') = true
+     *     CharSet.getInstance("^", "a-c").contains('^') = true
+     * </pre>
      *
-     * @param ch  the character to check for
-     * @return {@code true} if the set contains the characters
+     * @param ch The character to check.
+     * @return {@code true} if the set contains the characters.
      */
     public boolean contains(final char ch) {
-        synchronized (set) {
+        synchronized (lock) {
             return set.stream().anyMatch(range -> range.contains(ch));
         }
     }
 
-    // Basics
     /**
      * Compares two {@link CharSet} objects, returning true if they represent
      * exactly the same set of characters defined in the same way.
      *
-     * <p>The two sets {@code abc} and {@code a-c} are <em>not</em>
-     * equal according to this method.</p>
+     * <p>
+     * The two sets {@code abc} and {@code a-c} are <em>not</em>
+     * equal according to this method.
+     * </p>
      *
-     * @param obj  the object to compare to
-     * @return true if equal
+     * @param obj  The object to compare.
+     * @return true if equal.
      * @since 2.0
      */
     @Override
@@ -248,21 +293,21 @@ public class CharSet implements Serializable {
     }
 
     /**
-     * Gets the internal set as an array of CharRange objects.
+     * Gets the set of character ranges.
+     * <p>
+     * Package private for testing.
+     * </p>
      *
-     * @return an array of immutable CharRange objects
-     * @since 2.0
+     * @return The set of character ranges.
      */
-// NOTE: This is no longer public as CharRange is no longer a public class.
-//       It may be replaced when CharSet moves to Range.
-    /*public*/ CharRange[] getCharRanges() {
-        return set.toArray(CharRange.EMPTY_ARRAY);
+    Set<CharRange> getCharRanges() {
+        return set;
     }
 
     /**
      * Gets a hash code compatible with the equals method.
      *
-     * @return a suitable hash code
+     * @return A suitable hash code.
      * @since 2.0
      */
     @Override
@@ -273,7 +318,7 @@ public class CharSet implements Serializable {
     /**
      * Gets a string representation of the set.
      *
-     * @return string representation of the set
+     * @return string representation of the set.
      */
     @Override
     public String toString() {

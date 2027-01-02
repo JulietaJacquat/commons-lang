@@ -17,7 +17,6 @@
 
 package org.apache.commons.lang3.builder;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -47,14 +46,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.apache.commons.lang3.AbstractLangTest;
 import org.apache.commons.lang3.stream.IntStreams;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that {@link EqualsBuilder} works using reflection when types that implement JRE interfaces like TemporalAccessor, TemporalAmout, and CharSequence work.
+ * Tests recursive comparisons by {@link EqualsBuilder} for custom implementations of JRE interfaces.
  */
-class EqualsBuilderReflectJreImplementationTest extends AbstractLangTest {
+class EqualsBuilderReflectJreImplementationTest extends AbstractBuilderTest {
 
     static class MyCharSequence implements CharSequence {
 
@@ -260,36 +258,42 @@ class EqualsBuilderReflectJreImplementationTest extends AbstractLangTest {
 
     }
 
-    @Test
-    void testRecursive() {
-        final MyClass o1 = new MyClass(new MyCharSequence("1"), new MyTemporal("2"), new MyTemporalAccessor("3"), new MyTemporalAmount("4"));
-        // This gives you different instances of MyTemporalAccessor for 1 (and 2) that should be equals by reflection.
-        final MyClass o1Bis = new MyClass(new MyCharSequence("1"), new MyTemporal("2"), new MyTemporalAccessor("3"), new MyTemporalAmount("4"));
-        final MyClass o2 = new MyClass(new MyCharSequence("5"), new MyTemporal("6"), new MyTemporalAccessor("7"), new MyTemporalAmount("8"));
-        final MyClass o2Bis = new MyClass(new MyCharSequence("5"), new MyTemporal("6"), new MyTemporalAccessor("7"), new MyTemporalAmount("8"));
-        // MyTemporal
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(new MyTemporal("1"), new MyTemporal("1")).isEquals());
-        // MyTemporalAccessor
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(new MyTemporalAccessor("1"), new MyTemporalAccessor("1")).isEquals());
-        // MyCharSequence
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(new MyCharSequence("1"), new MyCharSequence("1")).isEquals());
-        // MyClass
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(o1, o1).isEquals(), o1::toString);
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(o1, o1Bis).isEquals(), o1::toString);
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(o2, o2).isEquals(), o2::toString);
-        assertTrue(new EqualsBuilder().setTestRecursive(true).append(o2, o2Bis).isEquals(), o2::toString);
-        assertFalse(new EqualsBuilder().setTestRecursive(true).append(o1, o2).isEquals());
-        assertFalse(new EqualsBuilder().setTestRecursive(true).append(o2, o1).isEquals());
+    /**
+     * Compares two objects using a fresh recursive {@link EqualsBuilder}.
+     *
+     * @param left the first object.
+     * @param right the second object.
+     * @return whether the objects are recursively equal.
+     */
+    private static boolean recursiveEquals(final Object left, final Object right) {
+        return new EqualsBuilder().setTestRecursive(true).append(left, right).isEquals();
     }
 
     @Test
-    void testRetention() throws Exception {
-        // The following should not retain memory.
-        for (int i = 0; i < Integer.getInteger("testRetention", 10_000); i++) {
-            final Class<?> clazz = TestClassBuilder.defineSimpleClass(getClass().getPackage().getName(), i);
-            assertTrue(new EqualsBuilder().setTestRecursive(true).append(clazz.newInstance(), clazz.newInstance()).isEquals());
-        }
-        // some retention is checked in super's after().
+    void testRecursive() {
+        assertTrue(recursiveEquals(new MyTemporal("1"), new MyTemporal("1")));
+        assertTrue(recursiveEquals(new MyTemporalAccessor("1"), new MyTemporalAccessor("1")));
+        assertTrue(recursiveEquals(new MyCharSequence("1"), new MyCharSequence("1")));
+
+        final Supplier<MyClass> firstFactory = () ->
+                new MyClass(new MyCharSequence("1"), new MyTemporal("2"), new MyTemporalAccessor("3"), new MyTemporalAmount("4"));
+        final Supplier<MyClass> secondFactory = () ->
+                new MyClass(new MyCharSequence("5"), new MyTemporal("6"), new MyTemporalAccessor("7"), new MyTemporalAmount("8"));
+        final MyClass first = firstFactory.get();
+        final MyClass second = secondFactory.get();
+        assertTrue(recursiveEquals(first, first), first::toString);
+        assertTrue(recursiveEquals(first, firstFactory.get()), first::toString);
+        assertTrue(recursiveEquals(second, second), second::toString);
+        assertTrue(recursiveEquals(second, secondFactory.get()), second::toString);
+
+        // Only forced access exposes the private fields that distinguish the two objects.
+        assertFalseIfAccessible(recursiveEquals(first, second));
+        assertFalseIfAccessible(recursiveEquals(second, first));
+    }
+
+    @Test
+    void testRetention() throws ReflectiveOperationException {
+        TestClassBuilder.forEachInstancePair("testRetention", (left, right) -> assertTrue(recursiveEquals(left, right)));
     }
 
 }

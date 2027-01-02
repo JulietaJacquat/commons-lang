@@ -19,27 +19,58 @@ package org.apache.commons.lang3.time;
 import static org.apache.commons.lang3.LangAssertions.assertIllegalArgumentException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
 import java.io.Serializable;
+import java.io.Writer;
+import java.text.DateFormatSymbols;
 import java.text.FieldPosition;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.Locale;
+import java.util.SimpleTimeZone;
 import java.util.TimeZone;
 
 import org.apache.commons.lang3.AbstractLangTest;
+import org.apache.commons.lang3.JavaVersion;
 import org.apache.commons.lang3.SerializationUtils;
+import org.apache.commons.lang3.SystemUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junitpioneer.jupiter.DefaultLocale;
 import org.junitpioneer.jupiter.DefaultTimeZone;
+import org.junitpioneer.jupiter.cartesian.ArgumentSets;
+import org.junitpioneer.jupiter.cartesian.CartesianTest;
 
 /**
- * Tests {@link org.apache.commons.lang3.time.FastDatePrinter}.
+ * Tests {@link FastDatePrinter}.
  */
 class FastDatePrinterTest extends AbstractLangTest {
+
+    /**
+     * Supplies display names based on the zone ID and locale variant.
+     */
+    private static final class DisplayNameTimeZone extends SimpleTimeZone {
+        private static final long serialVersionUID = 1L;
+
+        DisplayNameTimeZone(final String id) {
+            super(0, id);
+        }
+
+        @Override
+        public String getDisplayName(final boolean daylight, final int style, final Locale locale) {
+            return getID() + "-" + locale.getVariant();
+        }
+    }
 
     private enum Expected1806 {
         India(INDIA, "+05", "+0530", "+05:30"), Greenwich(TimeZones.GMT, "Z", "Z", "Z"), NewYork(NEW_YORK, "-05", "-0500", "-05:00");
@@ -59,13 +90,44 @@ class FastDatePrinterTest extends AbstractLangTest {
     }
 
     private static final String YYYY_MM_DD = "yyyy/MM/dd";
-    private static final TimeZone NEW_YORK = TimeZone.getTimeZone("America/New_York");
-    private static final TimeZone INDIA = TimeZone.getTimeZone("Asia/Calcutta");
+    private static final TimeZone NEW_YORK = TimeZones.getTimeZone("America/New_York");
+    private static final TimeZone INDIA = TimeZones.getTimeZone("Asia/Calcutta");
 
     private static final Locale SWEDEN = new Locale("sv", "SE");
 
+    /**
+     * Checks the calendar formatting overloads, buffer identity, and the caller's unresolved or normalized field state.
+     *
+     * @param expected The expected output.
+     * @param printer The printer to test.
+     * @param calendar The calendar to format.
+     * @throws ReflectiveOperationException if a legacy overload cannot be invoked.
+     */
+    private static void assertCalendarFormat(final String expected, final DatePrinter printer, final Calendar calendar) throws ReflectiveOperationException {
+        // Compare raw time and field state: Calendar.equals() compares instants, and get() would resolve the fields.
+        final String state = calendar.toString();
+        assertEquals(expected, printer.format(calendar));
+        assertEquals(state, calendar.toString());
+
+        final StringBuilder builder = new StringBuilder("prefix:");
+        assertSame(builder, printer.format(calendar, builder));
+        assertEquals("prefix:" + expected, builder.toString());
+        assertEquals(state, calendar.toString());
+
+        // Exercise the deprecated overload reflectively without adding a deprecated API call.
+        final StringBuffer buffer = new StringBuffer("prefix:");
+        assertSame(buffer, DatePrinter.class.getMethod("format", Calendar.class, StringBuffer.class).invoke(printer, calendar, buffer));
+        assertEquals("prefix:" + expected, buffer.toString());
+        assertEquals(state, calendar.toString());
+
+        final StringBuffer objectBuffer = new StringBuffer("prefix:");
+        assertSame(objectBuffer, printer.format(calendar, objectBuffer, new FieldPosition(0)));
+        assertEquals("prefix:" + expected, objectBuffer.toString());
+        assertEquals(state, calendar.toString());
+    }
+
     private static Calendar initializeCalendar(final TimeZone tz) {
-        final Calendar cal = Calendar.getInstance(tz);
+        final Calendar cal = Calendar.getInstance(tz, Locale.US);
         cal.set(Calendar.YEAR, 2001);
         cal.set(Calendar.MONTH, 1); // not daylight savings
         cal.set(Calendar.DAY_OF_MONTH, 4);
@@ -74,6 +136,15 @@ class FastDatePrinterTest extends AbstractLangTest {
         cal.set(Calendar.SECOND, 56);
         cal.set(Calendar.MILLISECOND, 235);
         return cal;
+    }
+
+    static ArgumentSets testStandaloneMonthForMonthOnlyPatternFactory() {
+        // Month-only patterns, with or without literals, use the standalone form; patterns with another field keep the format form.
+        return ArgumentSets.argumentsForFirstParameter(Locale.US, Locale.GERMANY, new Locale("ru"), new Locale("cs"), new Locale("pl"), new Locale("fi"))
+                .argumentsForNextParameter("M", "MM", "MMM", "MMMM", "MMMMM", "'m:'MMMM", "MMMM''", "MMMM,", "MMMM-", "MMMM ", "d MMMM", "MMMM yyyy",
+                        "MMM MMM", "MMM LLL", "MMMM LLLL", "LLL", "LLLL")
+                .argumentsForNextParameter(Calendar.JANUARY, Calendar.FEBRUARY, Calendar.MARCH, Calendar.APRIL, Calendar.MAY, Calendar.JUNE, Calendar.JULY,
+                        Calendar.AUGUST, Calendar.SEPTEMBER, Calendar.OCTOBER, Calendar.NOVEMBER, Calendar.DECEMBER);
     }
 
     private DatePrinter getDateInstance(final int dateStyle, final Locale locale) {
@@ -93,12 +164,12 @@ class FastDatePrinterTest extends AbstractLangTest {
     }
 
     /**
-     * Override this method in derived tests to change the construction of instances
+     * Gets the printer instance to use for testing. Override this method in derived tests to change how instances are constructed.
      *
-     * @param format   the format string to use
-     * @param timeZone the time zone to use
-     * @param locale   the locale to use
-     * @return the DatePrinter to use for testing
+     * @param format   The format string to use
+     * @param timeZone The time zone to use
+     * @param locale   The locale to use
+     * @return The DatePrinter to use for testing
      */
     protected DatePrinter getInstance(final String format, final TimeZone timeZone, final Locale locale) {
         return new FastDatePrinter(format, timeZone, locale);
@@ -141,6 +212,20 @@ class FastDatePrinterTest extends AbstractLangTest {
         assertEquals(expected, format.format(epoch, sb).toString());
     }
 
+    /**
+     * Tests that the legacy applyRules method appends to and returns the supplied buffer.
+     *
+     * @throws ReflectiveOperationException If the legacy method cannot be invoked.
+     */
+    @Test
+    void testApplyRules() throws ReflectiveOperationException {
+        final DatePrinter printer = getInstance("yyyy-MM-dd HH:mm:ss.SSS", TimeZones.GMT, Locale.US);
+        final Calendar calendar = initializeCalendar(TimeZones.GMT);
+        final StringBuffer buffer = new StringBuffer("prefix:");
+        assertSame(buffer, printer.getClass().getDeclaredMethod("applyRules", Calendar.class, StringBuffer.class).invoke(printer, calendar, buffer));
+        assertEquals("prefix:2001-02-04 12:08:56.235", buffer.toString());
+    }
+
     @Test
     void testDayNumberOfWeek() {
         final DatePrinter printer = getInstance("u");
@@ -158,13 +243,58 @@ class FastDatePrinterTest extends AbstractLangTest {
 
     @Test
     void testEquals() {
-        final DatePrinter printer1 = getInstance(YYYY_MM_DD);
-        final DatePrinter printer2 = getInstance(YYYY_MM_DD);
+        final DatePrinter printer1 = getInstance(YYYY_MM_DD, TimeZones.GMT, Locale.US);
+        final DatePrinter printer2 = getInstance(YYYY_MM_DD, TimeZones.GMT, Locale.US);
 
         assertEquals(printer1, printer2);
         assertEquals(printer1.hashCode(), printer2.hashCode());
 
         assertNotEquals(printer1, new Object());
+        assertNotEquals(printer1, getInstance(YYYY_MM_DD, NEW_YORK, Locale.US));
+        assertNotEquals(printer1, getInstance(YYYY_MM_DD, TimeZones.GMT, Locale.UK));
+    }
+
+    /**
+     * Tests that 'G' names the era of the calendar being formatted when that calendar is not of the type the locale defaults to, like SimpleDateFormat.
+     */
+    @Test
+    void testEraMixedCalendarTypes() {
+        final Calendar cal = Calendar.getInstance(TimeZones.GMT, Locale.US);
+        cal.clear();
+        cal.set(2024, Calendar.MAY, 1);
+        final Date date = cal.getTime();
+        // Gregorian, Thai Buddhist and Japanese Imperial calendars.
+        final Locale[] locales = { Locale.US, new Locale("th", "TH"), new Locale("ja", "JP", "JP") };
+        for (final Locale locale : locales) {
+            for (final Locale calendarLocale : locales) {
+                final Calendar calendar = Calendar.getInstance(TimeZones.GMT, calendarLocale);
+                calendar.setTime(date);
+                for (final String pattern : new String[] { "G", "GGGG" }) {
+                    final SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
+                    sdf.setCalendar((Calendar) calendar.clone());
+                    assertEquals(sdf.format(date), getInstance(pattern, TimeZones.GMT, locale).format(calendar),
+                            () -> locale + " " + calendar.getCalendarType() + " " + pattern);
+                }
+            }
+        }
+    }
+
+    /**
+     * Tests that 'G' uses the era names of the locale's calendar when that calendar is not Gregorian, like SimpleDateFormat.
+     */
+    @Test
+    void testEraNonGregorianCalendar() {
+        final Calendar cal = Calendar.getInstance(TimeZones.GMT, Locale.US);
+        cal.clear();
+        cal.set(2024, Calendar.MAY, 1);
+        final Date date = cal.getTime();
+        for (final Locale locale : new Locale[] { new Locale("th", "TH"), new Locale("ja", "JP", "JP") }) {
+            for (final String pattern : new String[] { "G", "GGGG" }) {
+                final SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
+                sdf.setTimeZone(TimeZones.GMT);
+                assertEquals(sdf.format(date), getInstance(pattern, TimeZones.GMT, locale).format(date), () -> locale + " " + pattern);
+            }
+        }
     }
 
     @DefaultLocale(language = "en", country = "US")
@@ -215,6 +345,92 @@ class FastDatePrinterTest extends AbstractLangTest {
         assertEquals(sdf.format(date2).replace("2003 03 03 03", "2003 2003 03 2003"), fdf.format(date2));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "GMT-8, 2564-01-01 12:00:00", "GMT, 2564-01-01 20:00:00" })
+    void testFormatCalendarPreservesCalendarType(final String timeZoneId, final String expected) throws ReflectiveOperationException {
+        final Calendar calendar = Calendar.getInstance(TimeZones.getTimeZone("GMT-8"), new Locale("th", "TH"));
+        calendar.clear();
+        calendar.set(2564, Calendar.JANUARY, 1, 12, 0, 0);
+        assertEquals(Calendar.FRIDAY, calendar.get(Calendar.DAY_OF_WEEK));
+        final DatePrinter printer = getInstance("yyyy-MM-dd HH:mm:ss", TimeZones.getTimeZone(timeZoneId), Locale.US);
+        assertCalendarFormat(expected, printer, calendar);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "GMT-8, 2009-10-16 08:42:16", "GMT, 2009-10-16 16:42:16" })
+    void testFormatCalendarPreservesUnresolvedState(final String timeZoneId, final String expected) throws ReflectiveOperationException {
+        final Calendar calendar = new GregorianCalendar(TimeZones.getTimeZone("GMT-8"), Locale.US);
+        calendar.clear();
+        calendar.set(2009, Calendar.OCTOBER, 16, 8, 42, 16);
+        final DatePrinter printer = getInstance("yyyy-MM-dd HH:mm:ss", TimeZones.getTimeZone(timeZoneId), Locale.US);
+        assertCalendarFormat(expected, printer, calendar);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "GMT, 2020-W53-5", "GMT+14, 2020-W53-6" })
+    void testFormatCalendarPreservesWeekSettings(final String timeZoneId, final String expected) throws ReflectiveOperationException {
+        final Calendar calendar = new GregorianCalendar(TimeZones.GMT, Locale.US);
+        calendar.clear();
+        calendar.setFirstDayOfWeek(Calendar.MONDAY);
+        calendar.setMinimalDaysInFirstWeek(4);
+        calendar.set(2021, Calendar.JANUARY, 1, 12, 0, 0);
+        assertEquals(Calendar.FRIDAY, calendar.get(Calendar.DAY_OF_WEEK));
+        final DatePrinter printer = getInstance("YYYY-'W'ww-u", TimeZones.getTimeZone(timeZoneId), Locale.US);
+        assertCalendarFormat(expected, printer, calendar);
+    }
+
+    /**
+     * Tests that formatting propagates the original exception from the output writer.
+     */
+    @Test
+    void testFormatIOException() {
+        final IOException failure = new IOException();
+        final Writer writer = new Writer() {
+            @Override
+            public void close() {
+                // No resources to release.
+            }
+
+            @Override
+            public void flush() {
+                // No buffered data.
+            }
+
+            @Override
+            public void write(final char[] chars, final int offset, final int length) throws IOException {
+                throw failure;
+            }
+        };
+        final DatePrinter printer = getInstance(YYYY_MM_DD, TimeZones.GMT, Locale.US);
+        assertSame(failure, assertThrows(IOException.class, () -> printer.format(0L, writer)));
+    }
+
+    /**
+     * Tests that unsupported objects are rejected without modifying the destination.
+     */
+    @Test
+    void testFormatUnsupportedObject() {
+        final DatePrinter printer = getInstance(YYYY_MM_DD, TimeZones.GMT, Locale.US);
+        for (final Object value : new Object[] { null, Integer.valueOf(1) }) {
+            final StringBuffer buffer = new StringBuffer("prefix");
+            assertIllegalArgumentException(() -> printer.format(value, buffer, new FieldPosition(0)));
+            assertEquals("prefix", buffer.toString());
+        }
+    }
+
+    /**
+     * Tests zero padding for a year with more than four digits.
+     *
+     * @throws ReflectiveOperationException If a legacy formatting overload cannot be invoked.
+     */
+    @Test
+    void testHighYearPadding() throws ReflectiveOperationException {
+        final Calendar calendar = new GregorianCalendar(TimeZones.GMT, Locale.US);
+        calendar.clear();
+        calendar.set(12345, Calendar.JANUARY, 1);
+        assertCalendarFormat("0012345", getInstance("yyyyyyy", TimeZones.GMT, Locale.US), calendar);
+    }
+
     @Test
     void testHourFormats() {
         final Calendar calendar = Calendar.getInstance();
@@ -259,7 +475,7 @@ class FastDatePrinterTest extends AbstractLangTest {
     void testLang538() {
         // more commonly constructed with: cal = new GregorianCalendar(2009, 9, 16, 8, 42, 16)
         // for the unit test to work in any time zone, constructing with GMT-8 rather than default locale time zone
-        final GregorianCalendar cal = new GregorianCalendar(TimeZone.getTimeZone("GMT-8"));
+        final GregorianCalendar cal = new GregorianCalendar(TimeZones.getTimeZone("GMT-8"));
         cal.clear();
         cal.set(2009, Calendar.OCTOBER, 16, 8, 42, 16);
 
@@ -289,21 +505,21 @@ class FastDatePrinterTest extends AbstractLangTest {
     @Test
     void testLang916() {
 
-        final Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"));
+        final Calendar cal = Calendar.getInstance(TimeZones.getTimeZone("Europe/Paris"));
         cal.clear();
         cal.set(2009, 9, 16, 8, 42, 16);
 
         // calendar fast.
         {
-            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZone.getTimeZone("Europe/Paris")).format(cal);
+            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZones.getTimeZone("Europe/Paris")).format(cal);
             assertEquals("2009-10-16T08:42:16 +0200", value, "calendar");
         }
         {
-            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZone.getTimeZone("Asia/Kolkata")).format(cal);
+            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZones.getTimeZone("Asia/Kolkata")).format(cal);
             assertEquals("2009-10-16T12:12:16 +0530", value, "calendar");
         }
         {
-            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZone.getTimeZone("Europe/London")).format(cal);
+            final String value = FastDateFormat.getInstance("yyyy-MM-dd'T'HH:mm:ss Z", TimeZones.getTimeZone("Europe/London")).format(cal);
             assertEquals("2009-10-16T07:42:16 +0100", value, "calendar");
         }
     }
@@ -345,9 +561,43 @@ class FastDatePrinterTest extends AbstractLangTest {
     }
 
     @Test
+    void testMonthOnlyPatternOnJava8() {
+        assumeFalse(SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_9));
+        final Locale[] locales = { Locale.US, Locale.GERMANY, new Locale("ru"), new Locale("cs"), new Locale("pl"), new Locale("fi") };
+        for (final Locale locale : locales) {
+            final DateFormatSymbols symbols = new DateFormatSymbols(locale);
+            for (int month = Calendar.JANUARY; month <= Calendar.DECEMBER; month++) {
+                final Calendar cal = Calendar.getInstance(TimeZones.GMT, locale);
+                cal.clear();
+                cal.set(2024, month, 10);
+                final Date date = cal.getTime();
+                // Preserve the DateFormatSymbols names used before the Java 9 standalone-month rule.
+                assertEquals(symbols.getShortMonths()[month], getInstance("MMM", TimeZones.GMT, locale).format(date), () -> locale + " MMM");
+                assertEquals(symbols.getMonths()[month], getInstance("MMMM", TimeZones.GMT, locale).format(date), () -> locale + " MMMM");
+                assertEquals(symbols.getMonths()[month], getInstance("MMMMM", TimeZones.GMT, locale).format(date), () -> locale + " MMMMM");
+                assertEquals(symbols.getMonths()[month] + ",", getInstance("MMMM,", TimeZones.GMT, locale).format(date), () -> locale + " MMMM,");
+            }
+        }
+    }
+
+    @Test
     void testPatternMatches() {
         final DatePrinter printer = getInstance(YYYY_MM_DD);
         assertEquals(YYYY_MM_DD, printer.getPattern());
+    }
+
+    @Test
+    void testPatternsWithoutTextMonthFields() {
+        final Calendar cal = Calendar.getInstance(TimeZones.GMT, Locale.US);
+        cal.clear();
+        cal.set(2024, Calendar.FEBRUARY, 10, 13, 45);
+        final Date date = cal.getTime();
+        final String[] patterns = { "M", "MM", "L", "LL", "yyyy-MM-dd", "'MMMM'", "'abc'", "", "HH:mm", "yyyy-dd" };
+        for (final String pattern : patterns) {
+            final SimpleDateFormat sdf = new SimpleDateFormat(pattern, Locale.US);
+            sdf.setTimeZone(TimeZones.GMT);
+            assertEquals(sdf.format(date), getInstance(pattern, TimeZones.GMT, Locale.US).format(date), () -> pattern);
+        }
     }
 
     /**
@@ -381,6 +631,33 @@ class FastDatePrinterTest extends AbstractLangTest {
         assertEquals("0999/12/31", format.format(cal));
         cal.set(1, Calendar.MARCH, 2);
         assertEquals("0001/03/02", format.format(cal));
+    }
+
+    /**
+     * Tests that a month-only pattern uses the standalone month names, like SimpleDateFormat. In some languages, like the Slavic and Baltic ones, they are a
+     * different grammatical form from the names used next to a day: "MMMM" alone prints Russian February as nominative "февраль" where "d MMMM" prints
+     * genitive "февраля".
+     *
+     * @param locale the locale to test.
+     * @param pattern the date format pattern to test.
+     * @param month the calendar month to test.
+     * @throws ParseException Thrown if the formatted date cannot be parsed.
+     */
+    @CartesianTest
+    @CartesianTest.MethodFactory("testStandaloneMonthForMonthOnlyPatternFactory")
+    void testStandaloneMonthForMonthOnlyPattern(final Locale locale, final String pattern, final int month) throws ParseException {
+        // SimpleDateFormat forces the standalone form for a month-only pattern only since Java 9 (JDK-8114833); Java 8 has no such rule.
+        assumeTrue(SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_9));
+        final Calendar cal = Calendar.getInstance(TimeZones.GMT, locale);
+        cal.clear();
+        cal.set(2024, month, 10);
+        final Date date = cal.getTime();
+        final SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
+        sdf.setTimeZone(TimeZones.GMT);
+        final FastDateFormat fdf = FastDateFormat.getInstance(pattern, TimeZones.GMT, locale);
+        assertEquals(sdf.format(date), fdf.format(date), () -> locale + " " + pattern);
+        // FastDateParser accepts all name styles, so the printer's output parses back.
+        assertEquals(month, DateUtils.toCalendar(fdf.parse(fdf.format(date)), TimeZones.GMT).get(Calendar.MONTH), () -> locale + " " + pattern);
     }
 
     @SuppressWarnings("deprecation")
@@ -420,6 +697,27 @@ class FastDatePrinterTest extends AbstractLangTest {
         assertEquals("+00:00", colonFormat.format(c));
     }
 
+    /**
+     * Tests that cached time zone names distinguish both the zone and the locale when hash codes collide.
+     */
+    @Test
+    void testTimeZoneDisplayNameCacheCollisions() {
+        // Use the same String hash code for both zone IDs and for both locale variants.
+        final TimeZone firstZone = new DisplayNameTimeZone("Example/Aa");
+        final TimeZone secondZone = new DisplayNameTimeZone("Example/BB");
+        final Locale firstLocale = new Locale.Builder().setLanguage("en").setVariant("testAa").build();
+        final Locale secondLocale = new Locale.Builder().setLanguage("en").setVariant("testBB").build();
+        try {
+            final DatePrinter printer = getInstance("z", firstZone, firstLocale);
+            assertEquals("Example/Aa-testAa", printer.format(0L));
+            assertEquals("Example/BB-testAa", getInstance("z", secondZone, firstLocale).format(0L));
+            assertEquals("Example/Aa-testBB", getInstance("z", firstZone, secondLocale).format(0L));
+            assertEquals("Example/Aa-testAa", printer.format(0L));
+        } finally {
+            FastDateFormat.clear();
+        }
+    }
+
     @Test
     void testTimeZoneMatches() {
         final DatePrinter printer = getInstance(YYYY_MM_DD, NEW_YORK);
@@ -445,5 +743,27 @@ class FastDatePrinterTest extends AbstractLangTest {
         assertEquals("2021", printer4DigitsFallback.format(cal));
         assertEquals("2021", printer4DigitAnotherFallback.format(cal));
         assertEquals("21", printer2Digits.format(cal));
+    }
+
+    @DefaultLocale(language = "en", country = "US")
+    @DefaultTimeZone("America/New_York")
+    @Test
+    void testWeekYearBc() {
+        final GregorianCalendar cal = new GregorianCalendar(42, Calendar.JULY, 15);
+        cal.set(Calendar.ERA, GregorianCalendar.BC);
+        assertEquals(-41, cal.getWeekYear());
+        assertEquals(new SimpleDateFormat("YYYY").format(cal.getTime()), getInstance("YYYY").format(cal));
+        assertEquals(new SimpleDateFormat("YYYYY").format(cal.getTime()), getInstance("YYYYY").format(cal));
+        assertEquals(new SimpleDateFormat("YY").format(cal.getTime()), getInstance("YY").format(cal));
+        assertEquals("-0041", getInstance("YYYY").format(cal));
+        assertEquals("-00041", getInstance("YYYYY").format(cal));
+        assertEquals("-41", getInstance("YY").format(cal));
+        // Padded to four digits like the AD case, see testWeekYear.
+        assertEquals("-0041", getInstance("YYY").format(cal));
+        assertEquals("-0041", getInstance("Y").format(cal));
+        // The week year of 1 BC is 0, which the digit rules already render.
+        final GregorianCalendar oneBc = new GregorianCalendar(1, Calendar.JULY, 15);
+        oneBc.set(Calendar.ERA, GregorianCalendar.BC);
+        assertEquals("0000", getInstance("YYYY").format(oneBc));
     }
 }

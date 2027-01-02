@@ -36,6 +36,9 @@ import org.apache.commons.lang3.mutable.MutableObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Test class for StrSubstitutor.
@@ -156,6 +159,32 @@ class StrSubstitutorTest extends AbstractLangTest {
     }
 
     /**
+     * Tests null prefixes in constructors that accept a variable resolver.
+     */
+    @Test
+    void testConstructorLookupNullPrefix() {
+        final StrLookup<String> lookup = StrLookup.mapLookup(values);
+        final StrMatcher suffixMatcher = StrMatcher.stringMatcher("}");
+        assertNullPointerException(() -> new StrSubstitutor(lookup, null, "}", '$'));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, null, "}", '$', ":-"));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, null, suffixMatcher, '$'));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, null, suffixMatcher, '$', StrSubstitutor.DEFAULT_VALUE_DELIMITER));
+    }
+
+    /**
+     * Tests null suffixes in constructors that accept a variable resolver.
+     */
+    @Test
+    void testConstructorLookupNullSuffix() {
+        final StrLookup<String> lookup = StrLookup.mapLookup(values);
+        final StrMatcher prefixMatcher = StrMatcher.stringMatcher("${");
+        assertNullPointerException(() -> new StrSubstitutor(lookup, "${", null, '$'));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, "${", null, '$', ":-"));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, prefixMatcher, null, '$'));
+        assertNullPointerException(() -> new StrSubstitutor(lookup, prefixMatcher, null, '$', StrSubstitutor.DEFAULT_VALUE_DELIMITER));
+    }
+
+    /**
      * Tests constructor.
      */
     @Test
@@ -166,6 +195,26 @@ class StrSubstitutorTest extends AbstractLangTest {
         assertEquals("Hi < commons", sub.replace("Hi !< <name>"));
         sub = new StrSubstitutor(map, "<", ">", '!', "||");
         assertEquals("Hi < commons", sub.replace("Hi !< <name2||commons>"));
+    }
+
+    /**
+     * Tests null prefixes in constructors that accept a map.
+     */
+    @Test
+    void testConstructorMapNullPrefix() {
+        assertNullPointerException(() -> new StrSubstitutor(values, null, "}"));
+        assertNullPointerException(() -> new StrSubstitutor(values, null, "}", '$'));
+        assertNullPointerException(() -> new StrSubstitutor(values, null, "}", '$', ":-"));
+    }
+
+    /**
+     * Tests null suffixes in constructors that accept a map.
+     */
+    @Test
+    void testConstructorMapNullSuffix() {
+        assertNullPointerException(() -> new StrSubstitutor(values, "${", null));
+        assertNullPointerException(() -> new StrSubstitutor(values, "${", null, '$'));
+        assertNullPointerException(() -> new StrSubstitutor(values, "${", null, '$', ":-"));
     }
 
     /**
@@ -204,11 +253,28 @@ class StrSubstitutorTest extends AbstractLangTest {
         map.put("critterColor", "brown");
         map.put("critterType", "${animal}");
         final StrSubstitutor sub = new StrSubstitutor(map);
-        assertThrows(IllegalStateException.class, () -> sub.replace("The ${animal} jumps over the ${target}."), "Cyclic replacement was not detected!");
+        assertThrows(IllegalStateException.class, () -> sub.replace("The ${animal} jumps over the ${target}."), "Cyclic replacement was not detected.");
         // also check even when default value is set.
         map.put("critterType", "${animal:-fox}");
         final StrSubstitutor sub2 = new StrSubstitutor(map);
-        assertThrows(IllegalStateException.class, () -> sub2.replace("The ${animal} jumps over the ${target}."), "Cyclic replacement was not detected!");
+        assertThrows(IllegalStateException.class, () -> sub2.replace("The ${animal} jumps over the ${target}."), "Cyclic replacement was not detected.");
+    }
+
+    /**
+     * Tests that deeply nested (acyclic) variable references hit the depth budget with an
+     * {@link IllegalStateException} instead of recursing towards {@link StackOverflowError}.
+     */
+    @Test
+    void testDeeplyNestedReplacementThrowsIllegalStateException() {
+        final Map<String, String> map = new HashMap<>();
+        for (int i = 0; i < 400; i++) {
+            map.put("v" + i, "${v" + (i + 1) + "}");
+        }
+        map.put("v400", "x");
+        final StrSubstitutor sub = new StrSubstitutor(map);
+        assertThrows(IllegalStateException.class, () -> sub.replace("${v0}"), "Depth budget was not enforced.");
+        // shallow nesting still works, including after a budget-exceeded failure (counters reset per top-level call)
+        assertEquals("x", sub.replace("${v398}"));
     }
 
     @Test
@@ -242,6 +308,30 @@ class StrSubstitutorTest extends AbstractLangTest {
         sub.setValueDelimiterMatcher(null);
         assertEquals("The fox jumps over the lazy dog. ${undefined.number!1234567890}.",
                 sub.replace("The ${animal} jumps over the lazy ${target}. ${undefined.number!1234567890}."));
+    }
+
+    /**
+     * Tests that exponential acyclic fan-out (each variable expanding to many more) hits the
+     * total-output-size budget with an {@link IllegalStateException} instead of consuming
+     * unbounded CPU and memory. The cycle check cannot detect this shape (no variable repeats
+     * on the substitution stack).
+     */
+    @Test
+    void testExponentialFanOutReplacementThrowsIllegalStateException() {
+        final Map<String, String> map = new HashMap<>();
+        final char[] leafChars = new char[8192];
+        java.util.Arrays.fill(leafChars, 'x');
+        map.put("a6", new String(leafChars));
+        for (int level = 5; level >= 0; level--) {
+            final StringBuilder value = new StringBuilder();
+            for (int i = 0; i < 10; i++) {
+                value.append("${a").append(level + 1).append("}");
+            }
+            map.put("a" + level, value.toString());
+        }
+        // full expansion would be 10^6 leaves * 8 KiB = ~8 GiB
+        final StrSubstitutor sub = new StrSubstitutor(map);
+        assertThrows(IllegalStateException.class, () -> sub.replace("${a0}"), "Size budget was not enforced.");
     }
 
     /**
@@ -585,6 +675,69 @@ class StrSubstitutorTest extends AbstractLangTest {
     }
 
     /**
+     * Tests that an escape character at the end of a substituted value does not escape the next variable.
+     */
+    @Test
+    void testReplaceValueEndingWithEscape() {
+        values.put("price", "5$");
+        doTestReplace("The price is 5$lazy dog.", "The price is ${price}${target}.", true);
+        values.put("animal", "$");
+        doTestReplace("The $lazy dog jumps over the $${target}.", "The ${animal}${target} jumps over the ${animal}$${target}.", true);
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapeCustomDelimiters() {
+        values.put("price", "5!");
+        final StrSubstitutor sub = new StrSubstitutor(values, "<", ">", '!');
+        assertEquals("5!lazy dog", sub.replace("<price><target>"));
+        assertEquals("5!<target>", sub.replace("<price>!<target>"));
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapeDefaultValue() {
+        doTestReplace("The price is 5$lazy dog.", "The price is ${price:-5$}${target}.", true);
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapeEmptyValue() {
+        values.put("price", "5$");
+        values.put("empty", "");
+        doTestReplace("The price is 5$lazy dog.", "The price is ${price}${empty}${target}.", true);
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapeInVariableName() {
+        values.put("prefix", "animal$");
+        values.put("suffix", "name");
+        values.put("animal$name", "fox");
+        final StrSubstitutor sub = new StrSubstitutor(values);
+        sub.setEnableSubstitutionInVariables(true);
+        assertEquals("fox", sub.replace("${${prefix}${suffix}}"));
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapePreserved() {
+        values.put("price", "5$");
+        values.put("escaped", "$${target}");
+        final StrSubstitutor sub = new StrSubstitutor(values);
+        sub.setPreserveEscapes(true);
+        assertEquals("5$lazy dog", sub.replace("${price}${target}"));
+        assertEquals("5$$${target}", sub.replace("${price}$${target}"));
+        assertEquals("$${target}lazy dog", sub.replace("${escaped}${target}"));
+    }
+
+    @Test
+    void testReplaceValueEndingWithEscapeRecursive() {
+        values.put("price", "5$");
+        values.put("recursive", "${price}");
+        values.put("inside", "${price}${target}");
+        values.put("escaped", "$${target}");
+        doTestReplace("The price is 5$lazy dog.", "The price is ${recursive}${target}.", true);
+        doTestReplace("The price is 5$lazy dog.", "The price is ${inside}.", true);
+        doTestReplace("The ${target}lazy dog.", "The ${escaped}${target}.", true);
+    }
+
+    /**
      * Tests interpolation with weird boundary patterns.
      */
     @Test
@@ -648,6 +801,37 @@ class StrSubstitutorTest extends AbstractLangTest {
         final Map<String, String> map = new HashMap<>();
         map.put("name", "commons");
         assertEquals("Hi commons!", StrSubstitutor.replace("Hi ${name}!", map));
+    }
+
+    /**
+     * Tests null prefixes in static replacement.
+     */
+    @Test
+    void testStaticReplaceNullPrefix() {
+        assertNullPointerException(() -> StrSubstitutor.replace("${animal}", values, null, "}"));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "Hi ${name}!"})
+    void testStaticReplaceNullProperties(final String source) {
+        assertEquals(source, StrSubstitutor.replace(source, (Properties) null));
+    }
+
+    @Test
+    void testStaticReplaceNullSource() {
+        final Properties properties = new Properties();
+        assertNull(StrSubstitutor.replace(null, properties));
+        properties.setProperty("name", "commons");
+        assertNull(StrSubstitutor.replace(null, properties));
+    }
+
+    /**
+     * Tests null suffixes in static replacement.
+     */
+    @Test
+    void testStaticReplaceNullSuffix() {
+        assertNullPointerException(() -> StrSubstitutor.replace("${animal}", values, "${", null));
     }
 
     /**

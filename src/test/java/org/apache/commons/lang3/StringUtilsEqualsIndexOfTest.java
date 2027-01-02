@@ -18,6 +18,7 @@ package org.apache.commons.lang3;
 
 import static org.apache.commons.lang3.Supplementary.CharU20000;
 import static org.apache.commons.lang3.Supplementary.CharU20001;
+import static org.apache.commons.lang3.Supplementary.CharU24000;
 import static org.apache.commons.lang3.Supplementary.CharUSuppCharHigh;
 import static org.apache.commons.lang3.Supplementary.CharUSuppCharLow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link StringUtils} - Equals/IndexOf methods
@@ -374,7 +376,7 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(2, StringUtils.indexOf("aabaabaa", "b", -1));
         assertEquals(2, StringUtils.indexOf("aabaabaa", "", 2));
 
-        // Test that startIndex works correctly, i.e. cannot match before startIndex
+        // Test that startIndex works correctly: a match cannot occur before startIndex.
         assertEquals(7, StringUtils.indexOf("12345678", "8", 5));
         assertEquals(7, StringUtils.indexOf("12345678", "8", 6));
         assertEquals(7, StringUtils.indexOf("12345678", "8", 7)); // 7 is last index
@@ -403,6 +405,19 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
     }
 
     /**
+     * A low surrogate that is the low half of a supplementary code point in the search set must not match the low half of a different code point in the input,
+     * otherwise the returned index points inside a surrogate pair. See https://www.oracle.com/technical-resources/articles/javase/supplementary.html
+     */
+    @Test
+    void testIndexOfAny_StringCharArrayWithSharedLowSurrogate() {
+        assertEquals(CharU20000.charAt(1), CharU24000.charAt(1));
+        assertEquals(-1, StringUtils.indexOfAny(CharU20000, CharU24000.toCharArray()));
+        assertEquals(-1, StringUtils.indexOfAny("abc" + CharU20000, CharU24000.toCharArray()));
+        // A genuine occurrence of the same pair is found at the start of the pair.
+        assertEquals(3, StringUtils.indexOfAny("abc" + CharU24000, CharU24000.toCharArray()));
+    }
+
+    /**
      * See https://www.oracle.com/technical-resources/articles/javase/supplementary.html
      */
     @Test
@@ -411,6 +426,10 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(2, StringUtils.indexOfAny(CharU20000 + CharU20001, CharU20001.toCharArray()));
         assertEquals(0, StringUtils.indexOfAny(CharU20000, CharU20000.toCharArray()));
         assertEquals(-1, StringUtils.indexOfAny(CharU20000, CharU20001.toCharArray()));
+        // An unpaired trailing high surrogate must not match a supplementary code point, matching containsAny.
+        assertEquals(-1, StringUtils.indexOfAny(CharUSuppCharHigh, CharU20001.toCharArray()));
+        assertFalse(StringUtils.containsAny(CharUSuppCharHigh, CharU20001.toCharArray()));
+        assertEquals(-1, StringUtils.indexOfAny("abc" + CharUSuppCharHigh, CharU20000.toCharArray()));
     }
 
     @Test
@@ -450,6 +469,18 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
     }
 
     @Test
+    void testIndexOfAny_StringIntCharArrayWithSupplementaryChars() {
+        final char[] pair = CharU20000.toCharArray();
+        assertEquals(0, StringUtils.indexOfAny(CharU20000, -1, pair));
+        assertEquals(-1, StringUtils.indexOfAny(CharU20000, 1, pair));
+        assertEquals(2, StringUtils.indexOfAny(CharU20000 + CharU20000, 1, pair));
+        assertEquals(3, StringUtils.indexOfAny("x" + CharU20000 + "a", 2, (CharU20000 + "a").toCharArray()));
+        // A low surrogate explicitly listed on its own can still match at the start index.
+        assertEquals(1, StringUtils.indexOfAny(CharU20000, 1, CharUSuppCharLow.toCharArray()));
+        assertEquals(1, StringUtils.indexOfAny(CharU20000, 1, (CharU20000 + CharUSuppCharLow).toCharArray()));
+    }
+
+    @Test
     void testIndexOfAny_StringString() {
         assertEquals(-1, StringUtils.indexOfAny(null, (String) null));
         assertEquals(-1, StringUtils.indexOfAny(null, ""));
@@ -472,6 +503,7 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(-1, StringUtils.indexOfAny(null, FOOBAR_SUB_ARRAY));
         assertEquals(-1, StringUtils.indexOfAny(FOOBAR, (String[]) null));
         assertEquals(2, StringUtils.indexOfAny(FOOBAR, FOOBAR_SUB_ARRAY));
+        assertEquals(1, StringUtils.indexOfAny(FOOBAR, BAR, null, "oo", "missing"));
         assertEquals(-1, StringUtils.indexOfAny(FOOBAR, new String[0]));
         assertEquals(-1, StringUtils.indexOfAny(null, new String[0]));
         assertEquals(-1, StringUtils.indexOfAny("", new String[0]));
@@ -493,6 +525,14 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(2, StringUtils.indexOfAny(CharU20000 + CharU20001, CharU20001));
         assertEquals(0, StringUtils.indexOfAny(CharU20000, CharU20000));
         assertEquals(-1, StringUtils.indexOfAny(CharU20000, CharU20001));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { CharUSuppCharHigh + "x", "x" + CharUSuppCharHigh, CharUSuppCharHigh + CharU24000 })
+    void testIndexOfAny_UnpairedHighSurrogateInSearchSet(final String searchChars) {
+        assertEquals(0, StringUtils.indexOfAny(CharUSuppCharHigh, searchChars));
+        assertEquals(0, StringUtils.indexOfAny(CharUSuppCharHigh + "y", searchChars.toCharArray()));
+        assertEquals(1, StringUtils.indexOfAny("a" + CharU20000, 1, searchChars.toCharArray()));
     }
 
     @Test
@@ -610,6 +650,13 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(5, StringUtils.lastIndexOf("aabaabaa", 'b'));
 
         assertEquals(5, StringUtils.lastIndexOf(new StringBuilder("aabaabaa"), 'b'));
+
+        // LANG-1300: supplementary code points searched in a non-String CharSequence must agree with String
+        final int supp = 0x2070E;
+        final String suppStr = new String(Character.toChars(supp));
+        assertEquals(suppStr.lastIndexOf(supp), StringUtils.lastIndexOf(new StringBuilder(suppStr), supp));
+        assertEquals(("x" + suppStr).lastIndexOf(supp), StringUtils.lastIndexOf(new StringBuilder("x" + suppStr), supp));
+        assertEquals((suppStr + "y").lastIndexOf(supp), StringUtils.lastIndexOf(new StringBuilder(suppStr + "y"), supp));
     }
 
     @Test
@@ -690,7 +737,7 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(0, StringUtils.lastIndexOf("aabaabaa", "a", 0));
         assertEquals(-1, StringUtils.lastIndexOf("aabaabaa", "a", -1));
 
-        // Test that fromIndex works correctly, i.e. cannot match after fromIndex
+        // Test that fromIndex works correctly: a match cannot occur after fromIndex.
         assertEquals(7, StringUtils.lastIndexOf("12345678", "8", 9));
         assertEquals(7, StringUtils.lastIndexOf("12345678", "8", 8));
         assertEquals(7, StringUtils.lastIndexOf("12345678", "8", 7)); // 7 is last index
@@ -714,6 +761,8 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(-1, StringUtils.lastIndexOfAny(FOOBAR, (CharSequence[]) null)); // ... varargs invocation
         assertEquals(-1, StringUtils.lastIndexOfAny(FOOBAR)); // Missing vararg
         assertEquals(3, StringUtils.lastIndexOfAny(FOOBAR, FOOBAR_SUB_ARRAY));
+        assertEquals(3, StringUtils.lastIndexOfAny(FOOBAR, BAR, null, "oo", "missing"));
+        assertEquals(FOOBAR.length(), StringUtils.lastIndexOfAny(FOOBAR, "r", null, new StringBuilder()));
         assertEquals(-1, StringUtils.lastIndexOfAny(FOOBAR, new String[0]));
         assertEquals(-1, StringUtils.lastIndexOfAny(null, new String[0]));
         assertEquals(-1, StringUtils.lastIndexOfAny("", new String[0]));
@@ -782,6 +831,22 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(1, StringUtils.lastOrdinalIndexOf("aabaabaa", "ab", 2));
         assertEquals(8, StringUtils.lastOrdinalIndexOf("aabaabaa", "", 1));
         assertEquals(8, StringUtils.lastOrdinalIndexOf("aabaabaa", "", 2));
+    }
+
+    @Test
+    void testLastOrdinalIndexOfTailRecipe() {
+        final String str = "l1\nl2\nl3\nl4\nl5";
+        assertEquals("l5", str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 1) + 1));
+        assertEquals("l4\nl5", str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 2) + 1));
+        assertEquals("l3\nl4\nl5", str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 3) + 1));
+        assertEquals("l2\nl3\nl4\nl5", str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 4) + 1));
+        assertEquals(str, str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 5) + 1));
+        assertEquals(str, str.substring(StringUtils.lastOrdinalIndexOf(str, "\n", 6) + 1));
+
+        final String singleLine = "l1";
+        assertEquals(singleLine, singleLine.substring(StringUtils.lastOrdinalIndexOf(singleLine, "\n", 1) + 1));
+        final String empty = "";
+        assertEquals(empty, empty.substring(StringUtils.lastOrdinalIndexOf(empty, "\n", 1) + 1));
     }
 
     @Test
@@ -862,5 +927,17 @@ class StringUtilsEqualsIndexOfTest extends AbstractLangTest {
         assertEquals(2, StringUtils.ordinalIndexOf("abababab", "abab", 2));
         assertEquals(4, StringUtils.ordinalIndexOf("abababab", "abab", 3));
         assertEquals(-1, StringUtils.ordinalIndexOf("abababab", "abab", 4));
+    }
+
+    @Test
+    void testOrdinalIndexOfHeadRecipe() {
+        final String str = "l1\nl2\nl3\nl4\nl5";
+        assertEquals("l1", str.substring(0, StringUtils.ordinalIndexOf(str, "\n", 1)));
+        assertEquals("l1\nl2", str.substring(0, StringUtils.ordinalIndexOf(str, "\n", 2)));
+        assertEquals("l1\nl2\nl3", str.substring(0, StringUtils.ordinalIndexOf(str, "\n", 3)));
+        assertEquals("l1\nl2\nl3\nl4", str.substring(0, StringUtils.ordinalIndexOf(str, "\n", 4)));
+
+        final String terminatedStr = str + "\n";
+        assertEquals(str, terminatedStr.substring(0, StringUtils.ordinalIndexOf(terminatedStr, "\n", 5)));
     }
 }

@@ -40,6 +40,7 @@ import org.apache.commons.lang3.Validate;
  * The ability is provided to break the scoping restrictions coded by the programmer. This can allow fields to be
  * changed that shouldn't be. This facility should be used with care.
  * </p>
+ *
  * @since 2.5
  */
 public class FieldUtils {
@@ -49,9 +50,9 @@ public class FieldUtils {
      *
      * @param cls
      *            the {@link Class} to query
-     * @return an array of Fields (possibly empty).
+     * @return An array of Fields (possibly empty).
      * @throws NullPointerException
-     *             if the class is {@code null}.
+     *             Thrown if the class is {@code null}.
      * @since 3.2
      */
     public static Field[] getAllFields(final Class<?> cls) {
@@ -63,9 +64,9 @@ public class FieldUtils {
      *
      * @param cls
      *            the {@link Class} to query
-     * @return a list of Fields (possibly empty).
+     * @return A list of Fields (possibly empty).
      * @throws NullPointerException
-     *             if the class is {@code null}.
+     *             Thrown if the class is {@code null}.
      * @since 3.2
      */
     public static List<Field> getAllFieldsList(final Class<?> cls) {
@@ -86,12 +87,12 @@ public class FieldUtils {
      *            the {@link Class} to reflect, must not be {@code null}
      * @param fieldName
      *            the field name to obtain.
-     * @return the Field object.
+     * @return The Field object.
      * @throws NullPointerException
-     *             if the class is {@code null}.
+     *             Thrown if the class is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, or empty.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is {@code null}, blank, or empty.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Field getDeclaredField(final Class<?> cls, final String fieldName) {
@@ -110,12 +111,12 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @return the Field object
+     * @return The Field object
      * @throws NullPointerException
-     *             if the class is {@code null}.
+     *             Thrown if the class is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, or empty.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is {@code null}, blank, or empty.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Field getDeclaredField(final Class<?> cls, final String fieldName, final boolean forceAccess) {
@@ -124,7 +125,7 @@ public class FieldUtils {
         try {
             // only consider the specified class by using getDeclaredField()
             final Field field = cls.getDeclaredField(fieldName);
-            if (!MemberUtils.isAccessible(field)) {
+            if (!MemberUtils.isAccessible(field) || forceAccess && hasRestrictedDeclaringClass(field)) {
                 if (!forceAccess) {
                     return null;
                 }
@@ -144,12 +145,11 @@ public class FieldUtils {
      *            the {@link Class} to reflect, must not be {@code null}.
      * @param fieldName
      *            the field name to obtain.
-     * @return the Field object.
+     * @return The Field object.
      * @throws NullPointerException
-     *             if the class is {@code null}.
-     * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, or empty
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the class is {@code null}.
+     * @throws IllegalArgumentException Thrown if the field name is {@code null}, blank, or empty.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Field getField(final Class<?> cls, final String fieldName) {
@@ -168,11 +168,11 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @return the Field object.
-     * @throws NullPointerException if the class is {@code null}.
-     * @throws IllegalArgumentException if the field name is blank or empty or is matched at multiple places
+     * @return The Field object.
+     * @throws NullPointerException Thrown if the class is {@code null}.
+     * @throws IllegalArgumentException Thrown if the field name is blank or empty or is matched at multiple places
      * in the inheritance hierarchy.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Field getField(final Class<?> cls, final String fieldName, final boolean forceAccess) {
@@ -198,7 +198,7 @@ public class FieldUtils {
                 final Field field = acls.getDeclaredField(fieldName);
                 // getDeclaredField checks for non-public scopes as well
                 // and it returns accurate results
-                if (!MemberUtils.isPublic(field)) {
+                if (!MemberUtils.isPublic(field) || forceAccess && hasRestrictedDeclaringClass(field)) {
                     if (!forceAccess) {
                         continue;
                     }
@@ -210,31 +210,35 @@ public class FieldUtils {
             }
         }
         // check the public interface case. This must be manually searched for
-        // incase there is a public supersuperclass field hidden by a private/package
+        // in case there is a public supersuperclass field hidden by a private/package
         // superclass field.
         Field match = null;
         for (final Class<?> class1 : ClassUtils.getAllInterfaces(cls)) {
             try {
                 final Field test = class1.getField(fieldName);
-                Validate.isTrue(match == null,
+                Validate.isTrue(match == null || match.equals(test),
                         "Reference to field %s is ambiguous relative to %s; a matching field exists on two or more implemented interfaces.", fieldName, cls);
                 match = test;
             } catch (final NoSuchFieldException ignored) {
                 // ignore
             }
         }
+        if (forceAccess && match != null && hasRestrictedDeclaringClass(match)) {
+            match.setAccessible(true);
+        }
         return match;
     }
 
     /**
      * Gets all fields of the given class and its parents (if any) that are annotated with the given annotation.
+     *
      * @param cls
      *            the {@link Class} to query.
      * @param annotationCls
      *            the {@link Annotation} that must be present on a field to be matched.
-     * @return a list of Fields (possibly empty).
+     * @return A list of Fields (possibly empty).
      * @throws NullPointerException
-     *            if the class or annotation are {@code null}.
+     *            Thrown if the class or annotation are {@code null}.
      * @since 3.4
      */
     public static List<Field> getFieldsListWithAnnotation(final Class<?> cls, final Class<? extends Annotation> annotationCls) {
@@ -244,17 +248,32 @@ public class FieldUtils {
 
     /**
      * Gets all fields of the given class and its parents (if any) that are annotated with the given annotation.
+     *
      * @param cls
      *            the {@link Class} to query.
      * @param annotationCls
      *            the {@link Annotation} that must be present on a field to be matched
-     * @return an array of Fields (possibly empty).
+     * @return An array of Fields (possibly empty).
      * @throws NullPointerException
-     *            if the class or annotation are {@code null}.
+     *            Thrown if the class or annotation are {@code null}.
      * @since 3.4
      */
     public static Field[] getFieldsWithAnnotation(final Class<?> cls, final Class<? extends Annotation> annotationCls) {
         return getFieldsListWithAnnotation(cls, annotationCls).toArray(ArrayUtils.EMPTY_FIELD_ARRAY);
+    }
+
+    /**
+     * Tests whether the declaring class restricts access to a public field from another package.
+     * <p>
+     * The Java compiler gives protected member classes public access in the class file.
+     * </p>
+     *
+     * @param field the field to check.
+     * @return whether the declaring class is private or package-private.
+     */
+    private static boolean hasRestrictedDeclaringClass(final Field field) {
+        final int modifiers = field.getDeclaringClass().getModifiers();
+        return Modifier.isPrivate(modifiers) || MemberUtils.isPackage(modifiers);
     }
 
     /**
@@ -264,14 +283,13 @@ public class FieldUtils {
      *            the object to reflect, must not be {@code null}.
      * @param fieldName
      *            the field name to obtain.
-     * @return the value of the field.
+     * @return The value of the field.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, or could not be found.
-     * @throws IllegalAccessException
-     *             if the named field is not {@code public}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if {@code fieldName} is {@code null}, blank or empty, or could not be found.
+     * @throws IllegalAccessException Thrown if the named field is not {@code public}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readDeclaredField(final Object target, final String fieldName) throws IllegalAccessException {
@@ -289,14 +307,14 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match public fields.
-     * @return the Field object.
+     * @return The Field object.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, or could not be found.
+     *             Thrown if {@code fieldName} is {@code null}, blank or empty, or could not be found.
      * @throws IllegalAccessException
-     *             if the field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readDeclaredField(final Object target, final String fieldName, final boolean forceAccess) throws IllegalAccessException {
@@ -316,14 +334,13 @@ public class FieldUtils {
      *            the {@link Class} to reflect, must not be {@code null}.
      * @param fieldName
      *            the field name to obtain.
-     * @return the value of the field.
+     * @return The value of the field.
      * @throws NullPointerException
-     *             if the class is {@code null}, or the field could not be found.
+     *             Thrown if the class is {@code null}, or the field could not be found.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, empty, or is not {@code static}.
-     * @throws IllegalAccessException
-     *             if the field is not accessible
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is {@code null}, blank, empty, or is not {@code static}.
+     * @throws IllegalAccessException Thrown if the field is not accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readDeclaredStaticField(final Class<?> cls, final String fieldName) throws IllegalAccessException {
@@ -341,14 +358,13 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @return the Field object
+     * @return The Field object
      * @throws NullPointerException
-     *             if the class is {@code null}, or the field could not be found.
+     *             Thrown if the class is {@code null}, or the field could not be found.
      * @throws IllegalArgumentException
-     *             if the field name is blank or empty, is not {@code static}.
-     * @throws IllegalAccessException
-     *             if the field is not made accessible
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is blank or empty, is not {@code static}.
+     * @throws IllegalAccessException Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readDeclaredStaticField(final Class<?> cls, final String fieldName, final boolean forceAccess) throws IllegalAccessException {
@@ -365,12 +381,12 @@ public class FieldUtils {
      *            the field to use.
      * @param target
      *            the object to call on, may be {@code null} for {@code static} fields.
-     * @return the field value
+     * @return The field value
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalAccessException
-     *             if the field is not accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readField(final Field field, final Object target) throws IllegalAccessException {
@@ -387,14 +403,14 @@ public class FieldUtils {
      * @param forceAccess
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method.
-     * @return the field value
+     * @return The field value
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalAccessException
-     *             if the field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readField(final Field field, final Object target, final boolean forceAccess) throws IllegalAccessException {
@@ -409,14 +425,14 @@ public class FieldUtils {
      *            the object to reflect, must not be {@code null}.
      * @param fieldName
      *            the field name to obtain.
-     * @return the value of the field.
+     * @return The value of the field.
      * @throws NullPointerException
-     *             if the target is {@code null}.
+     *             Thrown if the target is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, empty, or could not be found.
+     *             Thrown if the field name is {@code null}, blank, empty, or could not be found.
      * @throws IllegalAccessException
-     *             if the named field is not {@code public}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the named field is not {@code public}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readField(final Object target, final String fieldName) throws IllegalAccessException {
@@ -434,14 +450,14 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @return the field value
+     * @return The field value
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, empty, or could not be found.
+     *             Thrown if the field name is {@code null}, blank, empty, or could not be found.
      * @throws IllegalAccessException
-     *             if the named field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the named field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readField(final Object target, final String fieldName, final boolean forceAccess) throws IllegalAccessException {
@@ -460,14 +476,14 @@ public class FieldUtils {
      *            the {@link Class} to reflect, must not be {@code null}.
      * @param fieldName
      *            the field name to obtain.
-     * @return the value of the field.
+     * @return The value of the field.
      * @throws NullPointerException
-     *             if the class is {@code null}, or the field could not be found.
+     *             Thrown if the class is {@code null}, or the field could not be found.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank or empty, or is not {@code static}.
+     *             Thrown if the field name is {@code null}, blank or empty, or is not {@code static}.
      * @throws IllegalAccessException
-     *             if the field is not accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readStaticField(final Class<?> cls, final String fieldName) throws IllegalAccessException {
@@ -485,14 +501,14 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @return the Field object.
+     * @return The Field object.
      * @throws NullPointerException
-     *             if the class is {@code null}, or the field could not be found.
+     *             Thrown if the class is {@code null}, or the field could not be found.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank or empty, or is not {@code static}.
+     *             Thrown if the field name is {@code null}, blank or empty, or is not {@code static}.
      * @throws IllegalAccessException
-     *             if the field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readStaticField(final Class<?> cls, final String fieldName, final boolean forceAccess) throws IllegalAccessException {
@@ -507,14 +523,13 @@ public class FieldUtils {
      *
      * @param field
      *            to read.
-     * @return the field value.
+     * @return The field value.
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field is not {@code static}.
-     * @throws IllegalAccessException
-     *             if the field is not accessible
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not {@code static}.
+     * @throws IllegalAccessException Thrown if the field is not accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readStaticField(final Field field) throws IllegalAccessException {
@@ -529,14 +544,14 @@ public class FieldUtils {
      * @param forceAccess
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method.
-     * @return the field value.
+     * @return The field value.
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *             if the field is not {@code static}.
+     *             Thrown if the field is not {@code static}.
      * @throws IllegalAccessException
-     *             if the field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static Object readStaticField(final Field field, final boolean forceAccess) throws IllegalAccessException {
@@ -551,8 +566,8 @@ public class FieldUtils {
      * @param field
      *            to remove the final modifier.
      * @throws NullPointerException
-     *             if the field is {@code null}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is {@code null}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      * @since 3.2
      */
@@ -570,13 +585,13 @@ public class FieldUtils {
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
      * @throws NullPointerException
-     *             if the field is {@code null}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is {@code null}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
+     * @since 3.3
      * @deprecated As of Java 12, we can no longer drop the {@code final} modifier, thus
      *             rendering this method obsolete. The JDK discussion about this change can be found
      *             here: https://mail.openjdk.java.net/pipermail/core-libs-dev/2018-November/056486.html
-     * @since 3.3
      */
     @Deprecated
     public static void removeFinalModifier(final Field field, final boolean forceAccess) {
@@ -624,13 +639,12 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, or could not be found,
+     *             Thrown if {@code fieldName} is {@code null}, blank or empty, or could not be found,
      *             or {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not made accessible
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     * @throws IllegalAccessException Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeDeclaredField(final Object target, final String fieldName, final Object value) throws IllegalAccessException {
@@ -650,12 +664,9 @@ public class FieldUtils {
      *            whether to break scope restrictions using the
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
-     * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, or could not be found,
-     *             or {@code value} is not assignable
-     * @throws IllegalAccessException
-     *             if the field is not made accessible
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     * @throws IllegalArgumentException Thrown if {@code fieldName} is {@code null}, blank or empty, or could not be found, or {@code value} is not assignable.
+     * @throws IllegalAccessException Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeDeclaredField(final Object target, final String fieldName, final Object value, final boolean forceAccess)
@@ -678,12 +689,11 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *             if {@code cls} is {@code null} or the field cannot be located.
+     *             Thrown if {@code cls} is {@code null} or the field cannot be located.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, empty, not {@code static}, or {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not {@code public} or is {@code final}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is {@code null}, blank, empty, not {@code static}, or {@code value} is not assignable.
+     * @throws IllegalAccessException Thrown if the field is not {@code public} or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeDeclaredStaticField(final Class<?> cls, final String fieldName, final Object value) throws IllegalAccessException {
@@ -703,12 +713,11 @@ public class FieldUtils {
      *            whether to break scope restrictions using the {@code AccessibleObject#setAccessible(boolean)} method.
      *            {@code false} will only match {@code public} fields.
      * @throws NullPointerException
-     *             if {@code cls} is {@code null} or the field cannot be located.
+     *             Thrown if {@code cls} is {@code null} or the field cannot be located.
      * @throws IllegalArgumentException
-     *             if the field name is {@code null}, blank, empty, not {@code static}, or {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not made accessible or is {@code final}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field name is {@code null}, blank, empty, not {@code static}, or {@code value} is not assignable.
+     * @throws IllegalAccessException Thrown if the field is not made accessible or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeDeclaredStaticField(final Class<?> cls, final String fieldName, final Object value, final boolean forceAccess)
@@ -716,7 +725,7 @@ public class FieldUtils {
         final Field field = getDeclaredField(cls, fieldName, forceAccess);
         Validate.notNull(field, "Cannot locate declared field %s.%s", cls.getName(), fieldName);
         // already forced access above, don't repeat it here:
-        writeField(field, (Object) null, value, false);
+        writeStaticField(field, value, false);
     }
 
     /**
@@ -729,12 +738,12 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code value} is not assignable.
+     *             Thrown if {@code value} is not assignable.
      * @throws IllegalAccessException
-     *             if the field is not accessible or is {@code final}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not accessible or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeField(final Field field, final Object target, final Object value) throws IllegalAccessException {
@@ -755,12 +764,11 @@ public class FieldUtils {
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
      * @throws NullPointerException
-     *             if the field is {@code null}.
+     *             Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not made accessible or is {@code final}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if {@code value} is not assignable.
+     * @throws IllegalAccessException Thrown if the field is not made accessible or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeField(final Field field, final Object target, final Object value, final boolean forceAccess)
@@ -779,13 +787,13 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank, empty, or could not be found,
+     *             Thrown if {@code fieldName} is {@code null}, blank, empty, or could not be found,
      *             or {@code value} is not assignable.
      * @throws IllegalAccessException
-     *             if the field is not accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeField(final Object target, final String fieldName, final Object value) throws IllegalAccessException {
@@ -806,13 +814,13 @@ public class FieldUtils {
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank, empty, or could not be found,
+     *             Thrown if {@code fieldName} is {@code null}, blank, empty, or could not be found,
      *             or {@code value} is not assignable.
      * @throws IllegalAccessException
-     *             if the field is not made accessible.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeField(final Object target, final String fieldName, final Object value, final boolean forceAccess)
@@ -835,13 +843,12 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *             if {@code target} is {@code null}.
+     *             Thrown if {@code target} is {@code null}.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, the field cannot be located or is
+     *             Thrown if {@code fieldName} is {@code null}, blank or empty, the field cannot be located or is
      *             not {@code static}, or {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not {@code public} or is {@code final}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     * @throws IllegalAccessException Thrown if the field is not {@code public} or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeStaticField(final Class<?> cls, final String fieldName, final Object value) throws IllegalAccessException {
@@ -862,12 +869,12 @@ public class FieldUtils {
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
      * @throws NullPointerException
-     *             if {@code cls} is {@code null} or the field cannot be located.
+     *             Thrown if {@code cls} is {@code null} or the field cannot be located.
      * @throws IllegalArgumentException
-     *             if {@code fieldName} is {@code null}, blank or empty, the field not {@code static}, or {@code value} is not assignable.
+     *             Thrown if {@code fieldName} is {@code null}, blank or empty, the field not {@code static}, or {@code value} is not assignable.
      * @throws IllegalAccessException
-     *             if the field is not made accessible or is {@code final}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not made accessible or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeStaticField(final Class<?> cls, final String fieldName, final Object value, final boolean forceAccess)
@@ -886,12 +893,12 @@ public class FieldUtils {
      * @param value
      *            the new value.
      * @throws NullPointerException
-     *              if the field is {@code null}.
+     *              Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *              if the field is not {@code static}, or {@code value} is not assignable.
+     *              Thrown if the field is not {@code static}, or {@code value} is not assignable.
      * @throws IllegalAccessException
-     *             if the field is not {@code public} or is {@code final}.
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *             Thrown if the field is not {@code public} or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeStaticField(final Field field, final Object value) throws IllegalAccessException {
@@ -910,12 +917,11 @@ public class FieldUtils {
      *            {@link AccessibleObject#setAccessible(boolean)} method. {@code false} will only
      *            match {@code public} fields.
      * @throws NullPointerException
-     *              if the field is {@code null}.
+     *              Thrown if the field is {@code null}.
      * @throws IllegalArgumentException
-     *              if the field is not {@code static}, or {@code value} is not assignable.
-     * @throws IllegalAccessException
-     *             if the field is not made accessible or is {@code final}
-     * @throws SecurityException if an underlying accessible object's method denies the request.
+     *              Thrown if the field is not {@code static}, or {@code value} is not assignable.
+     * @throws IllegalAccessException Thrown if the field is not made accessible or is {@code final}.
+     * @throws SecurityException Thrown if an underlying accessible object's method denies the request.
      * @see SecurityManager#checkPermission
      */
     public static void writeStaticField(final Field field, final Object value, final boolean forceAccess) throws IllegalAccessException {

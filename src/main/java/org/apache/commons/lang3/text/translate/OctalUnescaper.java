@@ -30,7 +30,7 @@ import org.apache.commons.lang3.CharUtils;
  * 1 to 377. This is because parsing Java is the main use case.
  *
  * @since 3.0
- * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes-report.html#a3.6">3.6</a>, use Apache Commons Text
+ * @deprecated As of <a href="https://commons.apache.org/proper/commons-lang/changes.html#a3.6">3.6</a>, use Apache Commons Text
  * <a href="https://commons.apache.org/proper/commons-text/javadocs/api-release/org/apache/commons/text/translate/OctalUnescaper.html">
  * OctalUnescaper</a>.
  */
@@ -45,9 +45,10 @@ public class OctalUnescaper extends CharSequenceTranslator {
     }
 
     /**
-     * Checks if the given char is the character representation of one of the digit from 0 to 3.
-     * @param ch the char to check
-     * @return true if the given char is the character representation of one of the digits from 0 to 3
+     * Tests whether the given char is the character representation of one of the digits from 0 to 3.
+     *
+     * @param ch The char to check.
+     * @return true if the given char is the character representation of one of the digits from 0 to 3.
      */
     private boolean isZeroToThree(final char ch) {
         return ch >= '0' && ch <= '3';

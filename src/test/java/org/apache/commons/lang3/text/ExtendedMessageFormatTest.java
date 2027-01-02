@@ -18,6 +18,7 @@ package org.apache.commons.lang3.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 import java.text.DateFormat;
 import java.text.FieldPosition;
@@ -25,17 +26,25 @@ import java.text.Format;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.text.ParsePosition;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import org.apache.commons.lang3.AbstractLangTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junitpioneer.jupiter.cartesian.ArgumentSets;
+import org.junitpioneer.jupiter.cartesian.CartesianTest;
 
 /**
  * Test case for {@link ExtendedMessageFormat}.
@@ -58,6 +67,7 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
             throw new UnsupportedOperationException();
         }
     }
+
     /**
      * {@link FormatFactory} implementation for lower case format.
      */
@@ -126,7 +136,13 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         }
     }
 
-    private final Map<String, FormatFactory> registry = new HashMap<>();
+    static ArgumentSets testBuiltInChoiceFormatFactory() {
+        // @formatter:off
+        return ArgumentSets
+                .argumentsForFirstParameter(Integer.valueOf(1), Double.valueOf("2.2"), Double.valueOf("1234.5"))
+                .argumentsForNextParameter(DateFormat.getAvailableLocales());
+        // @formatter:on
+    }
 
 //    /**
 //     * Test extended formats with choice format.
@@ -183,6 +199,53 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
 //        }
 //    }
 
+    static ArgumentSets testBuiltInDateTimeFormatFactory() {
+        // @formatter:off
+        return ArgumentSets
+                .argumentsForFirstParameter(
+                        "1: {0,date,short}",
+                        "2: {0,date,medium}",
+                        "3: {0,date,long}",
+                        "4: {0,date,full}",
+                        "5: {0,date,d MMM yy}",
+                        "6: {0,time,short}",
+                        "7: {0,time,medium}",
+                        "8: {0,time,long}",
+                        "9: {0,time,full}",
+                        "10: {0,time,HH:mm}",
+                        "11: {0,date}", "12: {0,time}")
+                .argumentsForNextParameter(DateFormat.getAvailableLocales());
+        // @formatter:on
+    }
+
+    static ArgumentSets testBuiltInNumberFormatFactory() {
+        // @formatter:off
+        return ArgumentSets
+                .argumentsForFirstParameter(
+                        "1: {0,number}",
+                        "2: {0,number,integer}",
+                        "3: {0,number,currency}",
+                        "4: {0,number,percent}",
+                        "5: {0,number,00000.000}")
+                .argumentsForNextParameter(DateFormat.getAvailableLocales());
+        // @formatter:on
+    }
+
+    static ArgumentSets testOverriddenBuiltinFormatFactory() {
+        // @formatter:off
+        return ArgumentSets
+                .argumentsForFirstParameter(
+                        "1: {0,date}",
+                        "2: {0,date,medium}",
+                        "3: {0,date,long}",
+                        "4: {0,date,full}",
+                        "5: {0,date,d MMM yy}")
+                .argumentsForNextParameter(DateFormat.getAvailableLocales());
+        // @formatter:on
+    }
+
+    private final Map<String, FormatFactory> registry = new HashMap<>();
+
     /**
      * Create an ExtendedMessageFormat for the specified pattern and locale and check the
      * formatted output matches the expected result for the parameters.
@@ -210,30 +273,6 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
     }
 
     /**
-     * Test a built-in format for the specified Locales, plus {@code null} Locale.
-     * @param pattern MessageFormat pattern
-     * @param fmtRegistry FormatFactory registry to use
-     * @param args MessageFormat arguments
-     * @param locales to test
-     */
-    private void checkBuiltInFormat(final String pattern, final Map<String, ?> fmtRegistry, final Object[] args, final Locale[] locales) {
-        checkBuiltInFormat(pattern, fmtRegistry, args, (Locale) null);
-        for (final Locale locale : locales) {
-            checkBuiltInFormat(pattern, fmtRegistry, args, locale);
-        }
-    }
-
-    /**
-     * Test a built-in format for the specified Locales, plus {@code null} Locale.
-     * @param pattern MessageFormat pattern
-     * @param args MessageFormat arguments
-     * @param locales to test
-     */
-    private void checkBuiltInFormat(final String pattern, final Object[] args, final Locale[] locales) {
-        checkBuiltInFormat(pattern, null, args, locales);
-    }
-
-    /**
      * Replace MessageFormat(String, Locale) constructor (not available until JDK 1.4).
      * @param pattern string
      * @param locale Locale
@@ -254,62 +293,49 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         registry.put("upper", new UpperCaseFormatFactory());
     }
 
+    @Test
+    void testArgumentIndexTrailingWhitespaceAtEnd() {
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0 ", new HashMap<>()));
+    }
+
     /**
      * Test the built-in choice format.
      */
-    @Test
-    void testBuiltInChoiceFormat() {
-        final Object[] values = new Number[] {Integer.valueOf(1), Double.valueOf("2.2"), Double.valueOf("1234.5")};
+    @CartesianTest
+    @CartesianTest.MethodFactory("testBuiltInChoiceFormatFactory")
+    void testBuiltInChoiceFormat(final Object value, final Locale locale) {
         String choicePattern;
-        final Locale[] availableLocales = NumberFormat.getAvailableLocales();
-
         choicePattern = "{0,choice,1#One|2#Two|3#Many {0,number}}";
-        for (final Object value : values) {
-            checkBuiltInFormat(value + ": " + choicePattern, new Object[] {value}, availableLocales);
-        }
-
+        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, (Locale) null);
+        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, locale);
+        //
         choicePattern = "{0,choice,1#''One''|2#\"Two\"|3#''{Many}'' {0,number}}";
-        for (final Object value : values) {
-            checkBuiltInFormat(value + ": " + choicePattern, new Object[] {value}, availableLocales);
-        }
+        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, (Locale) null);
+        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, locale);
     }
 
     /**
      * Test the built-in date/time formats
      */
-    @Test
-    void testBuiltInDateTimeFormat() {
+    @CartesianTest
+    @CartesianTest.MethodFactory("testBuiltInDateTimeFormatFactory")
+    void testBuiltInDateTimeFormat(final String pattern, final Locale locale) {
         final Calendar cal = Calendar.getInstance();
         cal.set(2007, Calendar.JANUARY, 23, 18, 33, 5);
-        final Object[] args = {cal.getTime()};
-        final Locale[] availableLocales = DateFormat.getAvailableLocales();
-
-        checkBuiltInFormat("1: {0,date,short}",    args, availableLocales);
-        checkBuiltInFormat("2: {0,date,medium}",   args, availableLocales);
-        checkBuiltInFormat("3: {0,date,long}",     args, availableLocales);
-        checkBuiltInFormat("4: {0,date,full}",     args, availableLocales);
-        checkBuiltInFormat("5: {0,date,d MMM yy}", args, availableLocales);
-        checkBuiltInFormat("6: {0,time,short}",    args, availableLocales);
-        checkBuiltInFormat("7: {0,time,medium}",   args, availableLocales);
-        checkBuiltInFormat("8: {0,time,long}",     args, availableLocales);
-        checkBuiltInFormat("9: {0,time,full}",     args, availableLocales);
-        checkBuiltInFormat("10: {0,time,HH:mm}",   args, availableLocales);
-        checkBuiltInFormat("11: {0,date}",         args, availableLocales);
-        checkBuiltInFormat("12: {0,time}",         args, availableLocales);
+        final Object[] args = { cal.getTime() };
+        checkBuiltInFormat(pattern, null, args, (Locale) null);
+        checkBuiltInFormat(pattern, null, args, locale);
     }
 
     /**
      * Test the built-in number formats.
      */
-    @Test
-    void testBuiltInNumberFormat() {
-        final Object[] args = {Double.valueOf("6543.21")};
-        final Locale[] availableLocales = NumberFormat.getAvailableLocales();
-        checkBuiltInFormat("1: {0,number}",            args, availableLocales);
-        checkBuiltInFormat("2: {0,number,integer}",    args, availableLocales);
-        checkBuiltInFormat("3: {0,number,currency}",   args, availableLocales);
-        checkBuiltInFormat("4: {0,number,percent}",    args, availableLocales);
-        checkBuiltInFormat("5: {0,number,00000.000}",  args, availableLocales);
+    @CartesianTest
+    @CartesianTest.MethodFactory("testBuiltInNumberFormatFactory")
+    void testBuiltInNumberFormat(final String pattern, final Locale locale) {
+        final Object[] args = { Double.valueOf("6543.21") };
+        checkBuiltInFormat(pattern, null, args, (Locale) null);
+        checkBuiltInFormat(pattern, null, args, locale);
     }
 
     /**
@@ -390,6 +416,7 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         final ExtendedMessageFormat emf = new ExtendedMessageFormat(pattern, registry);
         assertEquals("it's a dummy test!", emf.format(new Object[] {"DUMMY"}));
     }
+
     /**
      * Test extended and built-in formats with available locales.
      */
@@ -424,6 +451,7 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
             assertEquals(expected.toString(), emf.format(args), String.valueOf(locale));
         }
     }
+
     /**
      * Test extended and built-in formats with the default locale.
      */
@@ -452,6 +480,7 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         expected.append(nf.format(args[2]));
         assertEquals(expected.toString(), emf.format(args));
     }
+
     /**
      * Test extended formats.
      */
@@ -467,30 +496,218 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         assertEquals(emf.format(new Object[] {"foo", "BAR"}), "Lower: foo Upper: BAR");
     }
 
+    /**
+     * Checks that built-in fallback preserves the original format description, including whitespace in a number pattern.
+     *
+     * @param pattern pattern containing a built-in format.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"{0,number }", "{0, number\t}", "{0, number , integer }", "{0, number ,0.00 }"})
+    void testExtendedFormatsWithBuiltInFallback(final String pattern) {
+        final Object[] args = {Double.valueOf("1234.5")};
+        final MessageFormat expected = new MessageFormat(pattern, Locale.ROOT);
+        final List<String> requestedNames = new ArrayList<>();
+        final Map<String, FormatFactory> decliningRegistry = Collections.singletonMap("number", (name, arguments, locale) -> {
+            requestedNames.add(name);
+            return null;
+        });
+        for (final Map<String, FormatFactory> formatRegistry : Arrays.asList(null, Collections.<String, FormatFactory>emptyMap(), registry,
+                decliningRegistry)) {
+            final ExtendedMessageFormat actual = new ExtendedMessageFormat(pattern, Locale.ROOT, formatRegistry);
+            assertEquals(expected.format(args), actual.format(args));
+            assertEquals(expected.toPattern(), actual.toPattern());
+        }
+        assertEquals(Collections.singletonList("number"), requestedNames);
+    }
+
+    /**
+     * Checks that factories receive the trimmed name and style, preserve internal whitespace, and receive the requested locale.
+     *
+     * @param pattern pattern containing a custom format.
+     * @param expectedName registered format name.
+     * @param expectedArguments expected style, or null when absent.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "'{0, upper }', upper,",
+        "'{0, upper ,}', upper, ''",
+        "'{0, upper , }', upper, ''",
+        "'{0, upper , style }', upper, style",
+        "'{0, upper , first, second }', upper, 'first, second'",
+        "'{0, upper case }', 'upper case',",
+        "'{0, upper  case }', 'upper  case',",
+        "'{0, upper\tcase }', 'upper\tcase',"
+    })
+    void testExtendedFormatsWithFactoryArguments(final String pattern, final String expectedName, final String expectedArguments) {
+        final Map<String, FormatFactory> customRegistry = Collections.singletonMap(expectedName, (name, arguments, locale) -> {
+            assertEquals(expectedName, name);
+            assertEquals(expectedArguments, arguments);
+            assertEquals(Locale.FRANCE, locale);
+            return UpperCaseFormatFactory.UPPER_INSTANCE;
+        });
+        final ExtendedMessageFormat emf = new ExtendedMessageFormat(pattern, Locale.FRANCE, customRegistry);
+        assertEquals("FOO", emf.format(new Object[] {"foo"}));
+    }
+
+    /**
+     * Checks that registered built-in overrides take precedence even when the name has surrounding whitespace.
+     *
+     * @param pattern pattern containing an overridden built-in format.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"{0,number}", "{0, number }", "{0,number\t}"})
+    void testExtendedFormatsWithOverriddenBuiltIn(final String pattern) {
+        final NumberFormat percentFormat = NumberFormat.getPercentInstance(Locale.ROOT);
+        registry.put("number", (name, arguments, locale) -> percentFormat);
+        final ExtendedMessageFormat emf = new ExtendedMessageFormat(pattern, Locale.ROOT, registry);
+        final Double value = Double.valueOf("1.5");
+        assertEquals(percentFormat.format(value), emf.format(new Object[] {value}));
+        final ExtendedMessageFormat reconstructed = new ExtendedMessageFormat(emf.toPattern(), Locale.ROOT, registry);
+        assertEquals(emf.format(new Object[] {value}), reconstructed.format(new Object[] {value}));
+    }
+
+    /**
+     * Checks that lookup uses the trimmed name rather than a registry key containing trailing whitespace.
+     */
     @Test
-    void testOverriddenBuiltinFormat() {
+    void testExtendedFormatsWithPaddedRegistryKey() {
+        registry.put("upper ", registry.get("lower"));
+        assertEquals("FOO", new ExtendedMessageFormat("{0,upper }", registry).format(new Object[] {"Foo"}));
+        registry.remove("upper");
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0,upper }", registry));
+    }
+
+    /**
+     * Checks that trimming neither changes case nor removes internal spaces or whitespace outside String.trim() semantics.
+     *
+     * @param name unregistered format name.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"unknown ", "UPPER ", "up per ", "upper\u00a0", "upper\u2003"})
+    void testExtendedFormatsWithUnknownNames(final String name) {
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0," + name + "}", registry));
+    }
+
+    /**
+     * Checks surrounding whitespace, pattern reconstruction, and replacement of an existing pattern.
+     *
+     * @param whitespace whitespace surrounding the custom format names.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\t", "\n", "\r", "\f", " \t\n\r\f "})
+    void testExtendedFormatsWithWhitespace(final String whitespace) {
+        final String pattern = "Lower: { 0 , " + whitespace + "lower" + whitespace + "} Upper: {1," + whitespace + "upper" + whitespace + "}";
+        final String expectedPattern = "Lower: {0,lower" + whitespace + "} Upper: {1,upper" + whitespace + "}";
+        final Object[] args = {"FOO", "bar"};
+        final ExtendedMessageFormat emf = new ExtendedMessageFormat(pattern, registry);
+        assertEquals("Lower: foo Upper: BAR", emf.format(args));
+        assertEquals(expectedPattern, emf.toPattern());
+        final ExtendedMessageFormat reconstructed = new ExtendedMessageFormat(emf.toPattern(), registry);
+        assertEquals("Lower: foo Upper: BAR", reconstructed.format(args));
+        final ExtendedMessageFormat reapplied = new ExtendedMessageFormat("{0}", registry);
+        reapplied.applyPattern(pattern);
+        assertEquals("Lower: foo Upper: BAR", reapplied.format(args));
+        assertEquals(expectedPattern, reapplied.toPattern());
+    }
+
+    @CartesianTest
+    @CartesianTest.MethodFactory("testOverriddenBuiltinFormatFactory")
+    void testOverriddenBuiltinFormat(final String pattern, final Locale locale) {
         final Calendar cal = Calendar.getInstance();
         cal.set(2007, Calendar.JANUARY, 23);
-        final Object[] args = {cal.getTime()};
-        final Locale[] availableLocales = DateFormat.getAvailableLocales();
+        final Object[] args = { cal.getTime() };
+        // check the non-overridden builtins:
+        checkBuiltInFormat(pattern, null, args, (Locale) null);
+        checkBuiltInFormat(pattern, null, args, locale);
+    }
+
+    @ParameterizedTest
+    @MethodSource("java.text.DateFormat#getAvailableLocales")
+    void testOverriddenBuiltinFormat2(final Locale locale) {
+        final Calendar cal = Calendar.getInstance();
+        cal.set(2007, Calendar.JANUARY, 23);
+        final Object[] args = { cal.getTime() };
         final Map<String, ? extends FormatFactory> dateRegistry = Collections.singletonMap("date", new OverrideShortDateFormatFactory());
+        // check the overridden format:
+        final MessageFormat dateDefault = createMessageFormat("{0,date}", locale);
+        final String pattern = "{0,date,short}";
+        final ExtendedMessageFormat dateShort = new ExtendedMessageFormat(pattern, locale, dateRegistry);
+        assertEquals(dateDefault.format(args), dateShort.format(args), "overridden date,short format");
+        assertEquals(pattern, dateShort.toPattern(), "overridden date,short pattern");
+    }
 
-        //check the non-overridden builtins:
-        checkBuiltInFormat("1: {0,date}", dateRegistry,          args, availableLocales);
-        checkBuiltInFormat("2: {0,date,medium}", dateRegistry,   args, availableLocales);
-        checkBuiltInFormat("3: {0,date,long}", dateRegistry,     args, availableLocales);
-        checkBuiltInFormat("4: {0,date,full}", dateRegistry,     args, availableLocales);
-        checkBuiltInFormat("5: {0,date,d MMM yy}", dateRegistry, args, availableLocales);
+    /**
+     * A format element whose format style ends with a quoted literal immediately before the closing brace is a valid
+     * pattern (accepted by {@link MessageFormat} and by this class when no registry is supplied), but the registry
+     * parsing path rejected it with "Unterminated format element".
+     */
+    @Test
+    void testQuotedLiteralAtEndOfFormatElement() {
+        assertEquals("ABC", new ExtendedMessageFormat("{0,upper,'x'}", registry).format(new Object[] {"abc"}));
+        assertEquals("ABC", new ExtendedMessageFormat("{0,upper,'}'}", registry).format(new Object[] {"abc"}));
+        // a built-in format style ending in a quote only reaches the registry parser because the registry is non-null
+        assertEquals("5%", new ExtendedMessageFormat("{0,number,0'%'}", registry).format(new Object[] {Integer.valueOf(5)}));
+    }
 
-        //check the overridden format:
-        for (int i = -1; i < availableLocales.length; i++) {
-            final Locale locale = i < 0 ? null : availableLocales[i];
-            final MessageFormat dateDefault = createMessageFormat("{0,date}", locale);
-            final String pattern = "{0,date,short}";
-            final ExtendedMessageFormat dateShort = new ExtendedMessageFormat(pattern, locale, dateRegistry);
-            assertEquals(dateDefault.format(args), dateShort.format(args), "overridden date,short format");
-            assertEquals(pattern, dateShort.toPattern(), "overridden date,short pattern");
-        }
+    @Test
+    void testTruncatedFormatElementWithRegistry() {
+        // Sanity check to match JRE
+        assertThrowsExactly(IllegalArgumentException.class, () -> new MessageFormat("{"));
+        assertThrowsExactly(IllegalArgumentException.class, () -> new MessageFormat("{0,"));
+        assertThrowsExactly(IllegalArgumentException.class, () -> new MessageFormat("{0}extra{"));
+        // A format element left unterminated at the end of the pattern used to make the
+        // registry-based constructor seek one past the buffer and throw
+        // ArrayIndexOutOfBoundsException; it should report the documented
+        // IllegalArgumentException, as the plain constructor already does.
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{", new HashMap<>()));
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0,", new HashMap<>()));
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0}extra{", new HashMap<>()));
+    }
+
+    /**
+     * Test that an unmatched quote is treated as closed at the end of the pattern,
+     * as by java.text.MessageFormat.
+     */
+    @Test
+    void testUnmatchedQuote() {
+        final ExtendedMessageFormat emf = new ExtendedMessageFormat("it's a {0,lower} test!", registry);
+        assertEquals("its a {0,lower} test!", emf.format(new Object[] {"DUMMY"}));
+        assertEquals(emf.format(new Object[] {"DUMMY"}),
+                new ExtendedMessageFormat(emf.toPattern(), registry).format(new Object[] {"DUMMY"}));
+
+        final ExtendedMessageFormat emf2 = new ExtendedMessageFormat("Don{0,upper}t panic: '", registry);
+        assertEquals("DonDUMMYt panic: ", emf2.format(new Object[] {"Dummy"}));
+        assertEquals("Don{0,upper}t panic: ", emf2.toPattern());
+        assertEquals(emf2.format(new Object[] {"Dummy"}),
+                new ExtendedMessageFormat(emf2.toPattern(), registry).format(new Object[] {"Dummy"}));
+    }
+
+    /**
+     * Checks that an unmatched quote does not make an unfinished format element valid.
+     *
+     * @param pattern pattern containing an unfinished format element
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"{0,number,0'foo}", "{0,date,yyyy'foo}", "{0,choice,0#'foo}", "{0,upper,'foo}"})
+    void testUnmatchedQuoteInFormatDescription(final String pattern) {
+        assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat(pattern, registry));
+    }
+
+    /**
+     * Checks unmatched quotes against MessageFormat with an empty registry, including pattern round-tripping.
+     *
+     * @param pattern pattern containing an unmatched quote
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"Don't panic {0}", "'", "'''", "prefix '", "'{0}", "{0} suffix '{1}"})
+    void testUnmatchedQuoteWithEmptyRegistry(final String pattern) {
+        final Object[] args = {"Dummy", "Other"};
+        final MessageFormat expected = new MessageFormat(pattern, Locale.ROOT);
+        final ExtendedMessageFormat actual = new ExtendedMessageFormat(pattern, Locale.ROOT, Collections.emptyMap());
+        assertEquals(expected.format(args), actual.format(args));
+        assertEquals(expected.toPattern(), actual.toPattern());
+        final ExtendedMessageFormat reconstructed = new ExtendedMessageFormat(actual.toPattern(), Locale.ROOT, Collections.emptyMap());
+        assertEquals(actual.format(args), reconstructed.format(args));
     }
 
 }

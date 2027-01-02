@@ -23,10 +23,12 @@ import java.lang.reflect.Method;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.StringTokenizer;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.ArrayUtils;
@@ -68,12 +70,14 @@ public class ExceptionUtils {
      * Used when printing stack frames to denote the start of a
      * wrapped exception.
      *
-     * <p>Package private for accessibility by test suite.</p>
+     * <p>
+     * Package private for accessibility by test suite.
+     * </p>
      */
     static final String WRAPPED_MARKER = " [wrapped] ";
 
     /**
-     * Throws the given (usually checked) exception without adding the exception to the throws
+     * Always throws the given (usually checked) exception without adding it to the throws
      * clause of the calling method. This method prevents throws clause
      * inflation and reduces the clutter of "Caused by" exceptions in the
      * stack trace.
@@ -148,10 +152,11 @@ public class ExceptionUtils {
     }
 
     /**
-     * Claims a Throwable is another Throwable type using type erasure. This
-     * hides a checked exception from the Java compiler, allowing a checked
-     * exception to be thrown without having the exception in the method's throw
-     * clause.
+     * Always throws the given throwable using type erasure.
+     *
+     * <p>
+     * This hides a checked exception from the Java compiler, allowing it to be thrown without declaring it in the method's throws clause.
+     * </p>
      */
     @SuppressWarnings("unchecked")
     private static <R, T extends Throwable> R eraseType(final Throwable throwable) throws T {
@@ -170,8 +175,9 @@ public class ExceptionUtils {
      * This method handles recursive cause structures that might otherwise cause infinite loops. The cause chain is
      * processed until the end is reached, or until the next item in the chain is already in the result set.
      * </p>
+     *
      * @param throwable The Throwable to traverse.
-     * @param consumer a non-interfering action to perform on the elements.
+     * @param consumer A non-interfering action to perform on the elements.
      * @since 3.13.0
      */
     public static void forEach(final Throwable throwable, final Consumer<Throwable> consumer) {
@@ -179,32 +185,35 @@ public class ExceptionUtils {
     }
 
     /**
-     * Introspects the {@link Throwable} to obtain the cause.
+     * Gets the cause by introspecting the {@link Throwable}.
      *
-     * <p>The method searches for methods with specific names that return a
-     * {@link Throwable} object. This will pick up most wrapping exceptions,
-     * including those from JDK 1.4.
+     * <p>
+     * The method searches for methods with specific names that return a {@link Throwable} object. This will pick up most wrapping exceptions, including those
+     * from JDK 1.4.
      * </p>
      *
-     * <p>The default list searched for are:</p>
+     * <p>
+     * The default list of method names to search for is:
+     * </p>
      * <ul>
-     *  <li>{@code getCause()}</li>
-     *  <li>{@code getNextException()}</li>
-     *  <li>{@code getTargetException()}</li>
-     *  <li>{@code getException()}</li>
-     *  <li>{@code getSourceException()}</li>
-     *  <li>{@code getRootCause()}</li>
-     *  <li>{@code getCausedByException()}</li>
-     *  <li>{@code getNested()}</li>
+     * <li>{@code getCause()}</li>
+     * <li>{@code getNextException()}</li>
+     * <li>{@code getTargetException()}</li>
+     * <li>{@code getException()}</li>
+     * <li>{@code getSourceException()}</li>
+     * <li>{@code getRootCause()}</li>
+     * <li>{@code getCausedByException()}</li>
+     * <li>{@code getNested()}</li>
      * </ul>
      *
-     * <p>If none of the above is found, returns {@code null}.</p>
+     * <p>
+     * If none of the above is found, returns {@code null}.
+     * </p>
      *
-     * @param throwable  the throwable to introspect for a cause, may be null
-     * @return the cause of the {@link Throwable},
-     *  {@code null} if none found or null throwable input
+     * @param throwable The throwable to introspect for a cause, may be null.
+     * @return The cause of the {@link Throwable}, {@code null} if none found or null throwable input.
      * @since 1.0
-     * @deprecated This feature will be removed in Lang 4, use {@link Throwable#getCause} instead
+     * @deprecated This feature will be removed in Lang 4, use {@link Throwable#getCause} instead.
      */
     @Deprecated
     public static Throwable getCause(final Throwable throwable) {
@@ -212,17 +221,17 @@ public class ExceptionUtils {
     }
 
     /**
-     * Introspects the {@link Throwable} to obtain the cause.
+     * Gets the cause by introspecting the {@link Throwable}.
      *
-     * <p>A {@code null} set of method names means use the default set.
-     * A {@code null} in the set of method names will be ignored.</p>
+     * <p>
+     * A {@code null} set of method names means use the default set. A {@code null} in the set of method names will be ignored.
+     * </p>
      *
-     * @param throwable  the throwable to introspect for a cause, may be null
-     * @param methodNames  the method names, null treated as default set
-     * @return the cause of the {@link Throwable},
-     *  {@code null} if none found or null throwable input
+     * @param throwable   The throwable to introspect for a cause, may be null.
+     * @param methodNames The method names, null treated as default set.
+     * @return The cause of the {@link Throwable}, {@code null} if none found or null throwable input.
      * @since 1.0
-     * @deprecated This feature will be removed in Lang 4, use {@link Throwable#getCause} instead
+     * @deprecated This feature will be removed in Lang 4, use {@link Throwable#getCause} instead.
      */
     @Deprecated
     public static Throwable getCause(final Throwable throwable, String[] methodNames) {
@@ -242,9 +251,9 @@ public class ExceptionUtils {
     /**
      * Gets a {@link Throwable} by method name.
      *
-     * @param throwable  the exception to examine
-     * @param methodName  the name of the method to find and invoke
-     * @return the wrapped exception, or {@code null} if not found
+     * @param throwable  The exception to examine.
+     * @param methodName  The name of the method to find and invoke.
+     * @return The wrapped exception, or {@code null} if not found.
      */
     // TODO: Remove in Lang 4
     private static Throwable getCauseUsingMethodName(final Throwable throwable, final String methodName) {
@@ -264,11 +273,13 @@ public class ExceptionUtils {
     /**
      * Gets the default names used when searching for the cause of an exception.
      *
-     * <p>This may be modified and used in the overloaded getCause(Throwable, String[]) method.</p>
+     * <p>
+     * This may be modified and used in the overloaded getCause(Throwable, String[]) method.
+     * </p>
      *
-     * @return cloned array of the default method names
+     * @return cloned array of the default method names.
      * @since 3.0
-     * @deprecated This feature will be removed in Lang 4
+     * @deprecated This feature will be removed in Lang 4.
      */
     @Deprecated
     public static String[] getDefaultCauseMethodNames() {
@@ -282,8 +293,8 @@ public class ExceptionUtils {
      * {ClassNameWithoutPackage}: {ThrowableMessage}
      * </p>
      *
-     * @param th  the throwable to get a message for, null returns empty string
-     * @return the message, non-null
+     * @param th  The throwable to get a message for, null returns empty string.
+     * @return The message, non-null.
      * @since 2.2
      */
     public static String getMessage(final Throwable th) {
@@ -295,21 +306,24 @@ public class ExceptionUtils {
     }
 
     /**
-     * Walks the {@link Throwable} to obtain its root cause.
+     * Gets the root cause by walking the exception chain.
      *
-     * <p>This method walks through the exception chain until the last element,
+     * <p>
+     * This method walks through the exception chain until the last element,
      * the root cause of the chain, using {@link Throwable#getCause()}, and
-     * returns that exception.</p>
+     * returns that exception.
+     * </p>
      *
-     * <p>This method handles recursive cause chains that might
+     * <p>
+     * This method handles recursive cause chains that might
      * otherwise cause infinite loops. The cause chain is processed until
      * the end, or until the next item in the chain is already
-     * processed. If we detect a loop, then return the element before the loop.</p>
-
+     * processed. If we detect a loop, then return the element before the loop.
+     * </p>
      *
-     * @param throwable  the throwable to get the root cause for, may be null
-     * @return the root cause of the {@link Throwable},
-     *  {@code null} if null throwable input
+     * @param throwable  The throwable to get the root cause for, may be null.
+     * @return The root cause of the {@link Throwable},
+     *  {@code null} if null throwable input.
      */
     public static Throwable getRootCause(final Throwable throwable) {
         final List<Throwable> list = getThrowableList(throwable);
@@ -323,8 +337,8 @@ public class ExceptionUtils {
      * {ClassNameWithoutPackage}: {ThrowableMessage}
      * </p>
      *
-     * @param throwable  the throwable to get a message for, null returns empty string
-     * @return the message, non-null
+     * @param throwable  The throwable to get a message for, null returns empty string.
+     * @return The message, non-null.
      * @since 2.2
      */
     public static String getRootCauseMessage(final Throwable throwable) {
@@ -336,13 +350,20 @@ public class ExceptionUtils {
      * Gets a compact stack trace for the root cause of the supplied
      * {@link Throwable}.
      *
-     * <p>The output of this method is consistent across JDK versions.
+     * <p>
+     * The output of this method is consistent across JDK versions.
      * It consists of the root exception followed by each of its wrapping
      * exceptions separated by '[wrapped]'. Note that this is the opposite
-     * order to the JDK1.4 display.</p>
+     * order to the JDK1.4 display.
+     * </p>
      *
-     * @param throwable  the throwable to examine, may be null
-     * @return an array of stack trace frames, never null
+     * <p>
+     * Frames are read from {@link Throwable#getStackTrace()} and compared as {@link StackTraceElement} objects before formatting. Exception messages
+     * remain part of the exception headers, but are not parsed as stack frames. Custom {@code printStackTrace} output is not used.
+     * </p>
+     *
+     * @param throwable  The throwable to examine, may be null.
+     * @return An array of stack trace frames, never null.
      * @since 2.0
      */
     public static String[] getRootCauseStackTrace(final Throwable throwable) {
@@ -357,8 +378,13 @@ public class ExceptionUtils {
      * its wrapping exceptions separated by '[wrapped]'. Note that this is the opposite order to the JDK1.4 display.
      * </p>
      *
-     * @param throwable the throwable to examine, may be null
-     * @return a list of stack trace frames, never null
+     * <p>
+     * Frames are read from {@link Throwable#getStackTrace()} and compared as {@link StackTraceElement} objects before formatting. Exception messages
+     * remain part of the exception headers, but are not parsed as stack frames. Custom {@code printStackTrace} output is not used.
+     * </p>
+     *
+     * @param throwable The throwable to examine, may be null.
+     * @return A list of stack trace frames, never null.
      * @since 3.13.0
      */
     public static List<String> getRootCauseStackTraceList(final Throwable throwable) {
@@ -368,61 +394,36 @@ public class ExceptionUtils {
         final Throwable[] throwables = getThrowables(throwable);
         final int count = throwables.length;
         final List<String> frames = new ArrayList<>();
-        List<String> nextTrace = getStackFrameList(throwables[count - 1]);
+        StackTraceElement[] nextTrace = throwables[count - 1].getStackTrace();
         for (int i = count; --i >= 0;) {
-            final List<String> trace = nextTrace;
+            final StackTraceElement[] trace = nextTrace;
+            int frameCount = trace.length;
             if (i != 0) {
-                nextTrace = getStackFrameList(throwables[i - 1]);
-                removeCommonFrames(trace, nextTrace);
+                nextTrace = throwables[i - 1].getStackTrace();
+                int wrapperFrameIndex = nextTrace.length - 1;
+                while (frameCount > 0 && wrapperFrameIndex >= 0 && trace[frameCount - 1].equals(nextTrace[wrapperFrameIndex])) {
+                    frameCount--;
+                    wrapperFrameIndex--;
+                }
             }
-            if (i == count - 1) {
-                frames.add(throwables[i].toString());
-            } else {
-                frames.add(WRAPPED_MARKER + throwables[i].toString());
+            final String string = throwables[i].toString();
+            frames.add(i == count - 1 ? string : WRAPPED_MARKER + string);
+            for (int j = 0; j < frameCount; j++) {
+                frames.add("\tat " + trace[j]);
             }
-            frames.addAll(trace);
         }
         return frames;
     }
 
     /**
-     * Gets a {@link List} of stack frames, the message
-     * is not included. Only the trace of the specified exception is
-     * returned, any caused by trace is stripped.
-     *
-     * <p>This works in most cases and will only fail if the exception
-     * message contains a line that starts with: {@code "<whitespace>at"}.</p>
-     *
-     * @param throwable is any throwable
-     * @return List of stack frames
-     */
-    static List<String> getStackFrameList(final Throwable throwable) {
-        final String stackTrace = getStackTrace(throwable);
-        final String linebreak = System.lineSeparator();
-        final StringTokenizer frames = new StringTokenizer(stackTrace, linebreak);
-        final List<String> list = new ArrayList<>();
-        boolean traceStarted = false;
-        while (frames.hasMoreTokens()) {
-            final String token = frames.nextToken();
-            // Determine if the line starts with "<whitespace>at"
-            final int at = token.indexOf("at");
-            if (at != NOT_FOUND && token.substring(0, at).trim().isEmpty()) {
-                traceStarted = true;
-                list.add(token);
-            } else if (traceStarted) {
-                break;
-            }
-        }
-        return list;
-    }
-
-    /**
      * Gets an array where each element is a line from the argument.
      *
-     * <p>The end of line is determined by the value of {@link System#lineSeparator()}.</p>
+     * <p>
+     * The end of line is determined by the value of {@link System#lineSeparator()}.
+     * </p>
      *
-     * @param stackTrace  a stack trace String
-     * @return an array where each element is a line from the argument
+     * @param stackTrace  A stack trace String.
+     * @return An array where each element is a line from the argument.
      */
     static String[] getStackFrames(final String stackTrace) {
         return new IterableStringTokenizer(stackTrace, System.lineSeparator()).toArray();
@@ -438,8 +439,8 @@ public class ExceptionUtils {
      * uses {@link Throwable#printStackTrace(java.io.PrintWriter)}.
      * </p>
      *
-     * @param throwable  the {@link Throwable} to examine, may be null
-     * @return an array of strings describing each stack frame, never null
+     * @param throwable  The {@link Throwable} to examine, may be null.
+     * @return An array of strings describing each stack frame, never null.
      */
     public static String[] getStackFrames(final Throwable throwable) {
         if (throwable == null) {
@@ -456,9 +457,9 @@ public class ExceptionUtils {
      * uses {@link Throwable#printStackTrace(java.io.PrintWriter)}.
      * </p>
      *
-     * @param throwable  the {@link Throwable} to be examined, may be null
-     * @return the stack trace as generated by the exception's
-     * {@code printStackTrace(PrintWriter)} method, or an empty String if {@code null} input
+     * @param throwable  The {@link Throwable} to be examined, may be null.
+     * @return The stack trace as generated by the exception's
+     * {@code printStackTrace(PrintWriter)} method, or an empty String if {@code null} input.
      */
     public static String getStackTrace(final Throwable throwable) {
         if (throwable == null) {
@@ -473,17 +474,21 @@ public class ExceptionUtils {
      * Gets a count of the number of {@link Throwable} objects in the
      * exception chain.
      *
-     * <p>A throwable without cause will return {@code 1}.
+     * <p>
+     * A throwable without cause will return {@code 1}.
      * A throwable with one cause will return {@code 2} and so on.
-     * A {@code null} throwable will return {@code 0}.</p>
+     * A {@code null} throwable will return {@code 0}.
+     * </p>
      *
-     * <p>This method handles recursive cause chains
+     * <p>
+     * This method handles recursive cause chains
      * that might otherwise cause infinite loops. The cause chain is
      * processed until the end, or until the next item in the
-     * chain is already in the result.</p>
+     * chain is already in the result.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @return the count of throwables, zero on null input
+     * @param throwable  The throwable to inspect, may be null.
+     * @return The count of throwables, zero on null input.
      */
     public static int getThrowableCount(final Throwable throwable) {
         return getThrowableList(throwable).size();
@@ -493,26 +498,62 @@ public class ExceptionUtils {
      * Gets the list of {@link Throwable} objects in the
      * exception chain.
      *
-     * <p>A throwable without cause will return a list containing
+     * <p>
+     * A throwable without cause will return a list containing
      * one element - the input throwable.
      * A throwable with one cause will return a list containing
      * two elements. - the input throwable and the cause throwable.
-     * A {@code null} throwable will return a list of size zero.</p>
+     * A {@code null} throwable will return a list of size zero.
+     * </p>
      *
-     * <p>This method handles recursive cause chains that might
+     * <p>
+     * This method handles recursive cause chains that might
      * otherwise cause infinite loops. The cause chain is processed until
      * the end, or until the next item in the chain is already
-     * in the result list.</p>
+     * in the result list, compared by identity.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @return the list of throwables, never null
+     * @param throwable  The throwable to inspect, may be null.
+     * @return The list of throwables, never null.
      * @since 2.2
      */
-    public static List<Throwable> getThrowableList(Throwable throwable) {
+    public static List<Throwable> getThrowableList(final Throwable throwable) {
+        return getThrowableList(throwable, Throwable::getCause);
+    }
+
+    /**
+     * Gets the list of throwables in the exception chain using the supplied {@link Function} to find each cause.
+     *
+     * <p>
+     * The list starts with {@code throwable} and is empty if {@code throwable} is {@code null}. Traversal stops when {@code causeFunction} returns
+     * {@code null} or an instance already in the list, compared by identity.
+     * </p>
+     *
+     * <p>
+     * This example follows the linked exception of a {@code javax.jms.JMSException} and uses {@link Throwable#getCause()} for other throwables.
+     * The resulting list contains the {@code JMSException} followed by the {@code IOException}.
+     * </p>
+     * <pre>{@code
+     * JMSException jms = new JMSException("Send failed");
+     * jms.setLinkedException(new IOException("Connection lost"));
+     * Function<Throwable, Throwable> causeFunction = t -> t instanceof JMSException ? ((JMSException) t).getLinkedException() : t.getCause();
+     * List<Throwable> chain = ExceptionUtils.getThrowableList(jms, causeFunction);
+     * }</pre>
+     *
+     * @param throwable     The throwable to inspect, may be null.
+     * @param causeFunction The non-null function that maps each throwable to its cause, or to {@code null} to end the chain.
+     * @return The list of throwables, never null.
+     * @throws NullPointerException if {@code causeFunction} is {@code null}.
+     * @since 3.23.0
+     * @see #getThrowableList(Throwable)
+     */
+    public static List<Throwable> getThrowableList(Throwable throwable, final Function<? super Throwable, ? extends Throwable> causeFunction) {
+        Objects.requireNonNull(causeFunction, "causeFunction");
         final List<Throwable> list = new ArrayList<>();
-        while (throwable != null && !list.contains(throwable)) {
+        final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (throwable != null && seen.add(throwable)) {
             list.add(throwable);
-            throwable = throwable.getCause();
+            throwable = causeFunction.apply(throwable);
         }
         return list;
     }
@@ -521,20 +562,24 @@ public class ExceptionUtils {
      * Gets the list of {@link Throwable} objects in the
      * exception chain.
      *
-     * <p>A throwable without cause will return an array containing
+     * <p>
+     * A throwable without cause will return an array containing
      * one element - the input throwable.
      * A throwable with one cause will return an array containing
      * two elements. - the input throwable and the cause throwable.
-     * A {@code null} throwable will return an array of size zero.</p>
+     * A {@code null} throwable will return an array of size zero.
+     * </p>
      *
-     * <p>This method handles recursive cause chains
+     * <p>
+     * This method handles recursive cause chains
      * that might otherwise cause infinite loops. The cause chain is
      * processed until the end, or until the next item in the
-     * chain is already in the result array.</p>
+     * chain is already in the result array.
+     * </p>
      *
+     * @param throwable  The throwable to inspect, may be null.
+     * @return The array of throwables, never null.
      * @see #getThrowableList(Throwable)
-     * @param throwable  the throwable to inspect, may be null
-     * @return the array of throwables, never null
      */
     public static Throwable[] getThrowables(final Throwable throwable) {
         return getThrowableList(throwable).toArray(ArrayUtils.EMPTY_THROWABLE_ARRAY);
@@ -564,36 +609,32 @@ public class ExceptionUtils {
     /**
      * Worker method for the {@code indexOfType} methods.
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search for, subclasses match, null returns -1
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns -1
-     * @param subclass if {@code true}, compares with {@link Class#isAssignableFrom(Class)}, otherwise compares
-     * using references
-     * @return index of the {@code type} within throwables nested within the specified {@code throwable}
+     * @param throwable The throwable to inspect, may be null.
+     * @param type      The type to search for, subclasses match, null returns -1.
+     * @param fromIndex The (zero-based) index of the starting position, negative treated as zero, larger than chain size returns -1.
+     * @param subclass  if {@code true}, compares with {@link Class#isAssignableFrom(Class)}, otherwise compares using references.
+     * @return index of the {@code type} within throwables nested within the specified {@code throwable}.
      */
-    private static int indexOf(final Throwable throwable, final Class<? extends Throwable> type, int fromIndex, final boolean subclass) {
+    private static int indexOf(final Throwable throwable, final Class<? extends Throwable> type, final int fromIndex, final boolean subclass) {
         if (throwable == null || type == null) {
             return NOT_FOUND;
         }
-        if (fromIndex < 0) {
-            fromIndex = 0;
-        }
-        final Throwable[] throwables = getThrowables(throwable);
-        if (fromIndex >= throwables.length) {
-            return NOT_FOUND;
-        }
-        if (subclass) {
-            for (int i = fromIndex; i < throwables.length; i++) {
-                if (type.isAssignableFrom(throwables[i].getClass())) {
-                    return i;
-                }
-            }
-        } else {
-            for (int i = fromIndex; i < throwables.length; i++) {
-                if (type.equals(throwables[i].getClass())) {
-                    return i;
-                }
+        return indexOf(getThrowables(throwable), type, fromIndex, subclass);
+    }
+
+    /**
+     * Finds the first matching throwable in an array.
+     *
+     * @param throwables The throwable chain to search.
+     * @param type The type to search for.
+     * @param fromIndex The starting index, negative treated as zero.
+     * @param subclass Whether subclasses match.
+     * @return The index of the first match, or {@code -1} if none is found.
+     */
+    private static int indexOf(final Throwable[] throwables, final Class<? extends Throwable> type, final int fromIndex, final boolean subclass) {
+        for (int i = Math.max(0, fromIndex); i < throwables.length; i++) {
+            if (subclass ? type.isInstance(throwables[i]) : type.equals(throwables[i].getClass())) {
+                return i;
             }
         }
         return NOT_FOUND;
@@ -605,36 +646,33 @@ public class ExceptionUtils {
      * Subclasses of the specified class do not match - see
      * {@link #indexOfType(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code -1}.
+     * <p>
+     * A {@code null} throwable returns {@code -1}.
      * A {@code null} type returns {@code -1}.
-     * No match in the chain returns {@code -1}.</p>
+     * No match in the chain returns {@code -1}.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @param clazz  the class to search for, subclasses do not match, null returns -1
-     * @return the index into the throwable chain, -1 if no match or null input
+     * @param throwable  The throwable to inspect, may be null.
+     * @param clazz  The class to search for, subclasses do not match, null returns -1.
+     * @return The index into the throwable chain, -1 if no match or null input.
      */
     public static int indexOfThrowable(final Throwable throwable, final Class<? extends Throwable> clazz) {
         return indexOf(throwable, clazz, 0, false);
     }
 
     /**
-     * Returns the (zero-based) index of the first {@link Throwable}
-     * that matches the specified type in the exception chain from
-     * a specified index.
-     * Subclasses of the specified class do not match - see
-     * {@link #indexOfType(Throwable, Class, int)} for the opposite.
+     * Returns the (zero-based) index of the first {@link Throwable} that matches the specified type in the exception chain from a specified index. Subclasses
+     * of the specified class do not match - see {@link #indexOfType(Throwable, Class, int)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code -1}.
-     * A {@code null} type returns {@code -1}.
-     * No match in the chain returns {@code -1}.
-     * A negative start index is treated as zero.
-     * A start index greater than the number of throwables returns {@code -1}.</p>
+     * <p>
+     * A {@code null} throwable returns {@code -1}. A {@code null} type returns {@code -1}. No match in the chain returns {@code -1}. A negative start index is
+     * treated as zero. A start index greater than the number of throwables returns {@code -1}.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @param clazz  the class to search for, subclasses do not match, null returns -1
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns -1
-     * @return the index into the throwable chain, -1 if no match or null input
+     * @param throwable The throwable to inspect, may be null.
+     * @param clazz     The class to search for, subclasses do not match, null returns -1.
+     * @param fromIndex The (zero-based) index of the starting position, negative treated as zero, larger than chain size returns -1.
+     * @return The index into the throwable chain, -1 if no match or null input.
      */
     public static int indexOfThrowable(final Throwable throwable, final Class<? extends Throwable> clazz, final int fromIndex) {
         return indexOf(throwable, clazz, fromIndex, false);
@@ -646,13 +684,15 @@ public class ExceptionUtils {
      * Subclasses of the specified class do match - see
      * {@link #indexOfThrowable(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code -1}.
+     * <p>
+     * A {@code null} throwable returns {@code -1}.
      * A {@code null} type returns {@code -1}.
-     * No match in the chain returns {@code -1}.</p>
+     * No match in the chain returns {@code -1}.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search for, subclasses match, null returns -1
-     * @return the index into the throwable chain, -1 if no match or null input
+     * @param throwable  The throwable to inspect, may be null.
+     * @param type  The type to search for, subclasses match, null returns -1.
+     * @return The index into the throwable chain, -1 if no match or null input.
      * @since 2.1
      */
     public static int indexOfType(final Throwable throwable, final Class<? extends Throwable> type) {
@@ -660,23 +700,18 @@ public class ExceptionUtils {
     }
 
     /**
-     * Returns the (zero-based) index of the first {@link Throwable}
-     * that matches the specified type in the exception chain from
-     * a specified index.
-     * Subclasses of the specified class do match - see
-     * {@link #indexOfThrowable(Throwable, Class)} for the opposite.
+     * Returns the (zero-based) index of the first {@link Throwable} that matches the specified type in the exception chain from a specified index. Subclasses
+     * of the specified class do match - see {@link #indexOfThrowable(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code -1}.
-     * A {@code null} type returns {@code -1}.
-     * No match in the chain returns {@code -1}.
-     * A negative start index is treated as zero.
-     * A start index greater than the number of throwables returns {@code -1}.</p>
+     * <p>
+     * A {@code null} throwable returns {@code -1}. A {@code null} type returns {@code -1}. No match in the chain returns {@code -1}. A negative start index is
+     * treated as zero. A start index greater than the number of throwables returns {@code -1}.
+     * </p>
      *
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search for, subclasses match, null returns -1
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns -1
-     * @return the index into the throwable chain, -1 if no match or null input
+     * @param throwable The throwable to inspect, may be null.
+     * @param type      The type to search for, subclasses match, null returns -1.
+     * @param fromIndex The (zero-based) index of the starting position, negative treated as zero, larger than chain size returns -1.
+     * @return The index into the throwable chain, -1 if no match or null input.
      * @since 2.1
      */
     public static int indexOfType(final Throwable throwable, final Class<? extends Throwable> type, final int fromIndex) {
@@ -684,7 +719,7 @@ public class ExceptionUtils {
     }
 
     /**
-     * Checks if a throwable represents a checked exception
+     * Tests whether a throwable represents a checked exception.
      *
      * @param throwable
      *            The throwable to check.
@@ -692,11 +727,11 @@ public class ExceptionUtils {
      * @since 3.13.0
      */
     public static boolean isChecked(final Throwable throwable) {
-        return throwable != null && !(throwable instanceof Error) && !(throwable instanceof RuntimeException);
+        return throwable != null && !isUnchecked(throwable);
     }
 
     /**
-     * Checks if a throwable represents an unchecked exception
+     * Tests whether a throwable represents an unchecked exception.
      *
      * @param throwable
      *            The throwable to check.
@@ -714,7 +749,7 @@ public class ExceptionUtils {
      * The compact stack trace starts with the root cause and prints
      * stack frames up to the place where it was caught and wrapped.
      * Then it prints the wrapped exception and continues with stack frames
-     * until the wrapper exception is caught and wrapped again, etc.
+     * until the wrapper exception is caught and wrapped again, and so on.
      * </p>
      * <p>
      * The output of this method is consistent across JDK versions.
@@ -724,7 +759,12 @@ public class ExceptionUtils {
      * that don't have nested causes.
      * </p>
      *
-     * @param throwable  the throwable to output
+     * <p>
+     * Frames are read from {@link Throwable#getStackTrace()} and compared as {@link StackTraceElement} objects before formatting. Exception messages
+     * remain part of the exception headers, but are not parsed as stack frames. Custom {@code printStackTrace} output is not used.
+     * </p>
+     *
+     * @param throwable  The throwable to output.
      * @since 2.0
      */
     public static void printRootCauseStackTrace(final Throwable throwable) {
@@ -734,20 +774,31 @@ public class ExceptionUtils {
     /**
      * Prints a compact stack trace for the root cause of a throwable.
      *
-     * <p>The compact stack trace starts with the root cause and prints
+     * <p>
+     * The compact stack trace starts with the root cause and prints
      * stack frames up to the place where it was caught and wrapped.
      * Then it prints the wrapped exception and continues with stack frames
-     * until the wrapper exception is caught and wrapped again, etc.</p>
+     * until the wrapper exception is caught and wrapped again, and so on.
+     * </p>
      *
-     * <p>The output of this method is consistent across JDK versions.
-     * Note that this is the opposite order to the JDK1.4 display.</p>
+     * <p>
+     * The output of this method is consistent across JDK versions.
+     * Note that this is the opposite order to the JDK1.4 display.
+     * </p>
      *
-     * <p>The method is equivalent to {@code printStackTrace} for throwables
-     * that don't have nested causes.</p>
+     * <p>
+     * The method is equivalent to {@code printStackTrace} for throwables
+     * that don't have nested causes.
+     * </p>
      *
-     * @param throwable  the throwable to output, may be null
-     * @param printStream  the stream to output to, may not be null
-     * @throws NullPointerException if the printStream is {@code null}
+     * <p>
+     * Frames are read from {@link Throwable#getStackTrace()} and compared as {@link StackTraceElement} objects before formatting. Exception messages
+     * remain part of the exception headers, but are not parsed as stack frames. Custom {@code printStackTrace} output is not used.
+     * </p>
+     *
+     * @param throwable  The throwable to output, may be null.
+     * @param printStream  The stream to output to, may not be null.
+     * @throws NullPointerException Thrown if the printStream is {@code null}.
      * @since 2.0
      */
     @SuppressWarnings("resource")
@@ -763,20 +814,31 @@ public class ExceptionUtils {
     /**
      * Prints a compact stack trace for the root cause of a throwable.
      *
-     * <p>The compact stack trace starts with the root cause and prints
+     * <p>
+     * The compact stack trace starts with the root cause and prints
      * stack frames up to the place where it was caught and wrapped.
      * Then it prints the wrapped exception and continues with stack frames
-     * until the wrapper exception is caught and wrapped again, etc.</p>
+     * until the wrapper exception is caught and wrapped again, and so on.
+     * </p>
      *
-     * <p>The output of this method is consistent across JDK versions.
-     * Note that this is the opposite order to the JDK1.4 display.</p>
+     * <p>
+     * The output of this method is consistent across JDK versions.
+     * Note that this is the opposite order to the JDK1.4 display.
+     * </p>
      *
-     * <p>The method is equivalent to {@code printStackTrace} for throwables
-     * that don't have nested causes.</p>
+     * <p>
+     * The method is equivalent to {@code printStackTrace} for throwables
+     * that don't have nested causes.
+     * </p>
      *
-     * @param throwable  the throwable to output, may be null
-     * @param printWriter  the writer to output to, may not be null
-     * @throws NullPointerException if the printWriter is {@code null}
+     * <p>
+     * Frames are read from {@link Throwable#getStackTrace()} and compared as {@link StackTraceElement} objects before formatting. Exception messages
+     * remain part of the exception headers, but are not parsed as stack frames. Custom {@code printStackTrace} output is not used.
+     * </p>
+     *
+     * @param throwable  The throwable to output, may be null.
+     * @param printWriter  The writer to output to, may not be null.
+     * @throws NullPointerException Thrown if the printWriter is {@code null}.
      * @since 2.0
      */
     @SuppressWarnings("resource")
@@ -790,13 +852,25 @@ public class ExceptionUtils {
     }
 
     /**
-     * Removes common frames from the cause trace given the two stack traces.
+     * Removes the longest shared suffix from the cause stack trace.
+     * <p>
+     * Compares frame strings from the ends of the two lists, stopping at the first difference or when either list is exhausted. Frames at lower indexes than
+     * the first differing frame are retained, even if they match. The cause list is modified in place. The wrapper list is only read; changes to the cause list
+     * may also be visible through the wrapper list if the lists share backing storage.
+     * </p>
+     * <p>
+     * This follows the shared-suffix rule used by {@link Throwable#printStackTrace()}, but compares formatted frame strings rather than
+     * {@link StackTraceElement} objects.
+     * </p>
      *
-     * @param causeFrames  stack trace of a cause throwable
-     * @param wrapperFrames  stack trace of a wrapper throwable
-     * @throws NullPointerException if either argument is null
+     * @param causeFrames   stack trace of a cause throwable, from which the shared suffix is removed.
+     * @param wrapperFrames stack trace of a wrapper throwable, used for comparison.
+     * @throws NullPointerException Thrown if either argument is null.
      * @since 2.0
+     * @deprecated No longer used internally. Prefer comparing {@link StackTraceElement} objects obtained from {@link Throwable#getStackTrace()} instead of
+     *             formatted frame strings. There is no direct replacement.
      */
+    @Deprecated
     public static void removeCommonFrames(final List<String> causeFrames, final List<String> wrapperFrames) {
         Objects.requireNonNull(causeFrames, "causeFrames");
         Objects.requireNonNull(wrapperFrames, "wrapperFrames");
@@ -804,19 +878,20 @@ public class ExceptionUtils {
         int wrapperFrameIndex = wrapperFrames.size() - 1;
         while (causeFrameIndex >= 0 && wrapperFrameIndex >= 0) {
             // Remove the frame from the cause trace if it is the same
-            // as in the wrapper trace
+            // as in the wrapper trace; common frames end at the first difference
             final String causeFrame = causeFrames.get(causeFrameIndex);
             final String wrapperFrame = wrapperFrames.get(wrapperFrameIndex);
-            if (causeFrame.equals(wrapperFrame)) {
-                causeFrames.remove(causeFrameIndex);
+            if (!causeFrame.equals(wrapperFrame)) {
+                break;
             }
+            causeFrames.remove(causeFrameIndex);
             causeFrameIndex--;
             wrapperFrameIndex--;
         }
     }
 
     /**
-     * Throws the given (usually checked) exception without adding the exception to the throws
+     * Always throws the given (usually checked) exception without adding it to the throws
      * clause of the calling method. This method prevents throws clause
      * inflation and reduces the clutter of "Caused by" exceptions in the
      * stack trace.
@@ -897,7 +972,7 @@ public class ExceptionUtils {
      * processed until the end, or until the next item in the chain is already in the result.
      * </p>
      *
-     * @param throwable The Throwable to traverse
+     * @param throwable The Throwable to traverse.
      * @return A new Stream of Throwable causes.
      * @since 3.13.0
      */
@@ -909,40 +984,22 @@ public class ExceptionUtils {
     /**
      * Worker method for the {@code throwableOfType} methods.
      *
-     * @param <T> the type of Throwable you are searching.
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search, subclasses match, null returns null
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns null
+     * @param <T> The type of Throwable you are searching.
+     * @param throwable  The throwable to inspect, may be null.
+     * @param type  The type to search, subclasses match, null returns null.
+     * @param fromIndex  The (zero-based) index of the starting position,
+     *  negative treated as zero, larger than chain size returns null.
      * @param subclass if {@code true}, compares with {@link Class#isAssignableFrom(Class)}, otherwise compares
-     * using references
-     * @return throwable of the {@code type} within throwables nested within the specified {@code throwable}
+     * using references.
+     * @return throwable of the {@code type} within throwables nested within the specified {@code throwable}.
      */
-    private static <T extends Throwable> T throwableOf(final Throwable throwable, final Class<T> type, int fromIndex, final boolean subclass) {
+    private static <T extends Throwable> T throwableOf(final Throwable throwable, final Class<T> type, final int fromIndex, final boolean subclass) {
         if (throwable == null || type == null) {
             return null;
         }
-        if (fromIndex < 0) {
-            fromIndex = 0;
-        }
         final Throwable[] throwables = getThrowables(throwable);
-        if (fromIndex >= throwables.length) {
-            return null;
-        }
-        if (subclass) {
-            for (int i = fromIndex; i < throwables.length; i++) {
-                if (type.isAssignableFrom(throwables[i].getClass())) {
-                    return type.cast(throwables[i]);
-                }
-            }
-        } else {
-            for (int i = fromIndex; i < throwables.length; i++) {
-                if (type.equals(throwables[i].getClass())) {
-                    return type.cast(throwables[i]);
-                }
-            }
-        }
-        return null;
+        final int index = indexOf(throwables, type, fromIndex, subclass);
+        return index == NOT_FOUND ? null : type.cast(throwables[index]);
     }
 
     /**
@@ -951,14 +1008,16 @@ public class ExceptionUtils {
      * Subclasses of the specified class do not match - see
      * {@link #throwableOfType(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code null}.
+     * <p>
+     * A {@code null} throwable returns {@code null}.
      * A {@code null} type returns {@code null}.
-     * No match in the chain returns {@code null}.</p>
+     * No match in the chain returns {@code null}.
+     * </p>
      *
-     * @param <T> the type of Throwable you are searching.
-     * @param throwable  the throwable to inspect, may be null
-     * @param clazz  the class to search for, subclasses do not match, null returns null
-     * @return the first matching throwable from the throwable chain, null if no match or null input
+     * @param <T> The type of Throwable you are searching.
+     * @param throwable  The throwable to inspect, may be null.
+     * @param clazz  The class to search for, subclasses do not match, null returns null.
+     * @return The first matching throwable from the throwable chain, null if no match or null input.
      * @since 3.10
      */
     public static <T extends Throwable> T throwableOfThrowable(final Throwable throwable, final Class<T> clazz) {
@@ -966,24 +1025,19 @@ public class ExceptionUtils {
     }
 
     /**
-     * Returns the first {@link Throwable}
-     * that matches the specified type in the exception chain from
-     * a specified index.
-     * Subclasses of the specified class do not match - see
-     * {@link #throwableOfType(Throwable, Class, int)} for the opposite.
+     * Returns the first {@link Throwable} that matches the specified type in the exception chain from a specified index. Subclasses of the specified class do
+     * not match - see {@link #throwableOfType(Throwable, Class, int)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code null}.
-     * A {@code null} type returns {@code null}.
-     * No match in the chain returns {@code null}.
-     * A negative start index is treated as zero.
-     * A start index greater than the number of throwables returns {@code null}.</p>
+     * <p>
+     * A {@code null} throwable returns {@code null}. A {@code null} type returns {@code null}. No match in the chain returns {@code null}. A negative start
+     * index is treated as zero. A start index greater than the number of throwables returns {@code null}.
+     * </p>
      *
-     * @param <T> the type of Throwable you are searching.
-     * @param throwable  the throwable to inspect, may be null
-     * @param clazz  the class to search for, subclasses do not match, null returns null
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns null
-     * @return the first matching throwable from the throwable chain, null if no match or null input
+     * @param <T>       the type of Throwable you are searching.
+     * @param throwable The throwable to inspect, may be null.
+     * @param clazz     The class to search for, subclasses do not match, null returns null.
+     * @param fromIndex The (zero-based) index of the starting position, negative treated as zero, larger than chain size returns null.
+     * @return The first matching throwable from the throwable chain, null if no match or null input.
      * @since 3.10
      */
     public static <T extends Throwable> T throwableOfThrowable(final Throwable throwable, final Class<T> clazz, final int fromIndex) {
@@ -996,14 +1050,16 @@ public class ExceptionUtils {
      * Subclasses of the specified class do match - see
      * {@link #throwableOfThrowable(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code null}.
+     * <p>
+     * A {@code null} throwable returns {@code null}.
      * A {@code null} type returns {@code null}.
-     * No match in the chain returns {@code null}.</p>
+     * No match in the chain returns {@code null}.
+     * </p>
      *
-     * @param <T> the type of Throwable you are searching.
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search for, subclasses match, null returns null
-     * @return the first matching throwable from the throwable chain, null if no match or null input
+     * @param <T> The type of Throwable you are searching.
+     * @param throwable  The throwable to inspect, may be null.
+     * @param type  The type to search for, subclasses match, null returns null.
+     * @return The first matching throwable from the throwable chain, null if no match or null input.
      * @since 3.10
      */
     public static <T extends Throwable> T throwableOfType(final Throwable throwable, final Class<T> type) {
@@ -1011,24 +1067,19 @@ public class ExceptionUtils {
     }
 
     /**
-     * Returns the first {@link Throwable}
-     * that matches the specified type in the exception chain from
-     * a specified index.
-     * Subclasses of the specified class do match - see
-     * {@link #throwableOfThrowable(Throwable, Class)} for the opposite.
+     * Returns the first {@link Throwable} that matches the specified type in the exception chain from a specified index. Subclasses of the specified class do
+     * match - see {@link #throwableOfThrowable(Throwable, Class)} for the opposite.
      *
-     * <p>A {@code null} throwable returns {@code null}.
-     * A {@code null} type returns {@code null}.
-     * No match in the chain returns {@code null}.
-     * A negative start index is treated as zero.
-     * A start index greater than the number of throwables returns {@code null}.</p>
+     * <p>
+     * A {@code null} throwable returns {@code null}. A {@code null} type returns {@code null}. No match in the chain returns {@code null}. A negative start
+     * index is treated as zero. A start index greater than the number of throwables returns {@code null}.
+     * </p>
      *
-     * @param <T> the type of Throwable you are searching.
-     * @param throwable  the throwable to inspect, may be null
-     * @param type  the type to search for, subclasses match, null returns null
-     * @param fromIndex  the (zero-based) index of the starting position,
-     *  negative treated as zero, larger than chain size returns null
-     * @return the first matching throwable from the throwable chain, null if no match or null input
+     * @param <T>       the type of Throwable you are searching.
+     * @param throwable The throwable to inspect, may be null.
+     * @param type      The type to search for, subclasses match, null returns null.
+     * @param fromIndex The (zero-based) index of the starting position, negative treated as zero, larger than chain size returns null.
+     * @return The first matching throwable from the throwable chain, null if no match or null input.
      * @since 3.10
      */
     public static <T extends Throwable> T throwableOfType(final Throwable throwable, final Class<T> type, final int fromIndex) {
@@ -1039,8 +1090,8 @@ public class ExceptionUtils {
      * Tests whether the specified {@link Throwable} is unchecked and throws it if so.
      *
      * @param <T> The Throwable type.
-     * @param throwable the throwable to test and throw or return.
-     * @return the given throwable.
+     * @param throwable The throwable to test and throw or return.
+     * @return The given throwable.
      * @since 3.13.0
      * @deprecated Use {@link #throwUnchecked(Throwable)}.
      */
@@ -1059,8 +1110,8 @@ public class ExceptionUtils {
      * Tests whether the specified {@link Throwable} is unchecked and throws it if so.
      *
      * @param <T> The Throwable type.
-     * @param throwable the throwable to test and throw or return.
-     * @return the given throwable.
+     * @param throwable The throwable to test and throw or return.
+     * @return The given throwable.
      * @since 3.14.0
      */
     public static <T extends Throwable> T throwUnchecked(final T throwable) {
@@ -1071,10 +1122,12 @@ public class ExceptionUtils {
     }
 
     /**
-     * Throws a checked exception without adding the exception to the throws
-     * clause of the calling method. For checked exceptions, this method throws
-     * an UndeclaredThrowableException wrapping the checked exception. For
-     * Errors and RuntimeExceptions, the original exception is rethrown.
+     * Always throws an unchecked exception or error, wrapping checked exceptions in an {@link UndeclaredThrowableException}.
+     *
+     * <p>
+     * For errors and runtime exceptions, the original throwable is rethrown.
+     * </p>
+     *
      * <p>
      * The downside to using this approach is that invoking code which needs to
      * handle specific checked exceptions must sniff up the exception chain to
